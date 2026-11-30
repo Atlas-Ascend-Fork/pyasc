@@ -174,13 +174,13 @@ Profiling only activates on real NPU hardware with the `--profile` flag:
 
 ```bash
 # Profile on NPU backend (requires physical Ascend NPU)
-pytest --backend NPU --profile python/test/asctile/target/test_vadd.py
+pytest --backend NPU --profile experimental/asctile/python/test/target/test_vadd.py
 
 # Profile with multiple runs per test (more stable median)
-pytest --backend NPU --profile --runs 10 python/test/asctile/target/test_vadd.py
+pytest --backend NPU --profile --runs 10 experimental/asctile/python/test/target/test_vadd.py
 
 # Select specific platform
-pytest --backend NPU --profile --platform Ascend950PR_9599 python/test/asctile/target/
+pytest --backend NPU --profile --platform Ascend950PR_9599 experimental/asctile/python/test/target/
 ```
 
 Without `--profile` or when not using the NPU backend, a `StubProfiler` is used (no-op).
@@ -210,8 +210,8 @@ After the test session, profiling results are printed in a summary table:
 
 ```
 ============================== Profiling results ==============================
-python/test/asctile/target/test_vadd.py::test_add[...]: 12.34 μs
-python/test/asctile/target/test_softmax.py::test_softmax[...]: 45.67 μs
+experimental/asctile/python/test/target/test_vadd.py::test_add[...]: 12.34 μs
+experimental/asctile/python/test/target/test_softmax.py::test_softmax[...]: 45.67 μs
 ```
 
 The reported duration is the **median task time** across all runs (first run is skipped as warmup via `skip=1` in `task_time_median`).
