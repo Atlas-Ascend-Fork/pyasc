@@ -178,9 +178,9 @@ def reset_device(device_id: Optional[int] = None) -> None:
     if device_id is None:
         return
     _lazy_init()
-    for device_id, stream in state.streams.items():
+    for stream_device_id, stream in state.streams.items():
         destroy_stream(stream)
-        state.streams[device_id] = None
+        state.streams[stream_device_id] = None
     state.lib.call(
         "DeviceResetWrapper",
         ctypes.c_int32(state.device_id),
