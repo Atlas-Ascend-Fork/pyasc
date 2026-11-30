@@ -8,6 +8,7 @@
 
 import atexit
 import ctypes
+import logging
 import signal
 import sys
 from typing import Optional, Union, Iterable, Any
@@ -310,7 +311,14 @@ def copy_data_to_device(src_mem_handle: support.Memory, nbytes: int) -> support.
     dst_mem_handle = malloc(
         nbytes, support.MemoryType.RT_MEMORY_HBM, support.MallocPolicy.RT_MEMORY_POLICY_HUGE_PAGE_ONLY
         if nbytes > 2048 else support.MallocPolicy.RT_MEMORY_POLICY_NONE)
-    memcpy(dst_mem_handle, nbytes, src_mem_handle, nbytes, support.MemcpyKind.RT_MEMCPY_HOST_TO_DEVICE)
+    try:
+        memcpy(dst_mem_handle, nbytes, src_mem_handle, nbytes, support.MemcpyKind.RT_MEMCPY_HOST_TO_DEVICE)
+    except BaseException:
+        try:
+            free(dst_mem_handle)
+        except Exception:
+            logging.getLogger(__name__).exception("Failed to free device memory after host-to-device copy failure")
+        raise
     return dst_mem_handle
 
 
