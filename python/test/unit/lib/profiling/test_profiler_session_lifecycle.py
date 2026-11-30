@@ -89,3 +89,29 @@ def test_successful_context_parses_csv_after_finalization(profiler):
     assert native.events == ["init", "create", "start", "stop", "destroy", "finalize", "export", "cleanup"]
     assert instance.last_result.tasks[0].duration == 3.5
     assert not instance.started
+
+
+def test_device_failure_preserves_original_error(monkeypatch):
+    monkeypatch.setattr(module, "MsprofInterface", lambda: None)
+
+    def fail_device():
+        raise RuntimeError("device unavailable")
+
+    monkeypatch.setattr(module.rt, "current_device", fail_device)
+    instance = module.Profiler()
+    with pytest.raises(RuntimeError, match="device unavailable"):
+        with instance.profile():
+            pytest.fail("profiling should not have started")
+    instance.cleanup()
+
+
+def test_cleanup_removes_temporary_result_only_once(tmp_path, monkeypatch):
+    monkeypatch.setattr(module, "MsprofInterface", lambda: None)
+    instance = module.Profiler()
+    result_path = tmp_path / "profile"
+    result_path.mkdir()
+    instance.result_path = str(result_path)
+    instance.cleanup()
+    assert not result_path.exists()
+    assert instance.result_path is None
+    instance.cleanup()

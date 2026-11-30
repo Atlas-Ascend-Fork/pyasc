@@ -118,7 +118,7 @@ class Profiler:
             subprocess.run(cmd, capture_output=True, check=True)
 
     def cleanup(self) -> None:
-        if self.auto_remove and os.path.isdir(self.result_path):
+        if self.auto_remove and self.result_path is not None and os.path.isdir(self.result_path):
             shutil.rmtree(self.result_path)
             self.result_path = None
 
