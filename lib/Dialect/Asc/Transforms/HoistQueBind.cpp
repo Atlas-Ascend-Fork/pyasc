@@ -8,6 +8,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
+#include "ascir/Support/MLIRCompat.h"
 #include "ascir/Dialect/Asc/IR/Asc.h"
 #include "ascir/Dialect/Asc/Transforms/Passes.h"
 #include "ascir/Dialect/Asc/Utils/Utils.h"
@@ -39,7 +40,7 @@ public:
             ascendc::HoistOpPattern<ascendc::TPipeInitQueueOp>, ascendc::HoistOpPattern<ascendc::TBufGetTensorOp>
             //
             >(context);
-        if (applyPatternsAndFoldGreedily(getOperation(), std::move(patterns)).failed()) {
+        if (ascir::applyPatternsAndFoldGreedily(getOperation(), std::move(patterns)).failed()) {
             signalPassFailure();
         }
     }

@@ -46,6 +46,32 @@ class Platform(Enum):
     Ascend950PR_9589 = "Ascend950PR_9589"
     Ascend950PR_958b = "Ascend950PR_958b"
     Ascend950PR_9599 = "Ascend950PR_9599"
+    Ascend950DT_950x = "Ascend950DT_950x"
+    Ascend950DT_950y = "Ascend950DT_950y"
+    Ascend950DT_9571 = "Ascend950DT_9571"
+    Ascend950DT_9572 = "Ascend950DT_9572"
+    Ascend950DT_9573 = "Ascend950DT_9573"
+    Ascend950DT_9574 = "Ascend950DT_9574"
+    Ascend950DT_9575 = "Ascend950DT_9575"
+    Ascend950DT_9576 = "Ascend950DT_9576"
+    Ascend950DT_9577 = "Ascend950DT_9577"
+    Ascend950DT_9578 = "Ascend950DT_9578"
+    Ascend950DT_9581 = "Ascend950DT_9581"
+    Ascend950DT_9581x = "Ascend950DT_9581x"
+    Ascend950DT_9582 = "Ascend950DT_9582"
+    Ascend950DT_9582x = "Ascend950DT_9582x"
+    Ascend950DT_9583 = "Ascend950DT_9583"
+    Ascend950DT_9584 = "Ascend950DT_9584"
+    Ascend950DT_9585 = "Ascend950DT_9585"
+    Ascend950DT_9586 = "Ascend950DT_9586"
+    Ascend950DT_9587 = "Ascend950DT_9587"
+    Ascend950DT_9588 = "Ascend950DT_9588"
+    Ascend950DT_9591 = "Ascend950DT_9591"
+    Ascend950DT_9592 = "Ascend950DT_9592"
+    Ascend950DT_9595 = "Ascend950DT_9595"
+    Ascend950DT_9596 = "Ascend950DT_9596"
+    Ascend950DT_95A1 = "Ascend950DT_95A1"
+    Ascend950DT_95A2 = "Ascend950DT_95A2"
 
 
 class CompilationArch(Enum):
@@ -130,6 +156,6 @@ def platform_to_arch(platform: Union[Platform, str]) -> CompilationArch:
     platform_name = Platform(platform).value
     if platform_name.startswith("Ascend910B") or platform_name.startswith("Ascend910_93"):
         return CompilationArch.C220
-    if platform_name.startswith("Ascend950PR_95"):
+    if platform_name.startswith(("Ascend950PR_95", "Ascend950DT_95")):
         return CompilationArch.C310
     raise ValueError(f"There is no compilation arch for '{platform_name}' platform")

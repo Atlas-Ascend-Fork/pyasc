@@ -25,6 +25,11 @@ target_link_libraries(${ASCIR_LSP_NAME} PRIVATE
   MLIREmitAsc
 )
 
+# LLVM 22 moved the all-dialect/extension registry out of line.
+if(TARGET MLIRRegisterAllDialects AND TARGET MLIRRegisterAllExtensions)
+  target_link_libraries(${ASCIR_LSP_NAME} PRIVATE MLIRRegisterAllDialects MLIRRegisterAllExtensions)
+endif()
+
 mlir_check_all_link_libraries(${ASCIR_LSP_NAME})
 set_target_properties(${ASCIR_LSP_NAME} PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
 

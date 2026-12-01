@@ -8,6 +8,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
+#include "ascir/Support/MLIRCompat.h"
 #include "ascir/Dialect/Asc/IR/Asc.h"
 #include "ascir/Dialect/Asc/Transforms/Passes.h"
 #include "ascir/Dialect/Asc/Utils/Constants.h"
@@ -66,27 +67,27 @@ struct MaterializeLocalTensor : OpRewritePattern<ascendc::LocalTensorAutoOp> {
             auto align = consts.i64(ascendc::ubBlockSize / elementTypeSize);
             for (auto dim : op.getDynamicShape()) {
                 if (position == ascendc::TPosition::A1) {
-                    auto ceilDim = rewriter.create<arith::CeilDivSIOp>(loc, dim, align);
-                    dim = rewriter.create<arith::MulIOp>(loc, ceilDim, align);
+                    auto ceilDim = ascir::createOp<arith::CeilDivSIOp>(rewriter, loc, dim, align);
+                    dim = ascir::createOp<arith::MulIOp>(rewriter, loc, ceilDim, align);
                 }
-                length = rewriter.create<arith::MulIOp>(loc, length, dim);
+                length = ascir::createOp<arith::MulIOp>(rewriter, loc, length, dim);
             }
         }
-        Value pipe = rewriter.create<ascendc::PipeOp>(loc);
+        Value pipe = ascir::createOp<ascendc::PipeOp>(rewriter, loc);
         if (alwaysBuf || !op.getInput() && !op.getOutput()) {
             auto bufferTy = ascendc::TBufType::get(op.getContext(), op.getPosition());
-            Value buffer = rewriter.create<ascendc::TBufOp>(loc, bufferTy);
-            rewriter.create<ascendc::TPipeInitBufferOp>(loc, pipe, buffer, length);
+            Value buffer = ascir::createOp<ascendc::TBufOp>(rewriter, loc, bufferTy);
+            ascir::createOp<ascendc::TPipeInitBufferOp>(rewriter, loc, pipe, buffer, length);
             rewriter.replaceOpWithNewOp<ascendc::TBufGetTensorOp>(op, type, buffer);
             return success();
         }
         auto queueTy = ascendc::QueueType::get(op.getContext(), getPosition(op), 1);
-        Value queue = rewriter.create<ascendc::QueueOp>(loc, queueTy);
+        Value queue = ascir::createOp<ascendc::QueueOp>(rewriter, loc, queueTy);
         Value num = consts.i32(1);
-        rewriter.create<ascendc::TPipeInitQueueOp>(loc, pipe, queue, num, length);
+        ascir::createOp<ascendc::TPipeInitQueueOp>(rewriter, loc, pipe, queue, num, length);
         auto allocOp = rewriter.replaceOpWithNewOp<ascendc::TQueBindAllocTensorOp>(op, type, queue);
         rewriter.setInsertionPoint(allocOp->getBlock()->getTerminator());
-        rewriter.create<ascendc::TQueBindFreeTensorOp>(allocOp->getLoc(), queue, allocOp.getTensor());
+        ascir::createOp<ascendc::TQueBindFreeTensorOp>(rewriter, allocOp->getLoc(), queue, allocOp.getTensor());
         return success();
     }
 };
@@ -103,7 +104,7 @@ struct MaterializeTensorPass : public ascendc::impl::MaterializeTensorBase<Mater
         MLIRContext* context = &getContext();
         RewritePatternSet patterns(context);
         patterns.add<MaterializeLocalTensor>(context, alwaysBuf);
-        if (applyPatternsAndFoldGreedily(funcOp, std::move(patterns)).failed()) {
+        if (ascir::applyPatternsAndFoldGreedily(funcOp, std::move(patterns)).failed()) {
             signalPassFailure();
         }
     }

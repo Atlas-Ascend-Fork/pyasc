@@ -8,6 +8,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
+#include "ascir/Support/MLIRCompat.h"
 #include "ascir/Dialect/Asc/IR/Asc.h"
 #include "ascir/Dialect/Asc/Transforms/Passes.h"
 #include "ascir/Dialect/Asc/Utils/Utils.h"
@@ -55,21 +56,21 @@ void enqueueTensors(func::FuncOp funcOp)
         OpBuilder builder(op.getContext());
         builder.setInsertionPointAfter(op);
         if (auto queue = findQueue(tensor)) {
-            builder.create<ascendc::TQueBindEnqueTensorOp>(op.getLoc(), queue, tensor);
+            ascir::createOp<ascendc::TQueBindEnqueTensorOp>(builder, op.getLoc(), queue, tensor);
             return;
         }
-        builder.create<ascendc::PipeBarrierOp>(op.getLoc(), ascendc::Pipe::PIPE_V);
+        ascir::createOp<ascendc::PipeBarrierOp>(builder, op.getLoc(), ascendc::Pipe::PIPE_V);
     });
 }
 
 void createSetGetValueSync(bool isBefore, OpBuilder& builder, Location loc)
 {
     ascendc::HardEvent currentEvent = isBefore ? ascendc::HardEvent::V_S : ascendc::HardEvent::S_V;
-    Value pipe = builder.create<ascendc::PipeOp>(loc);
-    auto eventId =
-        builder.create<ascendc::TPipeFetchEventIDOp>(loc, builder.getI8Type(), pipe, currentEvent).getResult();
-    builder.create<ascendc::SetFlagOp>(loc, currentEvent, eventId);
-    builder.create<ascendc::WaitFlagOp>(loc, currentEvent, eventId);
+    Value pipe = ascir::createOp<ascendc::PipeOp>(builder, loc);
+    auto eventId = ascir::createOp<ascendc::TPipeFetchEventIDOp>(builder, loc, builder.getI8Type(), pipe, currentEvent)
+                       .getResult();
+    ascir::createOp<ascendc::SetFlagOp>(builder, loc, currentEvent, eventId);
+    ascir::createOp<ascendc::WaitFlagOp>(builder, loc, currentEvent, eventId);
 }
 
 void syncGetValueOp(func::FuncOp& funcOp)
@@ -118,7 +119,7 @@ bool reEnque(OpBuilder& b, Location loc, ascendc::TQueBindEnqueTensorOp enq, asc
             return false;
         }
         b.setInsertionPointAfter(enqParent);
-        b.create<ascendc::TQueBindEnqueTensorOp>(loc, enq.getQueue(), enq.getTensor());
+        ascir::createOp<ascendc::TQueBindEnqueTensorOp>(b, loc, enq.getQueue(), enq.getTensor());
         enq.erase();
     }
     return true;
@@ -153,7 +154,8 @@ bool dequeueTensors(Region& region)
                 firstUser = userInSameRegion;
             }
             OpBuilder builder(firstUser);
-            auto deq = builder.create<ascendc::TQueBindDequeTensorOp>(enq.getLoc(), tensor.getType(), enq.getQueue());
+            auto deq = ascir::createOp<ascendc::TQueBindDequeTensorOp>(
+                builder, enq.getLoc(), tensor.getType(), enq.getQueue());
             if (!reEnque(builder, op.getLoc(), enq, deq)) {
                 return false;
             }
@@ -169,10 +171,10 @@ bool dequeueTensors(Region& region)
 void canonicalizeBarriers(func::FuncOp funcOp)
 {
     auto builder = OpBuilder::atBlockTerminator(&funcOp.getFunctionBody().back());
-    builder.create<ascendc::PipeBarrierOp>(builder.getUnknownLoc(), ascendc::Pipe::PIPE_ALL);
+    ascir::createOp<ascendc::PipeBarrierOp>(builder, builder.getUnknownLoc(), ascendc::Pipe::PIPE_ALL);
     RewritePatternSet patterns(funcOp.getContext());
     ascendc::PipeBarrierOp::getCanonicalizationPatterns(patterns, funcOp.getContext());
-    (void)applyPatternsAndFoldGreedily(funcOp, std::move(patterns));
+    (void)ascir::applyPatternsAndFoldGreedily(funcOp, std::move(patterns));
 }
 
 struct InsertQueSyncPass : public ascendc::impl::InsertQueSyncBase<InsertQueSyncPass> {

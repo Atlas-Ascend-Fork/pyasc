@@ -8,6 +8,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
+#include "ascir/Support/MLIRCompat.h"
 #include "ascir/Dialect/Asc/IR/Asc.h"
 #include "ascir/Dialect/Asc/Transforms/Passes.h"
 #include "ascir/Dialect/Asc/Utils/Attributes.h"
@@ -38,11 +39,19 @@ BlockArgument appendKernelArgument(func::FuncOp op, emitasc::KernelArgument kind
     NamedAttribute kernelArg(
         builder.getStringAttr(emitasc::attr::kernelArg), builder.getAttr<emitasc::KernelArgumentAttr>(kind));
     unsigned idx = op.getNumArguments();
+#if LLVM_VERSION_MAJOR >= 22
+    if (failed(op.insertArgument(
+            idx, type, builder.getDictionaryAttr(kernelArg), NameLoc::get(builder.getStringAttr(name))))) {
+        op.emitError("could not append kernel argument");
+        return {};
+    }
+#else
     op.insertArgument(idx, type, builder.getDictionaryAttr(kernelArg), NameLoc::get(builder.getStringAttr(name)));
+#endif
     return op.getArgument(idx);
 }
 
-void processKernel(func::FuncOp op, bool setFftsAddr)
+LogicalResult processKernel(func::FuncOp op, bool setFftsAddr)
 {
     auto builder = OpBuilder::atBlockBegin(&op.getFunctionBody().front());
     for (unsigned i = 0; i < op.getNumArguments(); i++) {
@@ -56,18 +65,21 @@ void processKernel(func::FuncOp op, bool setFftsAddr)
         auto fftsAddr = appendKernelArgument(
             op, emitasc::KernelArgument::FftsAddr, "ffts_addr",
             MemRefType::get(ShapedType::kDynamic, builder.getIntegerType(64, false), AffineMap(), as));
-        builder.create<ascendc::SetFftsBaseAddrOp>(loc, fftsAddr);
+        if (!fftsAddr)
+            return failure();
+        ascir::createOp<ascendc::SetFftsBaseAddrOp>(builder, loc, fftsAddr);
     }
     bool hasMatmul = op.walk([](ascendc::RegistMatmulObjOp) { return WalkResult::interrupt(); }).wasInterrupted();
     bool matmulCubeOnly = op->getParentOfType<ModuleOp>()->hasAttrOfType<UnitAttr>(ascendc::attr::matmulCubeOnly);
     if (hasMatmul && !matmulCubeOnly) {
-        Value cond = builder.create<ascendc::AscendIsAICOp>(loc, builder.getI1Type());
-        auto ifOp = builder.create<scf::IfOp>(loc, cond, false);
+        Value cond = ascir::createOp<ascendc::AscendIsAICOp>(builder, loc, builder.getI1Type());
+        auto ifOp = ascir::createOp<scf::IfOp>(builder, loc, cond, false);
         builder.setInsertionPointToStart(ifOp.thenBlock());
-        Value flag = builder.create<arith::ConstantOp>(loc, builder.getI64IntegerAttr(0xf21));
-        builder.create<ascendc::FftsCrossCoreSyncOp>(loc, ascendc::Pipe::PIPE_MTE3, flag);
+        Value flag = ascir::createOp<arith::ConstantOp>(builder, loc, builder.getI64IntegerAttr(0xf21));
+        ascir::createOp<ascendc::FftsCrossCoreSyncOp>(builder, loc, ascendc::Pipe::PIPE_MTE3, flag);
         builder.setInsertionPointAfter(ifOp);
     }
+    return success();
 }
 
 struct LegalizeKernelArgsPass : public ascendc::impl::LegalizeKernelArgsBase<LegalizeKernelArgsPass> {
@@ -76,11 +88,13 @@ struct LegalizeKernelArgsPass : public ascendc::impl::LegalizeKernelArgsBase<Leg
     void runOnOperation() override
     {
         auto mod = getOperation();
-        mod.walk([this](func::FuncOp op) {
-            if (op->hasAttrOfType<UnitAttr>(ascendc::attr::global)) {
-                processKernel(op, setFftsAddr);
-            }
+        auto result = mod.walk([this](func::FuncOp op) {
+            if (op->hasAttrOfType<UnitAttr>(ascendc::attr::global) && failed(processKernel(op, setFftsAddr)))
+                return WalkResult::interrupt();
+            return WalkResult::advance();
         });
+        if (result.wasInterrupted())
+            signalPassFailure();
     }
 };
 

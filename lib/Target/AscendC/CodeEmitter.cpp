@@ -12,6 +12,7 @@
 #include "ascir/Dialect/Asc/IR/Asc.h"
 #include "ascir/Dialect/EmitAsc/IR/EmitAsc.h"
 #include "ascir/Target/Asc/Common.h"
+#include "ascir/Target/Asc/ExtensionEmit.h"
 #include "ascir/Target/Asc/Utils.h"
 
 #include "mlir/Dialect/EmitC/IR/EmitC.h"
@@ -920,6 +921,14 @@ LogicalResult CodeEmitter::emitBaseMemRefType(BaseMemRefType& pType, Location lo
 
 LogicalResult CodeEmitter::emitType(Location loc, Type type, bool emitAsUnsigned)
 {
+    switch (applyTypeEmitHooks(*this, loc, type, emitAsUnsigned)) {
+        case ExtensionEmitResult::Success:
+            return success();
+        case ExtensionEmitResult::Failure:
+            return failure();
+        case ExtensionEmitResult::Unhandled:
+            break;
+    }
     auto it = emitTypeMapper.find(type.getTypeID());
     if (it != emitTypeMapper.end()) {
         return it->second(loc, type, emitAsUnsigned);

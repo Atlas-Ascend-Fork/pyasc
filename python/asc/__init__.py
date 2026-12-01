@@ -6,6 +6,8 @@
 # INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
 # See LICENSE in the root of the software repository for the full text of the License.
 
+import importlib
+
 from .codegen.function_visitor import CodegenOptions
 from .runtime.compiler import CompileOptions
 from .runtime.jit import jit
@@ -21,7 +23,20 @@ __all__ = [
     # .runtime.jit
     "jit",
     # .runtime.launcher
-    "LaunchOptions",
+    "LaunchOptions", "experimental",  # noqa: F405 - loaded lazily by __getattr__
 ]
 
 __all__.extend(lan_all)
+
+
+def __getattr__(name):
+    """PEP 562: lazy ``asc.experimental`` import."""
+    if name == "experimental":
+        module = importlib.import_module(".experimental", __name__)
+        globals()["experimental"] = module
+        return module
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
+def __dir__():
+    return sorted(set(globals()) | {"experimental"})

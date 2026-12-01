@@ -14,6 +14,7 @@ from typing_extensions import ParamSpec, TypeAlias
 
 from ..._C import ir
 from ...common.compat import isinstance
+from ...common.stack_seam import active_extension_stack
 
 FnT = TypeVar("FnT", bound=Callable)
 T = TypeVar("T")
@@ -153,6 +154,23 @@ class GlobalBuilder:
     def get_ir_builder(self) -> ir.Builder:
         return self.builder
 
+    def require_ir_builder(self, caller_name: str) -> ir.Builder:
+        """The mainline builder, or a designed error explaining why it is absent.
+
+        Language-stack entry points that are not ``@require_jit`` reach the
+        builder directly, so inside an extension kernel they fail with an
+        attribute error on ``None`` - ``TPipe()`` reports
+        "'NoneType' object has no attribute 'create_asc_PipeOp'". Callers that
+        want the designed rejection ask through here instead.
+        """
+        builder = self.builder
+        if isinstance(builder, ir.Builder):
+            return builder
+        extension = active_extension_stack()
+        if extension is not None:
+            raise mixed_stack_error(caller_name, extension)
+        raise RuntimeError(f"'{caller_name}' cannot be called without initialization of global builder")
+
     def get_ir_module(self) -> ir.ModuleOp:
         return self.ir_module
 
@@ -204,6 +222,22 @@ def jit_allowed(obj: Any) -> bool:
     return getattr(obj, JIT_INTERNAL, False)
 
 
+def mixed_stack_error(caller_name: str, extension: Optional[str] = None) -> NotImplementedError:
+    """The designed rejection for a language-stack API used inside an extension kernel.
+
+    Names both stacks and says what to do, so a kernel that mixed them reports
+    the actual problem instead of the missing builder it produces.
+    """
+    if extension is None:
+        extension = active_extension_stack()
+    if extension is None:
+        # Nothing to report against; fall back to the language stack's own name.
+        extension = "another kernel stack"
+    return NotImplementedError(f"'{caller_name}' is a language-stack API and cannot be used inside a {extension} "
+                               f"kernel. A kernel body cannot mix the language stack with the Tensor API: split "
+                               f"the work into one function per stack, or stay on one stack.")
+
+
 def require_jit(fn: Callable[P, T]) -> Callable[P, T]:
     if not callable(fn):
         raise TypeError(f"{fn} must be a callable function to require jit")
@@ -212,6 +246,12 @@ def require_jit(fn: Callable[P, T]) -> Callable[P, T]:
     def wrapper(*args: P.args, **kwargs: P.kwargs) -> T:
         if not isinstance(global_builder.get_ir_builder(), ir.Builder):
             caller_name = fn.__qualname__
+            # Inside an extension kernel the builder is absent by design, so
+            # report the actual problem - a kernel that mixed two stacks -
+            # instead of the missing builder it produces.
+            extension = active_extension_stack()
+            if extension is not None:
+                raise mixed_stack_error(caller_name, extension)
             raise RuntimeError(f"'{caller_name}' cannot be called without initialization of global builder")
         return fn(*args, **kwargs)
 

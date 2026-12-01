@@ -11,6 +11,7 @@
 #ifndef ASCIR_DIALECT_UTILS_CONSTANTOPBUILDER_H
 #define ASCIR_DIALECT_UTILS_CONSTANTOPBUILDER_H
 
+#include "ascir/Support/MLIRCompat.h"
 #include "mlir/Dialect/Arith/IR/Arith.h"
 #include "mlir/IR/Builders.h"
 
@@ -25,7 +26,7 @@ struct ConstantOpBuilder {
 
     ConstantOp create(TypedAttr attr)
     {
-        auto op = builder.create<ConstantOp>(builder.getUnknownLoc(), attr);
+        auto op = ascir::createOp<ConstantOp>(builder, builder.getUnknownLoc(), attr);
         return op;
     }
 

@@ -11,6 +11,7 @@
 #ifndef ASCIR_EXTENSION_PYOPBUILDER_H
 #define ASCIR_EXTENSION_PYOPBUILDER_H
 
+#include "ascir/Support/MLIRCompat.h"
 #include "mlir/Dialect/Func/IR/FuncOps.h"
 #include "mlir/IR/Attributes.h"
 #include "mlir/IR/Builders.h"
@@ -110,7 +111,7 @@ public:
     template <typename OpTy, typename... Args>
     auto create(Args&&... args) -> OpTy
     {
-        return builder.create<OpTy>(loc, std::forward<Args>(args)...);
+        return ascir::createOp<OpTy>(builder, loc, std::forward<Args>(args)...);
     }
 
     template <typename OpTy, typename... Args>

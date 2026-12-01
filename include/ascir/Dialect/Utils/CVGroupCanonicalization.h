@@ -11,6 +11,7 @@
 #ifndef ASCIR_DIALECT_UTILS_CVGROUPCANONICALIZATION_H
 #define ASCIR_DIALECT_UTILS_CVGROUPCANONICALIZATION_H
 
+#include "ascir/Support/MLIRCompat.h"
 #include "mlir/IR/PatternMatch.h"
 #include "llvm/ADT/STLExtras.h"
 
@@ -81,7 +82,7 @@ struct EraseUnusedResults : public OpRewritePattern<CVGroupOp> {
         for (auto [kind, type] : llvm::zip_equal(results, op.getResultTypes()))
             if (kind == ResultKind::Used)
                 newTypes.push_back(type);
-        auto newOp = rewriter.create<CVGroupOp>(op.getLoc(), newTypes, op->getOperands(), op->getAttrs());
+        auto newOp = ascir::createOp<CVGroupOp>(rewriter, op.getLoc(), newTypes, op->getOperands(), op->getAttrs());
         rewriter.inlineRegionBefore(op.getRegion(), newOp.getRegion(), newOp.getRegion().end());
         SmallVector<Value, 4> newYields, newResults;
         unsigned resultIdx = 0;

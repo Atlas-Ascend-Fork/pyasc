@@ -156,13 +156,14 @@ class JITFunction(Function[P, T]):
         bound_args.apply_defaults()
         annotations = get_annotations(self.fn)
         runtime_args, constexprs = self.split_args(bound_args.arguments, annotations)
-        arg_types = {name: self.get_arg_type(value) for name, value in runtime_args.items()}
+        arg_types = self.infer_runtime_arg_types(runtime_args, annotations)
         prereqs = CompilePrereqs(arg_types, constexprs, codegen_options, compile_options)
-        return prereqs, tuple(runtime_args.values())
+        return prereqs, self.expand_launch_args(runtime_args, arg_types)
 
     def _gen_cache_factors(self, prereqs: CompilePrereqs) -> str:
         cache_factors = []
         separator = ";"
+
         key = separator.join([f"{name}={val}" for name, val in vars(prereqs.codegen_options).items()])
         cache_factors.append(key)
         key = separator.join([f"{name}={val}" for name, val in vars(prereqs.compile_options).items()])
@@ -237,6 +238,13 @@ class JITFunction(Function[P, T]):
         launcher = self.launcher(options)
         launcher.run(kernel, self.fn.__name__, runtime_args, not enable_cache, save_launched_kernel)
 
+    def infer_runtime_arg_types(self, runtime_args: Dict[str, Any], annotations: Dict[str,
+                                                                                      Any]) -> Dict[str, BaseArgType]:
+        return {name: self.get_arg_type(value) for name, value in runtime_args.items()}
+
+    def expand_launch_args(self, runtime_args: Dict[str, Any], arg_types: Dict[str, BaseArgType]) -> Tuple[Any, ...]:
+        return tuple(runtime_args.values())
+
     def _run(self, *args: P.args, **kwargs: P.kwargs) -> T:
         return self._run_with_options(self.launch_options, args, kwargs)
 
@@ -257,6 +265,18 @@ def jit(**options) -> Callable[[Callable[P, T]], JITFunction[P, T]]:
     """Instantiate JIT function and provide options (see CodegenOptions, CompileOptions, LaunchOptions)"""
     """for exmaple, use @jit(debug = True) to pass True to CompileOptions.debug"""
     ...
+
+
+_jit_factories = []
+
+
+def register_jit_factory(factory):
+    """Register ``factory(fn, options) -> JITFunction | None``.
+
+    Extensions install their own decorator choice here. The mainline ``jit``
+    does not import any concrete extension.
+    """
+    _jit_factories.append(factory)
 
 
 def jit(fn: Optional[Callable[P, T]] = None, **options):
@@ -283,6 +303,10 @@ def jit(fn: Optional[Callable[P, T]] = None, **options):
     options.setdefault("custom_builtins", custom_builtins)
 
     def decorator(fn: Callable[P, T]) -> JITFunction[P, T]:
+        for factory in _jit_factories:
+            chosen = factory(fn, options)
+            if chosen is not None:
+                return chosen
         return JITFunction(fn, **options)
 
     if fn is None:

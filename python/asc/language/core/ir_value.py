@@ -426,7 +426,7 @@ def convert_value(value: Real, required_type: DataType) -> PlainValue:
         factory_name = required_type.support_types[required_type.name].value_factory
         factory = getattr(builder, factory_name)
         return PlainValue(factory(value))
-    except (IndexError, TypeError):
+    except (KeyError, IndexError, TypeError):
         raise RuntimeError(f"Unsupported dtype for materialization: {required_type}") from None
 
 

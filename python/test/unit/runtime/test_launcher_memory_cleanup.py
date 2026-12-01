@@ -12,7 +12,7 @@ from unittest.mock import patch
 import numpy as np
 import pytest
 
-from asc.runtime import launcher
+from asc.runtime import config, launcher
 from asc.runtime.launcher import LaunchOptions, Launcher
 from asc.runtime.memory_handle import NumpyArrayHandle
 
@@ -63,3 +63,9 @@ def test_launch_releases_h2d_allocations_for_success_and_runtime_errors(failure_
     assert released == allocated
     assert synchronize_calls == ([] if failure_point == "launch" else [stream])
     assert copied_from_device == (allocated if failure_point is None else [])
+
+
+@pytest.mark.parametrize("soc",
+                         [platform for platform in config.Platform if platform.value.startswith("Ascend950DT_95")])
+def test_ascend950dt_uses_c310_memory_capacities(soc):
+    assert launcher.get_platform_info(soc) == launcher.get_platform_info(config.Platform.Ascend950PR_9599)

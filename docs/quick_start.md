@@ -256,6 +256,8 @@ pyasc 的 pip 发行包名为 `pyasc`，安装、升级、卸载以及 `pip list
 
 - 安装LLVM<a name="llvm_build"></a>
 
+   默认本体构建（`CANN_ASC_USE_EXPERIMENTAL=OFF`）及`te`实验性扩展支持LLVM/MLIR **19.1.7**或**22.1.8**；其他实验性扩展需要单独验证。预编译包需要同时包含对应版本的LLVM、MLIR头文件、库和CMake配置；以下下载命令以19.1.7为例。使用22.1.8时，将`LLVM_INSTALL_PREFIX`指向对应安装目录即可。
+
    1. 下载LLVM预编译包：根据系统架构选择对应命令：
 
       ```bash
@@ -284,6 +286,8 @@ pyasc 的 pip 发行包名为 `pyasc`，安装、升级、卸载以及 `pip list
       # sudo apt-get install zlib1g-dev libzstd-dev
       ```
 
+      如果LLVM包导出的依赖包含`zstd::libzstd_static`，还需要开发包提供的`zstd.h`和`libzstd.a`，仅有运行时共享库不足以完成构建。依赖安装在非标准位置时，可通过`CMAKE_PREFIX_PATH`，或`CMAKE_INCLUDE_PATH`和`CMAKE_LIBRARY_PATH`指定其安装位置。
+
 - 构建pyasc
    1. 进入上文下载的pyasc源码目录。
       ```shell
@@ -292,6 +296,17 @@ pyasc 的 pip 发行包名为 `pyasc`，安装、升级、卸载以及 `pip list
    2. 设置环境变量，`${llvm_install_path}`为下载的LLVM预编译包路径。
       ```shell
       export LLVM_INSTALL_PREFIX=${llvm_install_path}
+      ```
+      切换LLVM版本时，使用新的构建目录，避免复用旧版本的CMake缓存和二进制；验证运行结果时，也应使用独立的JIT缓存目录。例如：
+      ```shell
+      export PYASC_SETUP_BUILD_DIR="$PWD/build-llvm22"
+      export PYASC_CACHE_DIR="$PYASC_SETUP_BUILD_DIR/kernel-cache"
+      ```
+      LLVM只用于构建pyasc的主机端编译基础设施；设备代码仍由CANN编译。如果将LLVM的`bin`目录加入`PATH`前端，应显式选择CANN工具，避免通用`ld.lld`覆盖设备链接器：
+      ```shell
+      # 先加载所安装CANN包的set_env.sh，确保ASCEND_HOME_PATH已设置
+      export PYASC_COMPILER="$ASCEND_HOME_PATH/bin/bisheng"
+      export PYASC_LINKER="$ASCEND_HOME_PATH/bin/ld.lld"
       ```
    3. 执行以下命令进行构建和安装：
       ```shell
@@ -413,6 +428,21 @@ bash build_llt.sh --cov --run_python_ut --llvm_install_path ${llvm_install_path}
 ```bash
 pip install lit
 ```
+
+同时需要`FileCheck`。部分LLVM预编译包没有安装该测试工具，可另行安装对应版本的LLVM测试工具。在使用CMake直接配置测试时，可以通过`ASCIR_FILECHECK_EXECUTABLE`指定它，配置会优先查找所选LLVM目录，再查找系统工具路径。例如，在项目根目录执行：
+
+```bash
+cmake -S . -B build-llvm22 -G Ninja \
+  -DLLVM_PREFIX_PATH="$LLVM_INSTALL_PREFIX" \
+  -DPython3_EXECUTABLE="$(command -v python3)" \
+  -Dpybind11_DIR="$(python3 -m pybind11 --cmakedir)" \
+  -DASCIR_LLT_TEST=ON \
+  -DLLVM_EXTERNAL_LIT="$(command -v lit)" \
+  -DASCIR_FILECHECK_EXECUTABLE=/path/to/llvm-test-tools/bin/FileCheck
+cmake --build build-llvm22 --target check-ascir --parallel
+```
+
+配置后的`check-ascir`目标和直接运行`lit build-llvm22/test`都会使用该`FileCheck`。直接运行lit时，仍可用`-DFileCheck=/other/path/FileCheck`临时覆盖。Python单测通过`PATH`查找`FileCheck`，因此还需将其所在目录加入`PATH`。
 
 在项目根目录下，执行如下命令可进行ASC-IR定义模块的UT单元测试验证。其中，`${llvm_install_path}`为LLVM安装路径，`${lit_install_path}`为lit安装路径。  
 注：lit工具位于安装路径`${lit_install_path}`的bin目录下。

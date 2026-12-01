@@ -1,0 +1,340 @@
+<!--
+Copyright (c) 2026 Huawei Technologies Co., Ltd.
+This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+CANN Open Software License Agreement Version 2.0 (the "License").
+Please refer to the License for details. You may not use this file except in compliance with the License.
+THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+See LICENSE in the root of the software repository for the full text of the License.
+-->
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tensor API IR 编译优化与 Ascend950PR 实测报告</title>
+  <style>
+    :root { color-scheme: light; --ink: #243242; --muted: #607084; --line: #dce4ec; --pale: #f5f8fb; --blue: #eaf2fb; --green: #eaf5ee; --amber: #fff5df; }
+    body { margin: 0; color: var(--ink); background: #fff; font-family: "Noto Sans CJK SC", "Source Han Sans SC", "Microsoft YaHei", Arial, sans-serif; font-size: 15px; line-height: 1.85; }
+    main { max-width: 1240px; margin: 0 auto; padding: 38px 30px 64px; }
+    h1 { margin: 0 0 12px; font-size: 28px; font-weight: 600; line-height: 1.4; }
+    h2 { margin: 42px 0 14px; padding-bottom: 8px; border-bottom: 1px solid var(--line); font-size: 21px; font-weight: 600; }
+    h3 { margin: 28px 0 10px; font-size: 17px; font-weight: 600; }
+    p { margin: 10px 0; }
+    .subtitle, .note { color: var(--muted); }
+    .summary { margin: 22px 0; padding: 16px 20px; background: var(--blue); border-left: 3px solid #8baacf; }
+    .finding { background: var(--green); }
+    .caution { background: var(--amber); }
+    .summary p, .finding p, .caution p { margin: 4px 0; }
+    table { width: 100%; margin: 14px 0 20px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+    th, td { padding: 8px 10px; border: 1px solid var(--line); text-align: left; vertical-align: top; }
+    th { background: var(--pale); font-weight: 600; }
+    td.num, th.num { text-align: right; white-space: nowrap; }
+    tbody tr:nth-child(even) { background: #fbfcfd; }
+    code { padding: 1px 4px; background: var(--pale); border-radius: 3px; font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace; font-size: 13px; }
+    pre { overflow-x: auto; padding: 14px 16px; background: #f6f8fa; border: 1px solid var(--line); border-radius: 4px; line-height: 1.55; }
+    pre code { padding: 0; background: transparent; }
+    .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .metric { padding: 12px 16px; background: var(--blue); border: 1px solid #d7e4f2; }
+    .metric .value { display: block; margin-top: 3px; font-size: 23px; line-height: 1.4; }
+    .small { font-size: 13px; }
+    .path { overflow-wrap: anywhere; }
+    a { color: #345f89; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    @media (max-width: 800px) { main { padding: 22px 14px 40px; } .grid { grid-template-columns: 1fr; } table { display: block; overflow-x: auto; } }
+    @media print { main { max-width: none; padding: 0; } h2 { break-after: avoid; } table, pre { break-inside: avoid; } }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Tensor API IR 编译优化与 Ascend950PR 实测报告</h1>
+  <p class="subtitle">测试日期：2026-11-11。基线提交：29f7f2d。优化对象：当前 feature/te-extension 工作树中的 experimental/te。设备后端：物理 Ascend950PR，未使用 Model 仿真。</p>
+
+  <div class="summary">
+    <p>本次工作针对 TE 结构化信息过早消失、静态尺寸未在 MLIR 中折叠以及保守全流水等待三类问题，实现了前置 canonicalize/CSE/DCE、带 slice 来源检查的 te.size 折叠、冗余同步消除、同资源空 join 折叠和合法同核精确事件 lowering。</p>
+    <p>最终结论需要按指标区分。精确事件使样例 06/06a 的中位设备时延分别下降 5.48%/4.99%，使同步密集的 f32 向量 kernel 下降 3.87%；多数布局构造优化只减少源码和 BiSheng 前端工作，最终机器码与设备时间基本不变。报告不把源码减少或单次测量波动解释为普遍算子加速。</p>
+  </div>
+
+  <div class="grid" id="headline-metrics">
+    <div class="metric">样例 06 中位设备时延<span class="value">−5.48%</span><span class="small">3.7285 → 3.5240 µs；06a 同期下降 4.99%</span></div>
+    <div class="metric">向量 kernel 中位设备时延<span class="value">−3.87%</span><span class="small">13.5400 → 13.0160 µs，100 次正式 launch</span></div>
+    <div class="metric">样例 25 生成源码<span class="value">−44.16%</span><span class="small">53247 → 29735 bytes</span></div>
+    <div class="metric">样例 25 BiSheng 中位编译时间<span class="value">−8.28%</span><span class="small">5.780 → 5.301 s，各 3 次</span></div>
+    <div class="metric">正确性回归<span class="value">23/23 NPU 样例</span><span class="small">260 个 Python 测试通过；LLVM 19/22 lit 均 7/7</span></div>
+  </div>
+
+  <h2>1. 现状分析与优化范围</h2>
+  <p>原有 TE 链路并非完全没有 IR 优化。 lowering 后已经执行 inliner、canonicalizer、LICM、SCCP 和 CSE，BiSheng 默认也使用 -O3。真正的问题在于，TE 的 layout、tensor、atom 等 Pure 构造一旦统一变成 emitasc.call_opaque，通用优化便无法把它们与 copy、mmad、mutex、print 等有副作用调用区分。同步则在更早阶段被保守地表示为 PIPE_ALL，事件方向和事件编号没有进入依赖调度。</p>
+  <p>因此，本轮工作不直接对生成的 C++ 做文本替换，而是在结构化 TE 尚未 opaque 化时完成可证明的优化，并增加一个理解原生等待语义的 TE pass。自动 tiling、autotuning、通用软件流水和跨迭代依赖图不属于本次已完成的范围。</p>
+  <table>
+    <thead><tr><th>问题</th><th>原行为</th><th>本轮处理</th><th>边界</th></tr></thead>
+    <tbody>
+      <tr><td>Pure 构造过早 opaque 化</td><td>通用 CSE/DCE 无法安全识别 constructor</td><td>在 opaque 化前后各安排 canonicalize/CSE</td><td>不把所有 opaque call 标成 Pure</td></tr>
+      <tr><td>执行域标注过早</td><td>常量死分支中的 action 也可能留下 AIC/AIV 证据</td><td>先消除常量控制流，再标执行域</td><td>动态条件和 MIX region 不做猜测</td></tr>
+      <tr><td>te.size 缺少 MLIR fold</td><td>静态尺寸仍生成 PyAscTeSize* 调用</td><td>按静态 shape 求积并补充 constant materializer</td><td>动态叶子、负值和 i32 溢出保持原调用</td></tr>
+      <tr><td>保守等待重复</td><td>相邻全屏障、token wait 与全屏障重复等待</td><td>块内、常量可跨越的覆盖消除</td><td>遇到任何实际 constructor、action 或未知调用即停止</td></tr>
+      <tr><td>跨流水事件被 widening</td><td>合法同核事件也丢弃 set 和 event id，只用 PIPE_ALL</td><td>30 种合法组合生成精确 notify/wait，其他组合保留回退</td><td>只放行两个专用 helper 中的公开同步原语</td></tr>
+      <tr><td>空 join 调用</td><td>同资源 token 合并仍生成空 marker</td><td>用第一个同资源 token 替代 join</td><td>resource-wide wait 保留；未来精确事件需重新审查</td></tr>
+    </tbody>
+  </table>
+
+  <h2>2. 实现原理</h2>
+  <h3>2.1 在结构化 TE 阶段恢复优化机会</h3>
+  <p>新的编译顺序先对原始 TE 执行 canonicalize 和 CSE，再标注执行域。layout algebra 物化后再次执行相同清理，随后才进入 MIX lowering 和 emitasc lowering。这样，重复 shape/layout/atom、未使用 Pure constructor 和常量死分支都能在副作用信息仍明确时处理。</p>
+  <pre><code>Python trace（事件分类）→ TE canonicalize + CSE → execution-domain annotation
+             → materialize layout → TE canonicalize + CSE
+             → MIX lowering → emitasc lowering
+             → inliner / LICM / SCCP / canonicalizer
+             → te-remove-redundant-sync → CSE → Ascend C → BiSheng -O3</code></pre>
+  <p>执行域顺序调整具有独立正确性意义。测试中的 if False 向量分支被删除后，模块只保留 AIC 证据，不再被错误识别为 MIX。重复 constructor 的合并不跨越 copy/mmad，也不改变硬件 action 的顺序。</p>
+
+  <h3>2.2 静态 size 折叠必须使用 slice 自身形状</h3>
+  <p>SizeOp::fold 对 IntTupleType 和 LayoutType 的静态 shape 求积。对于 tensor，只接受可追踪的 MakeTensorOp 和 SliceOp。SliceOp 的 TensorType 当前继承源 tensor layout，因此折叠必须读取 slice 的显式 shape 操作数，而不能读取结果 TensorType。128×64 源 tensor 上 16×16 slice 的正确结果是 256，不是 8192。</p>
+  <p>折叠还要求所有叶子为非负静态整数且乘积不超过 signed i32。TE dialect 新增 constant materializer，将折出的 IntegerAttr 物化为 arith.constant；缺少这一环节时，fold 即使返回 256，canonicalizer 也无法替换原调用。该问题已在实际测试中发现并修复，通用 arith::ConstantOp 接口同时通过 LLVM 19 和 22 构建。</p>
+
+  <h3>2.3 同步消除采用覆盖证明而不是事件猜测</h3>
+  <p>te-remove-redundant-sync 只在同一 basic block 中工作，只允许跨越 arith/emitc 常量。后出现的 PIPE_ALL 覆盖此前没有新工作间隔的 pipe wait 或 resource-wide token wait；已有 PIPE_ALL 也覆盖紧随其后的同类等待。相同 pipe 的 sync_pipe 可以去重。遇到布局构造、copy、mmad、mutex、未知调用、terminator 或 region 边界都会终止当前证明。</p>
+  <p>当前 token 只是 resource marker，wait 的语义是等待该 resource 上全部先前工作，不是携带独立硬件事件的 payload。因此，空 join 可以用任意一个同资源 token 表示，等待本身仍需保留。样例 25 中保护下一 case UB 重用的第三个事件不能按“看起来重复”删除，本轮没有进行这种不安全优化。</p>
+
+  <h3>2.4 精确事件只缩小等待范围，不删除依赖</h3>
+  <p>asc-devkit 的 asc_sync_notify 在源流水先前读写完成后置位，asc_sync_wait 只阻塞目的流水直到对应事件到达。编译器现在为 30 种合法同核组合保留这两个方向及 event id。V_V、FIX_FIX 仍用单流水 sync_pipe；M↔V、MTE1↔V、M→S 没有合法同核事件，继续使用保守 PIPE_ALL。静态 event id 必须是 0 到 7。</p>
+  <p>语义依据为固定提交中的 <a href="https://gitcode.com/cann/asc-devkit/blob/d5b54b82acc593953a35ce4d8e55df85d4ad02d2/docs/zh/api/SIMD-API/c_api/sync/intra_core_sync/asc_sync_notify.md">asc_sync_notify 文档</a>、<a href="https://gitcode.com/cann/asc-devkit/blob/d5b54b82acc593953a35ce4d8e55df85d4ad02d2/docs/zh/api/SIMD-API/c_api/sync/intra_core_sync/asc_sync_wait.md">asc_sync_wait 文档</a>和<a href="https://gitcode.com/cann/asc-devkit/blob/d5b54b82acc593953a35ce4d8e55df85d4ad02d2/docs/zh/api/SIMD-API/c_api/sync/intra_core_sync/intra_core_sync_overview.md">核内同步分类与合法组合表</a>。实现没有依据其他架构或旧版 CANN 的组合进行推断。</p>
+  <p>Tensor API 当前没有公开精确事件接口，因此两个公开 C API 同步原语只能出现在 PyAscTeEventNotify 和 PyAscTeEventWait 两个专用 helper 中。所有 tensor、layout、copy 和 mmad 仍使用 asc::te，其他 C API 与 Basic API 均禁止。契约扫描按定义作用域放行这两个调用，helper 外或 helper 内的其他 C API 都会失败。MIX lowering 进一步校验每对流水是否属于当前 AIC/AIV 参与核。</p>
+
+  <h2>3. 生成代码与机器码前后对照</h2>
+  <h3>3.1 样例 06：相邻全屏障与重复构造</h3>
+  <div class="grid">
+    <div><p>优化前</p><pre><code>copy(v41, v27, v17);
+copy(v41, v30, v21);
+sync_pipe(v4);
+sync_pipe(v4);
+// 后续 slice 与 L1→L0 copy</code></pre></div>
+    <div><p>优化后</p><pre><code>copy(v34, v22, v14);
+copy(v34, v24, v17);
+PyAscTeEventNotify&lt;pipe_t::PIPE_MTE2, pipe_t::PIPE_MTE1&gt;(c0_i32);
+PyAscTeEventWait&lt;pipe_t::PIPE_MTE2, pipe_t::PIPE_MTE1&gt;(c0_i32);
+PyAscTeEventNotify&lt;pipe_t::PIPE_M, pipe_t::PIPE_MTE1&gt;(c0_i32);
+PyAscTeEventWait&lt;pipe_t::PIPE_M, pipe_t::PIPE_MTE1&gt;(c0_i32);
+// 后续 slice 与 L1→L0 copy</code></pre></div>
+  </div>
+  <p>冗余屏障规则来自 IR pass，精确事件来自事件 lowering，都不是对 C++ 字符串的后处理。两个真实 handoff 仍然保留，只是不再扩大为全流水等待。样例 06 的 make_shape 从 5 个降为 1 个，frame layout 从 8 个降为 4 个，同时保留全部 copy、mmad 和写回。</p>
+
+  <h3>3.2 样例 22：token wait 被全屏障覆盖</h3>
+  <p>优化前，MTE2 token wait 后立即出现 MTE2→MTE1 的保守 PIPE_ALL，Mmad token wait 后也出现 M→FIX 的 PIPE_ALL。只做保守清理时，全屏障覆盖 token wait，可以删除后者；启用精确事件后不再存在这个覆盖前提，因此两个 token wait 必须保留，三个跨阶段依赖改为 notify/wait。join 的空 marker 调用则在两种路径中都可以删除。第 8 节把这两种情况分开比较，避免套用已经失效的删除条件。</p>
+
+  <h3>3.3 源码规模、同步数量和 .text</h3>
+  <table>
+    <thead><tr><th>样例</th><th>源码 bytes</th><th>PIPE_ALL</th><th>精确 wait</th><th>token wait</th><th>make_shape</th><th>frame layout</th><th>.text bytes / 哈希</th></tr></thead>
+    <tbody>
+      <tr><td>06</td><td>14052 → 14594<br><span class="small">-3.86%</span></td><td>5 → 0</td><td>0 → 5</td><td>0 → 0</td><td>5 → 1</td><td>8 → 4</td><td>664 → 656<br><span class="small">SHA-256 不同</span></td></tr>
+      <tr><td>06a</td><td>14049 → 14591<br><span class="small">-3.86%</span></td><td>5 → 0</td><td>0 → 5</td><td>0 → 0</td><td>5 → 1</td><td>8 → 4</td><td>664 → 656<br><span class="small">SHA-256 不同</span></td></tr>
+      <tr><td>09</td><td>18034 → 17167<br><span class="small">−4.81%</span></td><td>0 → 0</td><td>0 → 0</td><td>0 → 0</td><td>9 → 3</td><td>10 → 6</td><td>968 → 968<br><span class="small">SHA-256 相同</span></td></tr>
+      <tr><td>13</td><td>13997 → 13829<br><span class="small">−1.20%</span></td><td>0 → 0</td><td>0 → 0</td><td>0 → 0</td><td>0 → 0</td><td>8 → 7</td><td>880 → 880<br><span class="small">SHA-256 相同</span></td></tr>
+      <tr><td>16</td><td>12097 → 12718<br><span class="small">-5.13%</span></td><td>3 → 0</td><td>0 → 3</td><td>0 → 0</td><td>0 → 0</td><td>4 → 1</td><td>496 → 488<br><span class="small">SHA-256 不同</span></td></tr>
+      <tr><td>20</td><td>13435 → 13845<br><span class="small">-3.05%</span></td><td>3 → 0</td><td>0 → 3</td><td>0 → 0</td><td>0 → 0</td><td>8 → 4</td><td>552 → 560<br><span class="small">SHA-256 不同</span></td></tr>
+      <tr><td>22</td><td>13895 → 14217<br><span class="small">-2.32%</span></td><td>3 → 0</td><td>0 → 3</td><td>2 → 2</td><td>2 → 1</td><td>8 → 4</td><td>568 → 568<br><span class="small">SHA-256 不同</span></td></tr>
+      <tr><td>25</td><td>53247 → 29735<br><span class="small">−44.16%</span></td><td>48 → 0</td><td>0 → 48</td><td>0 → 0</td><td>96 → 4</td><td>67 → 4</td><td>2600 → 2600<br><span class="small">SHA-256 不同</span></td></tr>
+    </tbody>
+  </table>
+  <p class="note">源码调用计数只统计 kernel body，不把公共 helper 定义计入。.text 使用同一 CANN/BiSheng 在同一配对进程中从 ELF 提取。源码减少与机器码减少是不同结论。</p>
+
+  <h2>4. 实验环境与测量方法</h2>
+  <table>
+    <tbody>
+      <tr><td>硬件</td><td>Ascend950PR，device 0，运行时 SoC Ascend950PR_9579，npu-smi Health=OK</td></tr>
+      <tr><td>驱动</td><td>25.7.rc1.10</td></tr>
+      <tr><td>编译目标</td><td>dav-3510，KernelType 按样例保持 AIC_ONLY 或 AIV_ONLY</td></tr>
+      <tr><td>CANN 与编译器</td><td>CANN 9.3.0；BiSheng clang 15.0.5；默认 -O3；auto_sync=False</td></tr>
+      <tr><td>同步接口</td><td>tensor action 使用 asc::te；仅 PyAscTeEventNotify/Wait 两个 helper 使用 asc-devkit 公开 asc_sync_notify/asc_sync_wait</td></tr>
+      <tr><td>asc-devkit</td><td class="path">/tmp/opencode/asc-devkit，commit d5b54b82acc593953a35ce4d8e55df85d4ad02d2</td></tr>
+      <tr><td>MLIR/LLVM</td><td>22.1.8 用于真机与 Python 测试；19.1.7 用于兼容构建和 lit 验证</td></tr>
+      <tr><td>Python</td><td>3.12.9，NumPy 1.26.4</td></tr>
+      <tr><td>性能采集</td><td>msprof task-time=on、runtime-api=on、ai-core=on、aic-metrics=PipeUtilization；读取 op_summary 的 Task Duration(us)</td></tr>
+      <tr><td>运行排除项</td><td>PYASC_DRY_RUN=0，runtime_is_model=false，不使用 libruntime_camodel.so</td></tr>
+    </tbody>
+  </table>
+  <p>配对测试从优化前后各自的 dump 读取 Ascend C，在同一进程使用相同选项编译两个 artifact。优化符号增加 _ir_opt 后缀，避免 profiler 按名称混淆。每个 case 先分别进行 correctness launch 和 3 次预热，再按 AB/BA 交错顺序执行每个变体 100 次正式 launch。每次输出都执行样例 golden 检查，正式测量还要求 baseline 与 optimized 输出逐元素完全一致。</p>
+  <p>每个变体独立执行 3 次 BiSheng 编译，报告样本数组与中位数。编译时间不包含在 warmed device launch 中。主机 wall time 包含 H2D/D2H、Python 和 NumPy，不作为设备性能结论。约 3 µs 的小 kernel 主要反映短时延，不能外推为大规模吞吐或 950PR 峰值算力。</p>
+
+  <h2>5. Ascend950PR 设备性能结果</h2>
+  <table>
+    <thead><tr><th>样例</th><th>case</th><th>baseline 中位/µs</th><th>optimized 中位/µs</th><th>中位变化</th><th>baseline 均值/µs</th><th>optimized 均值/µs</th><th>均值变化</th><th>.text</th></tr></thead>
+    <tbody>
+      <tr><td>06</td><td>16x16x16</td><td>3.7285</td><td>3.5240</td><td>+5.48%</td><td>3.7331</td><td>3.5445</td><td>+5.05%</td><td>不同</td></tr>
+      <tr><td>06a</td><td>16x16x16</td><td>3.7045</td><td>3.5195</td><td>+4.99%</td><td>3.7022</td><td>3.5147</td><td>+5.06%</td><td>不同</td></tr>
+      <tr><td>09</td><td>16x16x64</td><td>3.9980</td><td>3.9960</td><td>+0.05%</td><td>4.0545</td><td>4.0381</td><td>+0.41%</td><td>相同</td></tr>
+      <tr><td>13</td><td>16x16x16</td><td>3.4430</td><td>3.4455</td><td>-0.07%</td><td>3.4724</td><td>3.4881</td><td>-0.45%</td><td>相同</td></tr>
+      <tr><td>13</td><td>16x32x16</td><td>3.5795</td><td>3.5790</td><td>+0.01%</td><td>3.5980</td><td>3.6098</td><td>-0.33%</td><td>相同</td></tr>
+      <tr><td>13</td><td>32x16x32</td><td>3.6120</td><td>3.6115</td><td>+0.01%</td><td>3.6442</td><td>3.6485</td><td>-0.12%</td><td>相同</td></tr>
+      <tr><td>13</td><td>17x19x23</td><td>3.7150</td><td>3.7140</td><td>+0.03%</td><td>3.7242</td><td>3.7438</td><td>-0.53%</td><td>相同</td></tr>
+      <tr><td>16</td><td>16x16</td><td>3.3345</td><td>3.3110</td><td>+0.70%</td><td>3.3489</td><td>3.3310</td><td>+0.53%</td><td>不同</td></tr>
+      <tr><td>20</td><td>16x16x16</td><td>3.5320</td><td>3.5280</td><td>+0.11%</td><td>3.5377</td><td>3.5329</td><td>+0.14%</td><td>不同</td></tr>
+      <tr><td>22</td><td>16x16x16</td><td>3.5245</td><td>3.5280</td><td>-0.10%</td><td>3.5166</td><td>3.5287</td><td>-0.34%</td><td>不同</td></tr>
+      <tr><td>25</td><td>f32_operations</td><td>13.5400</td><td>13.0160</td><td>+3.87%</td><td>13.5629</td><td>13.0409</td><td>+3.85%</td><td>不同</td></tr>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th>主要收益样例</th><th>baseline P95/µs</th><th>optimized P95/µs</th><th>P95 变化</th></tr></thead>
+    <tbody>
+      <tr><td>06</td><td>4.0086</td><td>3.9040</td><td>+2.61%</td></tr>
+      <tr><td>06a</td><td>3.8986</td><td>3.7300</td><td>+4.33%</td></tr>
+      <tr><td>25</td><td>13.7693</td><td>13.3150</td><td>+3.30%</td></tr>
+    </tbody>
+  </table>
+  <p class="note">“中位变化”按 (baseline − optimized) / baseline 计算，正值表示时间降低。均值变化同时列出，防止只选择更有利的统计量。绝对差异约 1% 或更低的短 kernel 结果应视为测量波动，不宣称稳定加速。</p>
+  <table>
+    <thead><tr><th>样例 22 指标</th><th>baseline</th><th>optimized</th><th>变化</th></tr></thead>
+    <tbody>
+      <tr><td>中位设备时延</td><td>3.5245 µs</td><td>3.5280 µs</td><td>-0.10%</td></tr>
+      <tr><td>平均设备时延</td><td>3.5166 µs</td><td>3.5287 µs</td><td>-0.34%</td></tr>
+      <tr><td>P95 设备时延</td><td>3.6952 µs</td><td>3.8304 µs</td><td>-3.66%</td></tr>
+      <tr><td>token wait / 精确 wait</td><td>2 / 0</td><td>2 / 3</td><td>依赖均保留，等待范围改变</td></tr>
+    </tbody>
+  </table>
+  <p class="note">样例 22 的中位、均值和 P95 不作稳定加速结论；这里完整列出是为了与仅保守清理版本及早期小样本结果区分。</p>
+
+  <h2>6. 编译开销与无设备收益的结果</h2>
+  <table>
+    <thead><tr><th>样例</th><th>baseline 编译中位/s</th><th>optimized 编译中位/s</th><th>编译时间变化</th><th>源码缩减</th><th>编译样本数</th></tr></thead>
+    <tbody>
+      <tr><td>06</td><td>5.331</td><td>5.315</td><td>+0.29%</td><td>-3.86%</td><td>3 / 3</td></tr>
+      <tr><td>06a</td><td>5.322</td><td>5.289</td><td>+0.62%</td><td>-3.86%</td><td>3 / 3</td></tr>
+      <tr><td>09</td><td>5.331</td><td>5.305</td><td>+0.48%</td><td>4.81%</td><td>3 / 3</td></tr>
+      <tr><td>13</td><td>5.109</td><td>5.198</td><td>-1.75%</td><td>1.20%</td><td>3 / 3</td></tr>
+      <tr><td>16</td><td>4.917</td><td>4.940</td><td>-0.46%</td><td>-5.13%</td><td>3 / 3</td></tr>
+      <tr><td>20</td><td>5.132</td><td>5.148</td><td>-0.31%</td><td>-3.05%</td><td>3 / 3</td></tr>
+      <tr><td>22</td><td>5.263</td><td>5.263</td><td>-0.01%</td><td>-2.32%</td><td>3 / 3</td></tr>
+      <tr><td>25</td><td>5.780</td><td>5.301</td><td>+8.28%</td><td>44.16%</td><td>3 / 3</td></tr>
+    </tbody>
+  </table>
+  <p>样例 25 同时展示两类结果。前置 CSE 大幅减少展开 case 中重复的 shape、layout、atom 与 tensor 构造，并稳定降低 BiSheng 编译时间；精确事件改变同步机器码，在 .text 大小不变的情况下降低设备时间。必须把源码缩小、编译加快、机器码变化和设备加速分别陈述，不能用其中一个指标替代另一个。</p>
+  <p>动态 GEMM 样例 13 和双缓冲样例 09 的 .text 保持一致。动态形状四种 case 的时间有正有负，恰好说明相同机器码在不同 launch 序列中仍存在自然波动。样例 20 的精确事件改变了 .text，但时间差异仍低于 1%；identity 和样例 22 同样不列为稳定性能收益。</p>
+
+  <h2>7. 正确性与回归证据</h2>
+  <table>
+    <thead><tr><th>测试</th><th>结果</th><th>状态</th></tr></thead>
+    <tbody>
+      <tr><td>Python 单元与真实 BiSheng 编译测试</td><td>260 passed，9 skipped</td><td>通过</td></tr>
+      <tr><td>LLVM 22.1.8 check-te</td><td>7/7</td><td>通过</td></tr>
+      <tr><td>LLVM 19.1.7 check-te</td><td>7/7</td><td>通过</td></tr>
+      <tr><td>LLVM 19/22 libpyasc 与 te-opt 构建</td><td>-Werror Release</td><td>通过</td></tr>
+      <tr><td>ruff 与 git diff --check</td><td>无告警</td><td>通过</td></tr>
+      <tr><td>Ascend950PR 数值样例</td><td>23/23</td><td>通过</td></tr>
+      <tr><td>样例原始数值断言</td><td>61 组，150019 个输出元素</td><td>全部执行原断言</td></tr>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th>样例</th><th>NumPy 断言数</th><th>SoC</th><th>结果</th></tr></thead>
+    <tbody>
+      <tr><td>06</td><td>1</td><td>Ascend950PR_9579</td><td>通过</td></tr>
+      <tr><td>06a</td><td>1</td><td>Ascend950PR_9579</td><td>通过</td></tr>
+      <tr><td>07</td><td>1</td><td>Ascend950PR_9579</td><td>通过</td></tr>
+      <tr><td>08</td><td>1</td><td>Ascend950PR_9579</td><td>通过</td></tr>
+      <tr><td>09</td><td>1</td><td>Ascend950PR_9579</td><td>通过</td></tr>
+      <tr><td>10</td><td>1</td><td>Ascend950PR_9579</td><td>通过</td></tr>
+      <tr><td>11</td><td>1</td><td>Ascend950PR_9579</td><td>通过</td></tr>
+      <tr><td>12</td><td>1</td><td>Ascend950PR_9579</td><td>通过</td></tr>
+      <tr><td>13</td><td>4</td><td>Ascend950PR_9579</td><td>通过</td></tr>
+      <tr><td>14</td><td>1</td><td>Ascend950PR_9579</td><td>通过</td></tr>
+      <tr><td>15</td><td>1</td><td>Ascend950PR_9579</td><td>通过</td></tr>
+      <tr><td>16</td><td>1</td><td>Ascend950PR_9579</td><td>通过</td></tr>
+      <tr><td>17</td><td>1</td><td>Ascend950PR_9579</td><td>通过</td></tr>
+      <tr><td>18</td><td>1</td><td>Ascend950PR_9579</td><td>通过</td></tr>
+      <tr><td>19</td><td>1</td><td>Ascend950PR_9579</td><td>通过</td></tr>
+      <tr><td>20</td><td>1</td><td>Ascend950PR_9579</td><td>通过</td></tr>
+      <tr><td>21</td><td>1</td><td>Ascend950PR_9579</td><td>通过</td></tr>
+      <tr><td>22</td><td>1</td><td>Ascend950PR_9579</td><td>通过</td></tr>
+      <tr><td>23</td><td>1</td><td>Ascend950PR_9579</td><td>通过</td></tr>
+      <tr><td>24</td><td>1</td><td>Ascend950PR_9579</td><td>通过</td></tr>
+      <tr><td>25</td><td>34</td><td>Ascend950PR_9579</td><td>通过</td></tr>
+      <tr><td>26</td><td>2</td><td>Ascend950PR_9579</td><td>通过</td></tr>
+      <tr><td>27</td><td>2</td><td>Ascend950PR_9579</td><td>通过</td></tr>
+    </tbody>
+  </table>
+  <p class="note">补充异常记录：早先仅保守清理版本的一次全量回归中，样例 20 曾出现一次返回码 -11；独立重跑通过，随后 baseline/optimized 各 100 次配对执行也通过，且两种源码编译出的完整 object 与 .text SHA-256 相同。该首次失败没有被改写为通过。上表来自之后独立执行的精确事件全量回归，不复用早先通过记录。</p>
+  <p>配对性能运行覆盖 11 个 case，共 2200 次正式设备 launch；correctness 与预热不计入该数字。全部 golden 检查通过，1100 组正式 A/B 输出对也全部逐元素一致。性能统计脚本会拒绝缺失或额外的 profiler 行，防止把 warmup、其他 kernel 或不完整采集误纳入样本。</p>
+
+  <h2>8. 优化拆分：保守清理与精确事件</h2>
+  <p>为了区分两类工作，先对“只做前置 CSE/DCE、size fold、冗余等待和 join 清理”的版本进行了 100 次配对测量，再加入精确事件重新测量。保守版本虽然减少同步调用和部分 .text 字节，却没有形成稳定设备收益；这一负结果保留如下，不用较早的小样本正波动替代。</p>
+  <p class="note">不同轮次的设备频率和运行状态可能不同，表中跨轮 baseline 的绝对时长不能直接比较。每个百分比只使用同一轮、同一进程、交错执行的 A/B 数据计算。</p>
+  <table>
+    <thead><tr><th>版本</th><th>样例</th><th>baseline 中位/µs</th><th>optimized 中位/µs</th><th>中位变化</th><th>结论</th></tr></thead>
+    <tbody>
+      <tr><td>仅保守清理</td><td>22</td><td>3.5805</td><td>3.5975</td><td>-0.47%</td><td>未证明稳定设备收益</td></tr>
+      <tr><td>加入精确事件</td><td>22</td><td>3.5245</td><td>3.5280</td><td>-0.10%</td><td>差异低于 1%，不宣称稳定收益</td></tr>
+      <tr><td>仅保守清理</td><td>25</td><td>9.8445</td><td>9.8960</td><td>-0.52%</td><td>未证明稳定设备收益</td></tr>
+      <tr><td>加入精确事件</td><td>25</td><td>13.5400</td><td>13.0160</td><td>+3.87%</td><td>精确事件降低同步密集 kernel 时延</td></tr>
+    </tbody>
+  </table>
+  <p>精确事件的价值在于避免等待无关流水，而不是简单减少指令数。样例 22 在保守版本中可以删除被 PIPE_ALL 覆盖的 token wait，但精确事件版本中这个覆盖关系不存在，token wait 因而保留。样例 25 的每个生产者到消费者依赖也都保留，设备收益来自更窄的等待范围。该拆分说明同步优化必须结合具体 lowering 语义，不能按调用数量机械评价。</p>
+
+  <h2>9. 限制与后续工作</h2>
+  <table>
+    <thead><tr><th>方向</th><th>当前结论</th><th>下一步需要的工作</th></tr></thead>
+    <tbody>
+      <tr><td>通用 opaque 优化</td><td>本轮在 opaque 化前处理 Pure constructor</td><td>在核心 EmitAsc 增加按实例的可选 memory-effect 元数据，使后段 LICM/CSE/DCE 能识别纯调用，同时保持 action 默认保守</td></tr>
+      <tr><td>循环调度</td><td>仅利用已有 SCF canonicalization，没有通用自动流水</td><td>增加有代码尺寸预算的静态 unroll，再研究依赖图和双缓冲软件流水；必须保留 MIX 与资源重用约束</td></tr>
+      <tr><td>Tiling 与 autotuning</td><td>尚未实现</td><td>建立 shape、layout、UB/L1/L0 容量和 route 约束下的候选空间，使用真机而不是 Model tick 评分</td></tr>
+      <tr><td>精确事件</td><td>两个受限 helper 已实现，向量场景获得收益</td><td>上游 Tensor API 若提供公开事件接口，应迁移到该接口；继续覆盖动态 id、更多控制流和退出 drain 语义</td></tr>
+      <tr><td>性能覆盖</td><td>主要是单核小 tile 和短 kernel</td><td>增加大形状、多核、持续吞吐、能耗和 Native C++ 同算法配对，不能由当前微基准推算峰值</td></tr>
+      <tr><td>动态形状假设</td><td>divisibility 仍只是 launch/cache 元数据</td><td>只有在具体对齐或边界消除可被 IR 证明时才引入 compiler assumption</td></tr>
+    </tbody>
+  </table>
+
+  <h2>10. 主要改动与复现</h2>
+  <table>
+    <thead><tr><th>文件</th><th>作用</th></tr></thead>
+    <tbody>
+      <tr><td class="path">experimental/te/python/asc/experimental/te/_te_trace.py</td><td>前置 canonicalize/CSE、执行域标注顺序和精确事件 lowering</td></tr>
+      <tr><td class="path">experimental/te/python/asc/experimental/te/{sync.py,jit.py}</td><td>两个事件 helper、合法组合与事件 ID 契约</td></tr>
+      <tr><td class="path">experimental/te/lib/Dialect/Te/Transforms/TeMixed.cpp</td><td>AIC/AIV 参与核的精确事件合法性检查</td></tr>
+      <tr><td class="path">experimental/te/lib/Dialect/Te/IR/{Ops.cpp,Dialect.cpp}</td><td>SizeOp::fold 与 constant materializer</td></tr>
+      <tr><td class="path">experimental/te/lib/Dialect/Te/Transforms/RemoveRedundantSync.cpp</td><td>保守冗余等待消除 pass</td></tr>
+      <tr><td class="path">experimental/te/lib/Dialect/Te/Transforms/TeToEmitAsc.cpp</td><td>同资源空 join 折叠</td></tr>
+      <tr><td class="path">experimental/te/python/asc/experimental/te/runtime/__init__.py</td><td>将同步 pass 接入生产 pass pipeline</td></tr>
+      <tr><td class="path">experimental/te/test/Dialect/Te/Transforms/remove-redundant-sync.mlir</td><td>覆盖关系、操作间隔和 region 边界的 FileCheck 回归</td></tr>
+      <tr><td class="path">experimental/te/benchmarks/ir_optimization/</td><td>可复现的配对编译、数值检查、交错 launch 和 profiler 汇总脚本</td></tr>
+    </tbody>
+  </table>
+  <p>关键验证命令如下，完整参数和原始路径也保存在本页后半部分。</p>
+  <pre><code>cmake --build /tmp/opencode/pyasc-llvm22 --target check-te --parallel 4
+cmake --build /tmp/opencode/pyasc-llvm19 --target check-te --parallel 4
+# 两个环境均为：7/7 passed</code></pre>
+  <pre><code># 23 个样例的真实 NPU 数值回归
+ASC_DEVKIT_PATH=/tmp/opencode/asc-devkit PYTHONPATH=python PYASC_DRY_RUN=0 \
+  python3.12 /tmp/opencode/run_te_npu_suite.py \
+  --root /tmp/opencode/te-ir-opt-event-final-npu
+
+# 同一进程编译 baseline/optimized，交错执行并采集设备时间
+msprof --output=/tmp/opencode/te-ir-opt-event-paired-final-profile \
+  --ascendcl=off --runtime-api=on --task-time=on --ai-core=on \
+  --aic-metrics=PipeUtilization --python-path=python3.12 \
+  "--application=python3.12 experimental/te/benchmarks/ir_optimization/compare.py \
+   --baseline-root /tmp/opencode/te-npu-performance-20261110 \
+   --optimized-root /tmp/opencode/te-ir-opt-event-final-npu \
+   --output /tmp/opencode/te-ir-opt-event-paired-final \
+   --samples 06 06a 09 13 16 20 22 25 \
+   --warmup 3 --repeat 100 --compile-repeat 3"
+
+python3.12 experimental/te/benchmarks/ir_optimization/summarize.py \
+  --artifacts /tmp/opencode/te-ir-opt-event-paired-final \
+  --profile /tmp/opencode/te-ir-opt-event-paired-final-profile</code></pre>
+
+  <h3>原始证据目录</h3>
+  <table>
+    <tbody>
+      <tr><td>23 样例最终真机回归、日志、JSON、IR 与 Ascend C</td><td class="path">/tmp/opencode/te-ir-opt-event-final-npu</td></tr>
+      <tr><td>配对源码、ELF、.text、编译样本与 summary.json</td><td class="path">/tmp/opencode/te-ir-opt-event-paired-final</td></tr>
+      <tr><td>配对 msprof 原始数据与 op_summary CSV</td><td class="path">/tmp/opencode/te-ir-opt-event-paired-final-profile</td></tr>
+      <tr><td>仅保守清理的拆分对照</td><td class="path">/tmp/opencode/te-ir-opt-paired-final/summary.json</td></tr>
+      <tr><td>早期精确事件可行性探索</td><td class="path">/tmp/opencode/te-precise-event-exploration-summary.json</td></tr>
+    </tbody>
+  </table>
+  <p class="note">上述 /tmp/opencode 内容是本服务器上的原始实验证据，不属于产品源码。HTML 保存了关键汇总值；后续复测应重新记录提交、CANN、驱动、asc-devkit、输入和 profiler 版本，不应把临时目录当作永久性能基线。</p>
+
+  <h2>11. 结论</h2>
+  <p>本轮优化补上了 TE 结构化阶段的实际编译工作，并以真机数据区分了不同收益类型。精确事件在样例 06/06a 和 f32 向量压力场景降低了设备时延，前置 CSE/DCE 在多个样例上明显减少生成源码并降低编译时间，静态 size 折叠消除了可证明的设备尺寸调用。对机器码不变或时延差异处于波动范围的样例，报告明确给出“未证明设备收益”的结论。</p>
+  <p>当前实现仍不是完整自动调度器。后续最有价值的方向是通用副作用元数据、受预算控制的循环展开与软件流水，以及向上游公开 Tensor API 事件接口迁移。所有进一步性能主张都应继续使用同算法、同输入、同编译选项和交错真机测量来验证。</p>
+</main>
+</body>
+</html>

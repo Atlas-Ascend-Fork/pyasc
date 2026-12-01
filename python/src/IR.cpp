@@ -36,6 +36,10 @@
 #include "mlir/IR/Location.h"
 #include "mlir/IR/MLIRContext.h"
 #include "mlir/IR/OpDefinition.h"
+#include "mlir/IR/OwningOpRef.h"
+#include "mlir/IR/SymbolTable.h"
+#include "mlir/AsmParser/AsmParser.h"
+#include "mlir/Parser/Parser.h"
 #include "mlir/IR/Types.h"
 #include "mlir/IR/Value.h"
 #include "mlir/IR/Verifier.h"
@@ -48,6 +52,7 @@
 #include <pybind11/stl.h> // automatic casts between containers and python types
 
 #include <cstdint>
+#include <iterator>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -229,6 +234,64 @@ void bindContextAndDialect(py::module& m)
         context.appendDialectRegistry(registry);
         context.loadAllAvailableDialects();
     });
+
+    // Text bridge for the upstream-MLIR-Python-Bindings frontend: parse an MLIR
+    // text module (printed by upstream bindings, ascendc/emitasc ops may be in
+    // generic form) back into a pyasc ModuleOp so the existing pass/translation
+    // backend can consume it. The caller must load_dialects(context) first.
+    m.def("parse_module", [](const std::string& text, MLIRContext& context) -> ModuleOp {
+        OwningOpRef<ModuleOp> owning = parseSourceString<ModuleOp>(text, &context);
+        if (!owning)
+            throw std::runtime_error("parse_module: failed to parse MLIR text into a ModuleOp");
+        // Relinquish ownership to the caller, matching create_ModuleOp's detached-module lifetime.
+        return owning.release();
+    });
+
+    m.def(
+        "parse_type",
+        [](const std::string& text, MLIRContext& context) -> Type {
+            Type type = parseType(text, &context);
+            if (!type)
+                throw std::runtime_error("parse_type: failed to parse " + text);
+            return type;
+        },
+        py::arg("text"), py::arg("context"));
+    m.def(
+        "parse_attr",
+        [](const std::string& text, MLIRContext& context) -> Attribute {
+            Attribute attr = parseAttribute(text, &context);
+            if (!attr)
+                throw std::runtime_error("parse_attr: failed to parse " + text);
+            return attr;
+        },
+        py::arg("text"), py::arg("context"));
+    m.def(
+        "get_string_attr",
+        [](MLIRContext& context, const std::string& value) -> Attribute { return StringAttr::get(&context, value); },
+        py::arg("context"), py::arg("value"));
+    m.def(
+        "get_str_array_attr",
+        [](MLIRContext& context, const std::vector<std::string>& values) -> ArrayAttr {
+            SmallVector<Attribute> attrs;
+            attrs.reserve(values.size());
+            for (const auto& value : values)
+                attrs.push_back(StringAttr::get(&context, value));
+            return ArrayAttr::get(&context, attrs);
+        },
+        py::arg("context"), py::arg("values"));
+    m.def(
+        "get_str_dict_attr",
+        [](MLIRContext& context, const py::dict& mapping) -> Attribute {
+            SmallVector<NamedAttribute> items;
+            items.reserve(mapping.size());
+            for (auto item : mapping) {
+                items.emplace_back(
+                    StringAttr::get(&context, py::cast<std::string>(item.first)),
+                    StringAttr::get(&context, py::cast<std::string>(item.second)));
+            }
+            return DictionaryAttr::get(&context, items);
+        },
+        py::arg("context"), py::arg("mapping"));
 }
 
 void bindType(py::module& m)
@@ -237,18 +300,6 @@ void bindType(py::module& m)
         .def("dump", &Type::dump)
         .def("is_integer", [](Type& self) -> bool { return self.isInteger(); })
         .def("is_index", &Type::isIndex)
-        .def(
-            "__eq__",
-            [](Type& self, py::object& other) {
-                Type* otherTy = py::cast<Type*>(other);
-                return (otherTy != nullptr) && (*otherTy == self);
-            })
-        .def(
-            "__ne__",
-            [](Type& self, py::object& other) {
-                Type* otherTy = py::cast<Type*>(other);
-                return (otherTy == nullptr) || (*otherTy != self);
-            })
         .def(
             "get_py_name",
             [](Type& self) -> std::optional<std::string> {
@@ -272,13 +323,39 @@ void bindType(py::module& m)
                     return "float8_e4m3fn";
                 return std::nullopt;
             })
-        .def("__str__", [](Type& self) {
-            std::string str;
-            llvm::raw_string_ostream os(str);
-            self.print(os);
-            os.flush();
-            return os.str();
-        });
+        .def(
+            "__str__",
+            [](Type& self) {
+                std::string str;
+                llvm::raw_string_ostream os(str);
+                self.print(os);
+                os.flush();
+                return os.str();
+            })
+        // MLIR types are context-uniqued, so equality is impl-pointer identity.
+        // Non-Type operands compare unequal instead of raising a cast error.
+        .def(
+            "__eq__",
+            [](const Type& self, const py::object& other) {
+                py::detail::type_caster<Type> caster;
+                return caster.load(other, /*convert=*/false) && self == static_cast<const Type&>(caster);
+            })
+        .def(
+            "__ne__",
+            [](const Type& self, const py::object& other) {
+                py::detail::type_caster<Type> caster;
+                return !caster.load(other, /*convert=*/false) || self != static_cast<const Type&>(caster);
+            })
+        .def("__hash__", [](const Type& self) { return reinterpret_cast<uint64_t>(self.getAsOpaquePointer()); })
+        .def_static(
+            "parse",
+            [](const std::string& text, MLIRContext& context) -> Type {
+                Type type = parseType(text, &context);
+                if (!type)
+                    throw std::runtime_error("Type.parse: failed to parse " + text);
+                return type;
+            },
+            py::arg("text"), py::arg("context"));
 }
 
 void bindMemref(py::module& m)
@@ -410,6 +487,16 @@ void bindValue(py::module& m)
                 });
             })
         .def("get_type", &Value::getType)
+        .def_property_readonly("type", &Value::getType)
+        .def_property_readonly(
+            "owner",
+            [](Value& self) -> std::optional<Operation*> {
+                auto* def = self.getDefiningOp();
+                if (def)
+                    return def;
+                return std::nullopt;
+            },
+            ret::reference)
         .def("dump", &Value::dump)
         .def("id", [](Value& self) { return reinterpret_cast<uint64_t>(self.getImpl()); });
 }
@@ -431,6 +518,8 @@ void bindRegion(py::module& m)
             ret::reference)
         .def("size", [](Region& self) { return self.getBlocks().size(); })
         .def("empty", &Region::empty)
+        .def(
+            "append_block", [](Region& self) -> Block& { return self.emplaceBlock(); }, ret::reference)
         .def("id", [](Region& self) { return (uint64_t)&self; });
 }
 
@@ -441,8 +530,19 @@ void bindBlocks(py::module& m)
         .def(py::init())
         .def("dump", &Block::dump)
         .def("id", [](Block& self) { return (uint64_t)&self; })
-        .def("has_terminator", &Block::mightHaveTerminator)
-        .def("get_terminator", &Block::getTerminator, ret::reference)
+        // NOTE: Block::getTerminator() asserts mightHaveTerminator(); probe the
+        // terminator trait directly so these bindings never trip the assertion.
+        .def(
+            "has_terminator",
+            [](Block& self) { return !self.empty() && self.back().hasTrait<OpTrait::IsTerminator>(); })
+        .def(
+            "get_terminator",
+            [](Block& self) -> Operation* {
+                if (self.empty() || !self.back().hasTrait<OpTrait::IsTerminator>())
+                    return nullptr;
+                return self.getTerminator();
+            },
+            ret::reference)
         .def(
             "add_argument",
             [](Block& self, Type& type) -> BlockArgument {
@@ -462,7 +562,14 @@ void bindBlocks(py::module& m)
                     self.erase();
             })
         .def("clear", &Block::clear)
-        .def("erase", &Block::erase);
+        .def("erase", &Block::erase)
+        .def("get_operations", [](Block& self) -> std::vector<Operation*> {
+            std::vector<Operation*> ops;
+            ops.reserve(std::distance(self.begin(), self.end()));
+            for (Operation& op : self)
+                ops.push_back(&op);
+            return ops;
+        });
 }
 
 void bindInlineBlock(py::module& m)
@@ -497,7 +604,25 @@ void bindAttritube(py::module& m)
     using ret = py::return_value_policy;
     py::class_<Attribute>(m, "Attribute", py::module_local())
         .def("dump", &Attribute::dump)
-        .def("id", [](Attribute& self) { return reinterpret_cast<uint64_t>(self.getAsOpaquePointer()); });
+        .def("id", [](Attribute& self) { return reinterpret_cast<uint64_t>(self.getAsOpaquePointer()); })
+        .def(
+            "__str__",
+            [](Attribute& self) {
+                std::string str;
+                llvm::raw_string_ostream os(str);
+                self.print(os);
+                os.flush();
+                return os.str();
+            })
+        .def_static(
+            "parse",
+            [](const std::string& text, MLIRContext& context) -> Attribute {
+                Attribute attr = parseAttribute(text, &context);
+                if (!attr)
+                    throw std::runtime_error("Attribute.parse: failed to parse " + text);
+                return attr;
+            },
+            py::arg("text"), py::arg("context"));
 
     py::class_<ArrayAttr, Attribute>(m, "ArrayAttr", py::module_local());
 
@@ -571,12 +696,86 @@ void bindOperation(py::module& m)
                 }
                 return result;
             })
-        .def("get_flat_symbol_ref_attr", [](Operation& self, const std::string& name) -> py::object {
-            auto ret = self.getAttrOfType<FlatSymbolRefAttr>(name);
-            if (!ret)
-                return py::none();
-            return py::str(ret.getValue().str());
-        });
+        .def(
+            "get_flat_symbol_ref_attr",
+            [](Operation& self, const std::string& name) -> py::object {
+                auto ret = self.getAttrOfType<FlatSymbolRefAttr>(name);
+                if (!ret)
+                    return py::none();
+                return py::str(ret.getValue().str());
+            })
+        .def(
+            "has_attr",
+            [](Operation& self, const std::string& name) -> bool { return static_cast<bool>(self.getAttr(name)); })
+        .def("set_attr", [](Operation& self, const std::string& name, Attribute attr) { self.setAttr(name, attr); })
+        .def(
+            "remove_attr",
+            [](Operation& self, const std::string& name) {
+                if (self.getAttr(name))
+                    self.removeAttr(name);
+            })
+        .def(
+            "get_attr",
+            [](Operation& self, const std::string& name) -> std::optional<Attribute> {
+                auto attr = self.getAttr(name);
+                if (!attr)
+                    return std::nullopt;
+                return attr;
+            })
+        .def(
+            "get_str_array_attr",
+            [](Operation& self, const std::string& name) -> py::object {
+                auto attr = self.getAttrOfType<ArrayAttr>(name);
+                if (!attr)
+                    return py::none();
+                py::list result;
+                for (Attribute entry : attr) {
+                    // dyn_cast + raise: llvm::cast would abort the host process.
+                    auto str = dyn_cast<StringAttr>(entry);
+                    if (!str)
+                        throw std::runtime_error("get_str_array_attr: attribute '" + name + "' has a non-string entry");
+                    result.append(str.getValue().str());
+                }
+                return result;
+            })
+        .def(
+            "get_str_dict_attr",
+            [](Operation& self, const std::string& name) -> py::object {
+                auto attr = self.getAttrOfType<DictionaryAttr>(name);
+                if (!attr)
+                    return py::none();
+                py::dict result;
+                for (auto entry : attr) {
+                    auto str = dyn_cast<StringAttr>(entry.getValue());
+                    if (!str)
+                        throw std::runtime_error(
+                            "get_str_dict_attr: attribute '" + name + "' entry '" + entry.getName().str() +
+                            "' is not a string");
+                    result[py::str(entry.getName().str())] = py::str(str.getValue().str());
+                }
+                return result;
+            })
+        .def_property_readonly("name", [](Operation& self) { return self.getName().getStringRef().str(); })
+        .def_property_readonly(
+            "operands",
+            [](Operation& self) -> std::vector<Value> {
+                return std::vector<Value>(self.operand_begin(), self.operand_end());
+            })
+        .def_property_readonly(
+            "results",
+            [](Operation& self) -> std::vector<Value> {
+                return std::vector<Value>(self.result_begin(), self.result_end());
+            })
+        .def(
+            "get_asm",
+            [](Operation& self) {
+                std::string str;
+                llvm::raw_string_ostream os(str);
+                self.print(os, getOpPrintingFlags());
+                os.flush();
+                return str;
+            })
+        .def("verify", [](Operation& self) { return succeeded(::mlir::verify(&self)); });
 }
 
 void bindOpstate(py::module& m)
@@ -629,7 +828,15 @@ void bindOpstate(py::module& m)
                 return result.succeeded();
             },
             "raising"_a = false)
-        .def_property_readonly("op", &OpState::getOperation, ret::reference);
+        .def_property_readonly("op", &OpState::getOperation, ret::reference)
+        .def_property_readonly("operation", &OpState::getOperation, ret::reference)
+        .def("get_asm", [](OpState& self) {
+            std::string str;
+            llvm::raw_string_ostream os(str);
+            auto printingFlags = getOpPrintingFlags();
+            self->print(os, printingFlags);
+            return str;
+        });
 }
 
 void bindModuleop(py::module& m)
@@ -641,6 +848,10 @@ void bindModuleop(py::module& m)
         .def("dump", &ModuleOp::dump)
         .def(
             "get_body", [](ModuleOp& self) -> Block* { return self.getBody(); }, ret::reference)
+        .def(
+            "get_context", [](ModuleOp& self) -> MLIRContext* { return self.getContext(); }, ret::reference)
+        .def_property_readonly(
+            "context", [](ModuleOp& self) -> MLIRContext* { return self.getContext(); }, ret::reference)
         .def(
             "has_function",
             [](ModuleOp& self, const std::string& name, const std::optional<Type>& type) -> bool {

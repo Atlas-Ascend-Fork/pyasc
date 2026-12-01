@@ -94,6 +94,16 @@ def test_invalid_compile_option():
         Compiler(invalid_options)
 
 
+def test_ascend950dt_compiler_configuration():
+    with patch("asc.runtime.compiler.get_soc_version", return_value=config.Platform.Ascend950DT_9582), \
+         patch("asc.runtime.compiler.shutil.which", side_effect=lambda name: f"/mock/{name}"):
+        compiler = Compiler(CompileOptions())
+
+    assert compiler.soc_version == config.Platform.Ascend950DT_9582
+    assert compiler.arch == CompilationArch.C310
+    assert compiler.options.vf_vec_len == 256
+
+
 @pytest.mark.parametrize("log_path, expected_option", [(None, None), ("", None),
                                                        ("sync.log", "-cce-auto-sync-log=sync.log")])
 def test_auto_sync_log_is_only_passed_for_a_nonempty_path(log_path, expected_option):

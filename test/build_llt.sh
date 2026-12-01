@@ -42,6 +42,18 @@ NEED_CPP_TEST="false"
 # 由 analyze_pr_filelist() 函数根据PR文件分析结果决定
 NEED_PYTHON_TEST="false"
 
+# 仅打印测试选择和命令，不执行构建或测试
+DRY_RUN="false"
+
+# 扩展通过 experimental/<name>/test/ci.sh 自行委托构建和测试
+EXTENSION_TEST_SCRIPTS=()
+SELECTED_EXTENSION_SCRIPTS=()
+for extension_test_script in "${CURRENT_DIR}"/../experimental/*/test/ci.sh; do
+    if [[ -f "${extension_test_script}" ]]; then
+        EXTENSION_TEST_SCRIPTS+=("${extension_test_script}")
+    fi
+done
+
 # 测试跳过白名单配置
 # 匹配以下类型的文件修改时不触发测试：
 # - 文档类：docs/, *.md, *.txt（CMakeLists.txt 除外）, *.rst
@@ -117,6 +129,54 @@ function is_in_whitelist() {
     return 1
 }
 
+function extension_name_from_script() {
+    basename "$(dirname "$(dirname "$1")")"
+}
+
+# 发现拥有CI入口的扩展；扩展目录中的文档不视为源码变更
+function analyze_extension_filelist() {
+    SELECTED_EXTENSION_SCRIPTS=()
+
+    if [[ -z "${PR_FILELIST}" ]] || [[ ! -f "${PR_FILELIST}" ]]; then
+        SELECTED_EXTENSION_SCRIPTS=("${EXTENSION_TEST_SCRIPTS[@]}")
+        return
+    fi
+
+    local file
+    local extension_test_script
+    local extension_name
+    local extension_dir
+    local selected_script
+    local already_selected
+    while IFS= read -r file || [[ -n "$file" ]]; do
+        [[ -z "$file" ]] && continue
+        if is_in_whitelist "$file" || [[ "$file" == experimental/*/docs/* ]]; then
+            continue
+        fi
+
+        for extension_test_script in "${EXTENSION_TEST_SCRIPTS[@]}"; do
+            extension_name=$(extension_name_from_script "${extension_test_script}")
+            extension_dir="experimental/${extension_name}"
+            if [[ "$file" != "${extension_dir}/"* ]]; then
+                continue
+            fi
+
+            already_selected="false"
+            for selected_script in "${SELECTED_EXTENSION_SCRIPTS[@]}"; do
+                if [[ "${selected_script}" == "${extension_test_script}" ]]; then
+                    already_selected="true"
+                    break
+                fi
+            done
+            if [[ "${already_selected}" == "false" ]]; then
+                SELECTED_EXTENSION_SCRIPTS+=("${extension_test_script}")
+                log "Info: Extension source modified: $file -> ${extension_name} tests required"
+            fi
+            break
+        done
+    done < "${PR_FILELIST}"
+}
+
 # 分析PR文件列表，决定测试触发策略
 #
 # 分析流程：
@@ -134,6 +194,7 @@ function is_in_whitelist() {
 # - CPP_TEST_TARGET：C++测试目标（all/模块名）
 # - NEED_PYTHON_TEST：是否需要Python测试
 # - PYTHON_TEST_TARGET：Python测试目标（all/模块名）
+# - SELECTED_EXTENSION_SCRIPTS：需要执行的扩展CI入口
 function analyze_pr_filelist() {
     local file_list="${PR_FILELIST}"
 
@@ -141,6 +202,7 @@ function analyze_pr_filelist() {
     PYTHON_TEST_TARGET="all"
     NEED_CPP_TEST="false"
     NEED_PYTHON_TEST="false"
+    analyze_extension_filelist
     local HAS_UNKNOWN_SOURCE="false"
 
     if [[ -z "${file_list}" ]] || [[ ! -f "${file_list}" ]]; then
@@ -269,7 +331,8 @@ function analyze_pr_filelist() {
         fi
     fi
 
-    if [[ "${NEED_CPP_TEST}" == "false" ]] && [[ "${NEED_PYTHON_TEST}" == "false" ]]; then
+    if [[ "${NEED_CPP_TEST}" == "false" ]] && [[ "${NEED_PYTHON_TEST}" == "false" ]] \
+        && [[ ${#SELECTED_EXTENSION_SCRIPTS[@]} -eq 0 ]]; then
         log "Info: No source code changes detected, tests may be skipped"
     fi
 }
@@ -305,9 +368,36 @@ function cmake_config()
 #
 # 覆盖率支持：
 # - COV=true：使用 coverage 模块生成覆盖率数据到 ${CURRENT_DIR}/cov_py/
+# Auto-enable the numeric dav_3510 simulator / NPU end-to-end tests when the runtime is actually
+# present, so numeric correctness (not just "it compiles") runs in routine CI on capable machines.
+# Stays off — the @requires_sim / PYASC_SIM_E2E tests skip — when neither the camodel sim libs nor
+# an NPU device are detected. Honors an explicit PYASC_SIM_E2E if the caller already set one.
+function maybe_enable_numeric_e2e()
+{
+    if [[ -n "${PYASC_SIM_E2E}" ]]; then
+        log "Info: PYASC_SIM_E2E already set (${PYASC_SIM_E2E}); honoring it."
+        return
+    fi
+    local found=""
+    local d
+    local OLD_IFS="$IFS"; IFS=':'
+    for d in ${LD_LIBRARY_PATH}; do
+        if [[ -n "$d" && -e "$d/libruntime_camodel.so" ]]; then found="camodel sim ($d)"; break; fi
+    done
+    IFS="$OLD_IFS"
+    if [[ -z "$found" && -e /dev/davinci0 ]]; then found="NPU device"; fi
+    if [[ -n "$found" ]]; then
+        export PYASC_SIM_E2E=1
+        log "Info: numeric e2e enabled (PYASC_SIM_E2E=1) — detected ${found}."
+    else
+        log "Info: numeric e2e skipped — no dav_3510 camodel sim libs or NPU detected (set PYASC_SIM_E2E=1 to force)."
+    fi
+}
+
 function run_python_ut()
 {
     export PATH="$LLVM_INSTALL_PATH/bin:$PATH"
+    maybe_enable_numeric_e2e
 
     local test_path="$UT_PATH"
 
@@ -655,13 +745,63 @@ generate_html() {
   genhtml "${_filtered_file}" -o "${_out_path}"
 }
 
+function run_core_cpp_tests() {
+    if [[ "${DRY_RUN}" == "true" ]]; then
+        log "Info: Dry run: core C++ Lit tests (${CPP_TEST_TARGET})"
+    else
+        run_check_ascir
+    fi
+}
+
+function run_core_python_tests() {
+    if [[ "${DRY_RUN}" == "true" ]]; then
+        log "Info: Dry run: core Python UT (${PYTHON_TEST_TARGET})"
+    else
+        run_python_ut
+    fi
+}
+
+function run_selected_extensions() {
+    local extension_test_script
+    local extension_name
+    local extension_build_dir
+    local coverage_file
+    local args
+    for extension_test_script in "${SELECTED_EXTENSION_SCRIPTS[@]}"; do
+        extension_name=$(extension_name_from_script "${extension_test_script}")
+        extension_build_dir="${BUILD_DIR}/extensions/${extension_name}"
+        args=(--test "${TEST}" --build-dir "${extension_build_dir}")
+        if [[ "${DRY_RUN}" == "true" ]]; then
+            args+=(--dry-run)
+        fi
+        log "Info: Delegating ${extension_name} tests to ${extension_test_script}"
+        CUSTOM_OPTION="${CUSTOM_OPTION}" JOB_NUM="${JOB_NUM}" \
+            LLVM_INSTALL_PATH="${LLVM_INSTALL_PATH}" LIT_INSTALL_PATH="${LIT_INSTALL_PATH:-}" \
+            ASAN="${ASAN}" COV="${COV}" \
+            PYASC_SETUP_CCACHE="${PYASC_SETUP_CCACHE}" \
+            PYASC_SETUP_CLANG_LLD="${PYASC_SETUP_CLANG_LLD}" \
+            bash "${extension_test_script}" "${args[@]}"
+
+        if [[ "${COV}" == "true" ]] && [[ "${TEST}" != "python_ut" ]]; then
+            coverage_file="${extension_build_dir}/coverage.info"
+            if [[ "${DRY_RUN}" == "true" ]]; then
+                log "Info: Dry run: ${extension_name} coverage at ${coverage_file}"
+            else
+                generate_coverage "${extension_build_dir}" "${coverage_file}"
+                filter_coverage "${coverage_file}" "${coverage_file}_filtered"
+                generate_html "${coverage_file}_filtered" "${CURRENT_DIR}/cov_${extension_name}"
+            fi
+        fi
+    done
+}
+
 # 测试执行入口函数
 #
 # 执行逻辑：
-# 1. 调用 analyze_pr_filelist() 分析PR文件
+# 1. 调用 analyze_pr_filelist() 分析PR文件和扩展CI入口
 # 2. 根据TEST参数决定执行流程：
-#    - TEST=lit：仅执行C++测试，NEED_CPP_TEST=false时 exit 200
-#    - TEST=python_ut：仅执行Python测试，NEED_PYTHON_TEST=false时 exit 200
+#    - TEST=lit：仅执行C++测试，无核心或扩展变更时 exit 200
+#    - TEST=python_ut：仅执行Python测试，无核心或扩展变更时 exit 200
 #    - TEST=all：执行全部测试，跳过部分不exit
 #
 # Exit Code：
@@ -671,35 +811,46 @@ generate_html() {
 function build_test() {
     analyze_pr_filelist
 
-    log "Info: Test decision: CPP=${NEED_CPP_TEST}(${CPP_TEST_TARGET}), Python=${NEED_PYTHON_TEST}(${PYTHON_TEST_TARGET})"
+    local extension_names=()
+    local extension_test_script
+    for extension_test_script in "${SELECTED_EXTENSION_SCRIPTS[@]}"; do
+        extension_names+=("$(extension_name_from_script "${extension_test_script}")")
+    done
+    local extension_decision="none"
+    if [[ ${#extension_names[@]} -gt 0 ]]; then
+        extension_decision="${extension_names[*]}"
+    fi
+    log "Info: Test decision: CPP=${NEED_CPP_TEST}(${CPP_TEST_TARGET}), Python=${NEED_PYTHON_TEST}(${PYTHON_TEST_TARGET}), Extensions=${extension_decision}"
 
     if [[ "${TEST}" == "lit" ]]; then
-        if [[ "${NEED_CPP_TEST}" == "true" ]]; then
-            run_check_ascir
-        else
+        if [[ "${NEED_CPP_TEST}" == "false" ]] && [[ ${#SELECTED_EXTENSION_SCRIPTS[@]} -eq 0 ]]; then
             log "Info: Skip C++ Lit test - no relevant source changes"
             exit 200
         fi
-        log "Info: test check-ascir completed."
+        if [[ "${NEED_CPP_TEST}" == "true" ]]; then
+            run_core_cpp_tests
+            log "Info: test check-ascir completed."
+        fi
+        run_selected_extensions
     elif [[ "${TEST}" == "python_ut" ]]; then
-        if [[ "${NEED_PYTHON_TEST}" == "true" ]]; then
-            run_python_ut
-        else
+        if [[ "${NEED_PYTHON_TEST}" == "false" ]]; then
             log "Info: Skip Python UT test - no relevant source changes"
             exit 200
         fi
+        run_core_python_tests
         log "Info: test run_python_ut completed."
     else
         if [[ "${NEED_CPP_TEST}" == "true" ]]; then
-            run_check_ascir
+            run_core_cpp_tests
         else
             log "Info: Skip C++ Lit test - no relevant source changes"
         fi
         if [[ "${NEED_PYTHON_TEST}" == "true" ]]; then
-            run_python_ut
+            run_core_python_tests
         else
             log "Info: Skip Python UT test - no relevant source changes"
         fi
+        run_selected_extensions
         log "Info: test all completed."
     fi
 }
@@ -751,6 +902,10 @@ while [[ $# -gt 0 ]]; do
         ;;
     --cov)
         COV="true"
+        shift
+        ;;
+    --dry-run)
+        DRY_RUN="true"
         shift
         ;;
     *)

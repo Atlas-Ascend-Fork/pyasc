@@ -4,11 +4,13 @@ config.ascir_tools_dir = path(r"@ASCIR_BINARY_DIR@")
 config.llvm_tools_dir = path(r"@LLVM_PREFIX_PATH@/bin")
 
 import lit.llvm
+from lit.llvm.subst import ToolSubst
 import os
 lit.llvm.initialize(lit_config, config)
 
 lit.llvm.llvm_config.add_tool_substitutions(["ascir-opt", "ascir-translate"], [config.ascir_tools_dir])
-lit.llvm.llvm_config.add_tool_substitutions(["FileCheck"], [config.llvm_tools_dir])
+filecheck = lit_config.params.get("FileCheck", path(r"@ASCIR_FILECHECK_EXECUTABLE@"))
+lit.llvm.llvm_config.add_tool_substitutions([ToolSubst("FileCheck", command=filecheck)])
 
 if "@ASCIR_COVERAGE@" == "ON" or "@ASCIR_COVERAGE@" == "true" or "@ASCIR_COVERAGE@" == "1":
     config.environment["LLVM_PROFILE_FILE"] = os.path.join(config.ascir_tools_dir, "%p.profraw")

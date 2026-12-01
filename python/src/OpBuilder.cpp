@@ -33,13 +33,18 @@
 #include "mlir/IR/Location.h"
 #include "mlir/IR/MLIRContext.h"
 #include "mlir/IR/OpDefinition.h"
+#include "mlir/IR/OperationSupport.h"
 #include "mlir/IR/Types.h"
 #include "mlir/IR/Value.h"
 #include "mlir/IR/Verifier.h"
+#include "mlir/Interfaces/InferTypeOpInterface.h"
+#include "mlir/AsmParser/AsmParser.h"
+#include "mlir/Parser/Parser.h"
 
 #include <pybind11/cast.h>
 #include <pybind11/functional.h>
 #include <pybind11/pybind11.h>
+#include <pybind11/pytypes.h>
 #include <pybind11/stl.h> // automatic casts between containers and python types
 
 #include <cstdint>
@@ -151,8 +156,8 @@ void bindGetBasicType(py::class_<PyOpBuilder>& clss)
         .def("get_bf16_type", [](PyOpBuilder& self) -> Type { return self->getBF16Type(); })
         .def("get_f32_type", [](PyOpBuilder& self) -> Type { return self->getF32Type(); })
         .def("get_f64_type", [](PyOpBuilder& self) -> Type { return self->getF64Type(); })
-        .def("get_f8e4m3fn_type", [](PyOpBuilder& self) -> Type { return self->getFloat8E4M3FNType(); })
-        .def("get_f8e5m2_type", [](PyOpBuilder& self) -> Type { return self->getFloat8E5M2Type(); });
+        .def("get_f8e4m3fn_type", [](PyOpBuilder& self) -> Type { return Float8E4M3FNType::get(self->getContext()); })
+        .def("get_f8e5m2_type", [](PyOpBuilder& self) -> Type { return Float8E5M2Type::get(self->getContext()); });
 }
 
 void bindGetSpecialType(py::class_<PyOpBuilder>& clss)
@@ -351,10 +356,14 @@ void bindGetAttributes(py::class_<PyOpBuilder>& clss)
             })
         .def(
             "get_f8e5m2_attr",
-            [](PyOpBuilder& self, double v) -> Attribute { return self->getFloatAttr(self->getFloat8E5M2Type(), v); })
+            [](PyOpBuilder& self, double v) -> Attribute {
+                return self->getFloatAttr(Float8E5M2Type::get(self->getContext()), v);
+            })
         .def(
             "get_f8e4m3fn_attr",
-            [](PyOpBuilder& self, double v) -> Attribute { return self->getFloatAttr(self->getFloat8E4M3FNType(), v); })
+            [](PyOpBuilder& self, double v) -> Attribute {
+                return self->getFloatAttr(Float8E4M3FNType::get(self->getContext()), v);
+            })
         .def("set_emit_as_unsigned", [](PyOpBuilder& self, Operation& op) {
             op.setAttr(ascendc::attr::emitAsUnsigned, self->getUnitAttr());
         });
@@ -369,6 +378,76 @@ void bindCreateOperations(py::class_<PyOpBuilder>& clss)
             [](PyOpBuilder& self, const std::string& name, const std::vector<Value>& operands,
                const std::vector<Type>& types) -> Operation* { return self.create(name, operands, types); },
             ret::reference)
+        .def(
+            "create_op",
+            [](PyOpBuilder& self, const std::string& name, const std::optional<std::vector<Value>>& operands,
+               const std::optional<std::vector<Type>>& types, const std::optional<py::dict>& attributes,
+               unsigned regions) -> Operation* {
+                OperationState state(self.getLoc(), name);
+                state.addOperands(operands.value_or(noValues));
+                if (attributes) {
+                    for (auto item : *attributes) {
+                        state.addAttribute(py::cast<std::string>(item.first), py::cast<Attribute>(item.second));
+                    }
+                }
+                for (unsigned i = 0; i < regions; ++i)
+                    state.addRegion();
+                if (types && !types->empty()) {
+                    state.addTypes(*types);
+                } else if (auto* iface = state.name.getInterface<InferTypeOpInterface>()) {
+                    SmallVector<Type> inferred;
+                    if (failed(iface->inferReturnTypes(
+                            state.getContext(), state.location, state.operands,
+                            state.attributes.getDictionary(state.getContext()), state.getRawProperties(), state.regions,
+                            inferred))) {
+                        throw std::runtime_error("failed to infer result types for " + name);
+                    }
+                    state.addTypes(inferred);
+                }
+                return self->create(state);
+            },
+            "name"_a, "operands"_a = py::none(), "types"_a = py::none(), "attributes"_a = py::none(), "regions"_a = 0,
+            ret::reference)
+        .def(
+            "parse_type",
+            [](PyOpBuilder& self, const std::string& text) -> Type {
+                Type type = parseType(text, self->getContext());
+                if (!type)
+                    throw std::runtime_error("parse_type: failed to parse " + text);
+                return type;
+            },
+            "text"_a)
+        .def(
+            "parse_attr",
+            [](PyOpBuilder& self, const std::string& text) -> Attribute {
+                Attribute attr = parseAttribute(text, self->getContext());
+                if (!attr)
+                    throw std::runtime_error("parse_attr: failed to parse " + text);
+                return attr;
+            },
+            "text"_a)
+        .def(
+            "get_str_array_attr",
+            [](PyOpBuilder& self, const std::vector<std::string>& values) -> ArrayAttr {
+                SmallVector<StringRef> refs;
+                refs.reserve(values.size());
+                for (const auto& value : values)
+                    refs.push_back(value);
+                return self->getStrArrayAttr(refs);
+            },
+            "values"_a)
+        .def(
+            "get_dict_attr",
+            [](PyOpBuilder& self, const py::dict& mapping) -> Attribute {
+                SmallVector<NamedAttribute> items;
+                items.reserve(mapping.size());
+                for (auto item : mapping) {
+                    items.emplace_back(
+                        self->getStringAttr(py::cast<std::string>(item.first)), py::cast<Attribute>(item.second));
+                }
+                return DictionaryAttr::get(self->getContext(), items);
+            },
+            "mapping"_a)
         .def(
             "create_block",
             [](PyOpBuilder& self, std::optional<Region*> parent,
@@ -504,10 +583,10 @@ void bindCreateFloatConstants(py::class_<PyOpBuilder>& clss)
         .def(
             "get_f8e5m2",
             [](PyOpBuilder& self, double v) -> Value {
-                return self.create<arith::ConstantOp>(self->getFloatAttr(self->getFloat8E5M2Type(), v));
+                return self.create<arith::ConstantOp>(self->getFloatAttr(Float8E5M2Type::get(self->getContext()), v));
             })
         .def("get_f8e4m3fn", [](PyOpBuilder& self, double v) -> Value {
-            return self.create<arith::ConstantOp>(self->getFloatAttr(self->getFloat8E4M3FNType(), v));
+            return self.create<arith::ConstantOp>(self->getFloatAttr(Float8E4M3FNType::get(self->getContext()), v));
         });
 }
 
@@ -644,6 +723,9 @@ void bindCreateAirthExtendedOperations(py::class_<PyOpBuilder>& clss)
         .def(
             "create_arith_ExtSIOp",
             [](PyOpBuilder& self, Value& in, Type& out) -> Value { return self.create<arith::ExtSIOp>(out, in); })
+        .def(
+            "create_arith_ExtUIOp",
+            [](PyOpBuilder& self, Value& in, Type& out) -> Value { return self.create<arith::ExtUIOp>(out, in); })
         .def("create_arith_ExtFOp", [](PyOpBuilder& self, Value& in, Type& out) -> Value {
             return self.create<arith::ExtFOp>(out, in);
         });
@@ -826,6 +908,23 @@ void bindCreateEmitascOperations(py::class_<PyOpBuilder>& clss)
             [](PyOpBuilder& self, const Value& base) -> Value {
                 return self.create<emitasc::CopyStructOp>(cast<MemRefType>(base.getType()).getElementType(), base);
             })
+        .def(
+            "create_emitasc_CallOpaqueOp",
+            [](PyOpBuilder& self, const std::string& callee, const std::optional<std::vector<Value>>& operands,
+               const std::optional<Type>& resultType) -> py::object {
+                std::vector<Type> resultTypes;
+                if (resultType) {
+                    resultTypes.push_back(*resultType);
+                }
+                Operation* op = self.create(
+                    "emitasc.call_opaque", operands.value_or(noValues), resultTypes,
+                    {self->getNamedAttr("callee", self->getStringAttr(callee))});
+                if (!resultType) {
+                    return py::none();
+                }
+                return py::cast(op->getResult(0));
+            },
+            "callee"_a, "operands"_a = py::none(), "result_type"_a = py::none())
         .def(
             "create_emitasc_MemberOp",
             [](PyOpBuilder& self, const Value& base, const std::string& field, const Type& type) -> Value {

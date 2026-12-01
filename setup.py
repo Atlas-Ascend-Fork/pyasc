@@ -66,7 +66,7 @@ def get_llvm_install_prefix():
 
 @functools.lru_cache(maxsize=1)
 def experimental_enabled() -> bool:
-    return check_env_bool("PYASC_SETUP_EXPERIMENTAL")
+    return bool(get_setup_extensions())
 
 
 def require_tool(name: str) -> str:
@@ -143,8 +143,9 @@ class LocalBuildExt(build_ext.build_ext):
             args.append("-DASCIR_COVERAGE=ON")
         if check_env_bool("PYASC_SETUP_ASAN"):
             args.append("-DASCIR_ASAN=ON")
-        if experimental_enabled():
-            args.append("-DCANN_ASC_USE_EXPERIMENTAL=ON")
+        extensions = get_setup_extensions()
+        args.append("-DCANN_ASC_USE_EXPERIMENTAL=" + ("ON" if extensions else "OFF"))
+        args.append("-DCANN_ASC_EXPERIMENTAL_EXTENSIONS=" + ";".join(ext.name for ext in extensions))
         llvm_dir = get_llvm_install_prefix()
         if llvm_dir:
             args.append("-DLLVM_PREFIX_PATH=" + str(llvm_dir))
@@ -161,6 +162,9 @@ class LocalBuildExt(build_ext.build_ext):
         configure_args = self.get_configure_args(cmake, ninja, cmake_dir, extdir)
         subprocess.check_call(configure_args)
         targets = ["libpyasc", *ext.cmake_targets]
+        for extension in get_setup_extensions():
+            targets.extend(extension.get_build_targets())
+        targets = list(dict.fromkeys(targets))
         if check_env_bool("PYASC_SETUP_DOCS"):
             targets.append("mlir-doc")
         build_args = [cmake, "--build", cmake_dir, "--target", *targets, "--parallel"]
@@ -244,12 +248,15 @@ def get_project_version():
         return DEFAULT_VERSION
 
 
-local_packages = (
+CORE_DIST_NAME = "pyasc"
+
+# Core packages are always installed. Optional packages and generated native
+# artifacts are supplied by selected extensions through extension.py hooks.
+core_packages = [
     "asc",
     "asc._C",
     "asc.codegen",
     "asc.common",
-    "asc.experimental",
     "asc.language",
     "asc.language.adv",
     "asc.language.basic",
@@ -260,7 +267,13 @@ local_packages = (
     "asc.lib.profiling",
     "asc.lib.runtime",
     "asc.runtime",
-)
+    "asc.experimental",
+]
+
+core_package_data = {
+    "asc.lib.runtime": ["rt_wrapper.cpp", "npu_utils.cpp", "print_utils.cpp"],
+    "asc.lib.host": ["bindings/*.cpp"],
+}
 
 extras_require = {
     "coverage": [
@@ -308,17 +321,54 @@ class SetupExtension:
             return func(self.ext_package)
         return {}
 
+    def get_package_data(self) -> dict:
+        if func := getattr(self.mod, "get_package_data", None):
+            return dict(func(self.ext_package))
+        return {}
+
+    def get_build_targets(self) -> Tuple[str, ...]:
+        if func := getattr(self.mod, "get_build_targets", None):
+            return tuple(func())
+        return ()
+
+    def post_build(self, cmake_dir: str, extdir: str, source_dir: str) -> None:
+        if func := getattr(self.mod, "post_build", None):
+            func(cmake_dir, extdir, source_dir)
+
+    def post_wheel(self, filename: str) -> None:
+        if func := getattr(self.mod, "post_wheel", None):
+            func(filename)
+
     def get_devtools(self) -> Mapping[str, str]:
         if func := getattr(self.mod, "get_devtools", None):
             return func(str(get_cmake_dir()))
         return {}
 
 
+def get_setup_extensions() -> List[SetupExtension]:
+    available = {
+        "asctile": get_base_dir() / "experimental" / "asctile",
+        "te": get_base_dir() / "experimental" / "te",
+    }
+    requested = os.environ.get("PYASC_SETUP_EXPERIMENTAL", "").strip()
+    if requested.lower() in ("", "0", "false", "off"):
+        return []
+    if requested.lower() in ("1", "true", "on", "all"):
+        names = set(available)
+    else:
+        names = {name.strip() for name in requested.split(",")}
+        unknown = names.difference(available)
+        if unknown:
+            raise ValueError("Unknown experimental extensions: " + ", ".join(sorted(unknown)))
+    return [SetupExtension(name, path) for name, path in available.items() if name in names]
+
+
 @dataclass
 class SetupOptions:
     packages: List[str]
-    package_dirs: Mapping[str, str]
-    devtools: Mapping[str, str]
+    package_dirs: dict
+    package_data: dict
+    devtools: dict
 
     @property
     def cmake_targets(self) -> Tuple[str, ...]:
@@ -330,21 +380,20 @@ class SetupOptions:
 
 
 def get_setup_options() -> SetupOptions:
-    options = SetupOptions(packages=list(local_packages), package_dirs={"": "python"}, devtools={})
+    options = SetupOptions(packages=list(core_packages), package_dirs={"": "python"},
+                           package_data=dict(core_package_data), devtools={})
     build_devtools = check_env_bool("PYASC_SETUP_DEVTOOLS")
     if build_devtools:
         options.devtools |= {
             target: str(get_cmake_dir() / "bin" / target)
             for target in ("ascir-lsp", "ascir-opt", "ascir-translate")
         }
-    if not experimental_enabled():
-        return options
-    extensions = [SetupExtension("asctile", get_base_dir() / "experimental" / "asctile")]
-    for ext in extensions:
-        options.packages.extend(ext.get_packages())
-        options.package_dirs |= ext.get_package_dirs()
+    for extension in get_setup_extensions():
+        options.packages.extend(extension.get_packages())
+        options.package_dirs |= extension.get_package_dirs()
+        options.package_data |= extension.get_package_data()
         if build_devtools:
-            options.devtools |= ext.get_devtools()
+            options.devtools |= extension.get_devtools()
     return options
 
 
@@ -352,10 +401,11 @@ def setup() -> None:
     if sys.version_info < (3, 9):
         raise RuntimeError("Python 3.9+ is required")
     options = get_setup_options()
+    if options.devtools:
+        print("packaging development tools:", *options.devtools)
     setuptools.setup(
-        name=os.environ.get("PYASC_SETUP_NAME", "pyasc"),
-        description="Programming language for writing efficient custom operators " \
-            "with native support for Python standard specifications",
+        name=os.environ.get("PYASC_SETUP_NAME", CORE_DIST_NAME),
+        description="Programming language for writing efficient custom operators with native Python support",
         long_description=(get_base_dir() / "README.md").read_text(encoding="utf-8"),
         long_description_content_type="text/markdown",
         version=get_project_version(),
@@ -365,15 +415,8 @@ def setup() -> None:
         package_dir=options.package_dirs,
         data_files=options.data_files,
         ext_modules=[LocalExtension("asc._C.libpyasc", options.cmake_targets)],
-        package_data={
-            "asc.lib.runtime": ["rt_wrapper.cpp", "npu_utils.cpp", "print_utils.cpp"],
-            "asc.lib.host": ["bindings/*.cpp"],
-        },
-        install_requires=[
-            "pybind11==2.10.3",
-            "numpy<2",
-            "typing_extensions",
-        ],
+        package_data=options.package_data,
+        install_requires=["pybind11==2.10.3", "numpy<2", "typing_extensions"],
         extras_require=extras_require,
         cmdclass={
             "bdist_wheel": LocalBdistWheel,
@@ -383,6 +426,7 @@ def setup() -> None:
             "egg_info": LocalEggInfo,
             "install": LocalInstall,
         },
+        python_requires=">=3.9",
         zip_safe=False,
         classifiers=[
             "Programming Language :: Python :: 3.9",

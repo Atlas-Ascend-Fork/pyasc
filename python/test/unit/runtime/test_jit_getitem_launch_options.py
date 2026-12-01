@@ -31,6 +31,8 @@ def _make_jit(launched_options):
             create_compile_prereqs = jit_module.JITFunction.create_compile_prereqs
         extract_kwargs = staticmethod(jit_module.JITFunction.extract_kwargs)
         get_arg_type = staticmethod(jit_module.JITFunction.get_arg_type)
+        infer_runtime_arg_types = jit_module.JITFunction.infer_runtime_arg_types
+        expand_launch_args = jit_module.JITFunction.expand_launch_args
         split_args = staticmethod(jit_module.Function.split_args)
 
         def __init__(self, launched):

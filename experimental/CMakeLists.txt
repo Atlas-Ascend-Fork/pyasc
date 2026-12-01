@@ -6,4 +6,11 @@
 # INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
 # See LICENSE in the root of the software repository for the full text of the License.
 
-add_subdirectory(asctile)
+set(CANN_ASC_EXPERIMENTAL_EXTENSIONS "asctile;te" CACHE STRING "Experimental extensions to build")
+set(_supported_extensions asctile te)
+foreach(extension IN LISTS CANN_ASC_EXPERIMENTAL_EXTENSIONS)
+  if(NOT extension IN_LIST _supported_extensions)
+    message(FATAL_ERROR "Unknown experimental extension: ${extension}")
+  endif()
+  add_subdirectory(${extension})
+endforeach()

@@ -16,6 +16,7 @@
 #include "mlir/Dialect/Func/IR/FuncOps.h"
 #include "mlir/IR/BuiltinOps.h"
 #include "mlir/Pass/PassManager.h"
+#include "mlir/Pass/PassRegistry.h"
 #include "mlir/Transforms/Passes.h"
 #include "llvm/Support/SourceMgr.h"
 
@@ -64,19 +65,28 @@ void definePassManager(py::module& m)
             })
         .def(
             "enable_verifier", [](PassManager& self, bool enable) { self.enableVerifier(enable); }, "enable"_a = true)
-        .def("enable_printing", [](PassManager& self) {
-            OpPrintingFlags flags;
-            flags.enableDebugInfo(true);
-            self.enableIRPrinting(
-                [](Pass*, Operation*) { return true; }, /*shouldPrintBeforePass*/
-                [](Pass*, Operation*) { return true; }, /*shouldPrintAfterPass*/
-                false,                                  /*printModuleScope*/
-                false,                                  /*printAfterOnlyOnChange*/
-                true,                                   /*printAfterOnlyOnFailure*/
-                llvm::errs(),                           /*out*/
-                flags                                   /*opPrintingFlags*/
-            );
-        });
+        .def(
+            "enable_printing",
+            [](PassManager& self) {
+                OpPrintingFlags flags;
+                flags.enableDebugInfo(true);
+                self.enableIRPrinting(
+                    [](Pass*, Operation*) { return true; }, /*shouldPrintBeforePass*/
+                    [](Pass*, Operation*) { return true; }, /*shouldPrintAfterPass*/
+                    false,                                  /*printModuleScope*/
+                    false,                                  /*printAfterOnlyOnChange*/
+                    true,                                   /*printAfterOnlyOnFailure*/
+                    llvm::errs(),                           /*out*/
+                    flags                                   /*opPrintingFlags*/
+                );
+            })
+        .def(
+            "add_pipeline",
+            [](PassManager& self, const std::string& pipeline) {
+                if (failed(parsePassPipeline(pipeline, self)))
+                    throw std::runtime_error("Failed to parse pass pipeline: " + pipeline);
+            },
+            "pipeline"_a);
 }
 
 void defineCommonPasses(py::module& mod)

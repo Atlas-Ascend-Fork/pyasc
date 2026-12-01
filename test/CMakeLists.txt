@@ -7,6 +7,18 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 
 set(TARGET_NAME check-ascir)
+
+# Some LLVM distributions install the libraries but omit testing utilities.
+find_program(ASCIR_FILECHECK_EXECUTABLE
+  NAMES FileCheck
+  HINTS "${LLVM_TOOLS_BINARY_DIR}" "${LLVM_PREFIX_PATH}/bin"
+  DOC "FileCheck executable used by AscIR regression tests")
+if(NOT ASCIR_FILECHECK_EXECUTABLE)
+  message(FATAL_ERROR
+    "FileCheck is required for ASCIR_LLT_TEST. Install the LLVM testing tools "
+    "or set ASCIR_FILECHECK_EXECUTABLE to the FileCheck executable.")
+endif()
+
 configure_lit_site_cfg(
     ${CMAKE_SOURCE_DIR}/test/lit.site.cfg.in
 

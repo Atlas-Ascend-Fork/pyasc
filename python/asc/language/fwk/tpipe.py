@@ -384,7 +384,10 @@ class TPipe(IRValue):
         if handle is not None:
             self.handle = handle
             return
-        self.handle = global_builder.get_ir_builder().create_asc_PipeOp()
+        # TPipe is not @require_jit, so it reaches the builder directly; ask
+        # through require_ir_builder so a Tensor API kernel gets the designed
+        # rejection rather than an AttributeError on None.
+        self.handle = global_builder.require_ir_builder("TPipe").create_asc_PipeOp()
         TPipeManager.set(self)
 
     @classmethod

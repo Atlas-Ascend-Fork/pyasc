@@ -8,6 +8,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
+#include "llvm/Config/llvm-config.h"
 #include "llvm/TableGen/Main.h"
 #include "llvm/Support/CommandLine.h"
 #include "llvm/Support/InitLLVM.h"
@@ -18,5 +19,9 @@ int main(int argc, char** argv)
 {
     InitLLVM y(argc, argv);
     cl::ParseCommandLineOptions(argc, argv);
+#if LLVM_VERSION_MAJOR >= 22
+    return TableGenMain(argv[0], llvm::TableGenMainFn(nullptr));
+#else
     return TableGenMain(argv[0]);
+#endif
 }

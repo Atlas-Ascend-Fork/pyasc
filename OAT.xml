@@ -16,11 +16,15 @@
                 <filteritem type="filename" name="pyproject.toml" desc="python config "/>
                 <filteritem type="filename" name="classify_rule.yaml" desc="test filter"/>
                 <filteritem type="filename" name=".pre-commit-config.yaml" desc="pre-commit tool configuration"/>
+                <filteritem type="filename" name="LICENSE" desc="Project license text"/>
+                <filteritem type="filepath" name="projectroot/test/all_task_durations_golden\.csv" desc="Test timing baseline data"/>
             </filefilter>
             <filefilter name="copyrightPolicyFilter" desc="Filters for copyright header policies">
                 <filteritem type="filename" name=".gitmodules" desc="git submodule "/>
                 <filteritem type="filename" name="pyproject.toml" desc="python config "/>
                 <filteritem type="filename" name="classify_rule.yaml" desc="test filter"/>
+                <filteritem type="filename" name="LICENSE" desc="Project license text"/>
+                <filteritem type="filepath" name="projectroot/test/all_task_durations_golden\.csv" desc="Test timing baseline data"/>
             </filefilter>
             <filefilter name="licenseFileNamePolicyFilter" desc="Filters for LICENSE file policies">
             </filefilter>
@@ -29,6 +33,7 @@
             <filefilter name="readmeOpenSourcefileNamePolicyFilter" desc="Filters for README.OpenSource file policies">
             </filefilter>
             <filefilter name="binaryFileTypePolicyFilter" desc="Filters for binary file policies">
+                <filteritem type="filepath" name="projectroot/docs/figures/.*\.png" desc="Documentation image assets"/>
             </filefilter>
 
         </filefilterlist>

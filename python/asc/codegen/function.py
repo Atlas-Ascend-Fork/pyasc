@@ -139,6 +139,12 @@ class Function(Generic[P, T]):
             ann_type = annotations.get(name, object)
             if isinstance(value, ConstExpr):
                 constexprs[name] = value
+            # A caller module that uses `from __future__ import annotations` hands
+            # us the annotation source text rather than the object, so issubclass
+            # would be called on a str. Such a parameter cannot be a generated
+            # ConstExpr[T] (that needs the evaluated type), so it is runtime.
+            elif isinstance(ann_type, str):
+                runtime_args[name] = value
             elif issubclass(get_origin(ann_type) or ann_type, ConstExpr):
                 ann_args = get_args(ann_type)
                 if len(ann_args) != 0:

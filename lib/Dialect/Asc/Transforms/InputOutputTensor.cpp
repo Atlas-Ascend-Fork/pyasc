@@ -8,6 +8,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
+#include "ascir/Support/MLIRCompat.h"
 #include "ascir/Dialect/Asc/IR/Asc.h"
 #include "ascir/Dialect/Asc/Transforms/Passes.h"
 #include "ascir/Dialect/Asc/Utils/Attributes.h"
@@ -50,10 +51,11 @@ void createResultDataCopy(ControlFlowOp op)
         OpBuilder builder(op);
         ascir::ConstantOpBuilder consts(builder);
         auto type = cast<ascendc::BaseTensorType>(use.get().getType());
-        auto dst = builder.create<TensorOp>(op->getLoc(), type, /*input*/ false, /*output*/ true, ValueRange{});
+        auto dst =
+            ascir::createOp<TensorOp>(builder, op->getLoc(), type, /*input*/ false, /*output*/ true, ValueRange{});
         builder.setInsertionPointAfter(op);
         Value calCount = consts.i64(getCopyCount(type));
-        auto extraOp = builder.create<ascendc::DataCopyL2Op>(op->getLoc(), dst, use.get(), calCount);
+        auto extraOp = ascir::createOp<ascendc::DataCopyL2Op>(builder, op->getLoc(), dst, use.get(), calCount);
         extraOp.setDirection(ascendc::TPosition::VECCALC, ascendc::TPosition::VECCALC);
         copyOp.setSrc(dst);
     }
@@ -113,13 +115,13 @@ void createDataCopyIfNeeded(scf::ForOp forOp)
         OpBuilder builder(user);
         ascir::ConstantOpBuilder consts(builder);
         auto type = cast<ascendc::BaseTensorType>(operand->get().getType());
-        Value dst = builder.create<TensorOp>(loc, type, /*input*/ false, /*output*/ false, ValueRange{});
-        auto ifAIVOp = builder.create<ascendc::IfAIVOp>(loc, TypeRange{}, ValueRange{});
+        Value dst = ascir::createOp<TensorOp>(builder, loc, type, /*input*/ false, /*output*/ false, ValueRange{});
+        auto ifAIVOp = ascir::createOp<ascendc::IfAIVOp>(builder, loc, TypeRange{}, ValueRange{});
         builder.setInsertionPointToStart(&ifAIVOp.getRegion().emplaceBlock());
         Value calCount = consts.i64(getCopyCount(type));
-        auto copyOp = builder.create<ascendc::DataCopyL2Op>(loc, dst, operand->get(), calCount);
+        auto copyOp = ascir::createOp<ascendc::DataCopyL2Op>(builder, loc, dst, operand->get(), calCount);
         copyOp.setDirection(ascendc::TPosition::VECCALC, ascendc::TPosition::VECCALC);
-        builder.create<ascendc::YieldOp>(loc);
+        ascir::createOp<ascendc::YieldOp>(builder, loc);
         operand->set(dst);
     }
 }
@@ -179,8 +181,9 @@ void fixInOutTensor(func::FuncOp& funcOp)
             }
             ascir::ConstantOpBuilder consts(builder);
             Value calCount = consts.i64(getCopyCount(tensorType));
-            auto outTensor = builder.create<TensorOp>(loc, tensorType, /*input*/ false, /*output*/ true, ValueRange{});
-            auto extraOp = builder.create<ascendc::DataCopyL2Op>(loc, outTensor, inTensor, calCount);
+            auto outTensor =
+                ascir::createOp<TensorOp>(builder, loc, tensorType, /*input*/ false, /*output*/ true, ValueRange{});
+            auto extraOp = ascir::createOp<ascendc::DataCopyL2Op>(builder, loc, outTensor, inTensor, calCount);
             extraOp.setDirection(ascendc::TPosition::VECCALC, ascendc::TPosition::VECCALC);
             owner->setOperand(use.getOperandNumber(), outTensor);
         }

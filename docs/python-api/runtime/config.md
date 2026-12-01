@@ -77,6 +77,32 @@ config.set_platform(config.Backend.Model, "Ascend910B3", check=False)
 | Platform.Ascend950PR_9589 | Ascend 950PR 9589 |
 | Platform.Ascend950PR_958b | Ascend 950PR 958b |
 | Platform.Ascend950PR_9599 | Ascend 950PR 9599 |
+| Platform.Ascend950DT_950x | Ascend 950DT 950x |
+| Platform.Ascend950DT_950y | Ascend 950DT 950y |
+| Platform.Ascend950DT_9571 | Ascend 950DT 9571 |
+| Platform.Ascend950DT_9572 | Ascend 950DT 9572 |
+| Platform.Ascend950DT_9573 | Ascend 950DT 9573 |
+| Platform.Ascend950DT_9574 | Ascend 950DT 9574 |
+| Platform.Ascend950DT_9575 | Ascend 950DT 9575 |
+| Platform.Ascend950DT_9576 | Ascend 950DT 9576 |
+| Platform.Ascend950DT_9577 | Ascend 950DT 9577 |
+| Platform.Ascend950DT_9578 | Ascend 950DT 9578 |
+| Platform.Ascend950DT_9581 | Ascend 950DT 9581 |
+| Platform.Ascend950DT_9581x | Ascend 950DT 9581x |
+| Platform.Ascend950DT_9582 | Ascend 950DT 9582 |
+| Platform.Ascend950DT_9582x | Ascend 950DT 9582x |
+| Platform.Ascend950DT_9583 | Ascend 950DT 9583 |
+| Platform.Ascend950DT_9584 | Ascend 950DT 9584 |
+| Platform.Ascend950DT_9585 | Ascend 950DT 9585 |
+| Platform.Ascend950DT_9586 | Ascend 950DT 9586 |
+| Platform.Ascend950DT_9587 | Ascend 950DT 9587 |
+| Platform.Ascend950DT_9588 | Ascend 950DT 9588 |
+| Platform.Ascend950DT_9591 | Ascend 950DT 9591 |
+| Platform.Ascend950DT_9592 | Ascend 950DT 9592 |
+| Platform.Ascend950DT_9595 | Ascend 950DT 9595 |
+| Platform.Ascend950DT_9596 | Ascend 950DT 9596 |
+| Platform.Ascend950DT_95A1 | Ascend 950DT 95A1 |
+| Platform.Ascend950DT_95A2 | Ascend 950DT 95A2 |
 
 ### KernelType
 

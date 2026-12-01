@@ -11,6 +11,7 @@
 #ifndef ASCIR_DIALECT_EMITASC_UTILS_INITSTRUCTBUILDER_H
 #define ASCIR_DIALECT_EMITASC_UTILS_INITSTRUCTBUILDER_H
 
+#include "ascir/Support/MLIRCompat.h"
 #include "ascir/Dialect/EmitAsc/IR/EmitAsc.h"
 
 #include "mlir/IR/Builders.h"
@@ -42,7 +43,7 @@ public:
 
     InitStructOp create(OpBuilder& builder, Location loc) const
     {
-        return builder.create<InitStructOp>(loc, result, builder.getStrArrayAttr(names()), values());
+        return ascir::createOp<InitStructOp>(builder, loc, result, builder.getStrArrayAttr(names()), values());
     }
 };
 

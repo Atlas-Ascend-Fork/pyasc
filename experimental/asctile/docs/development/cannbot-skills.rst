@@ -232,4 +232,3 @@ Both methods: update ``asc-devkit`` as well:
     cd $ASC_DEVKIT_DIR && git pull
 
 Restart OpenCode to apply updates.
-
