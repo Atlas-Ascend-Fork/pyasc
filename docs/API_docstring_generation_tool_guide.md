@@ -2,7 +2,7 @@
 
 ## 概述
 
-本项目采用[Sphinx](https://sphinxsearch.com/)工具，通过提取项目 Python 代码（如模块、类、函数）中的 `docstring`（文档字符串）自动生成标准化的 Python API 文档。该文档可清晰展示代码的功能说明、参数定义、返回值类型及使用示例，旨在降低文档维护成本，确保代码与文档的一致性。当前已在项目根目录下创建 `docs` 目录，并完成核心配置文件（`conf.py`、`index.rst`、`Makefile` 等）的初始化，用户可直接基于现有框架完成文档的更新与生成。
+本项目采用[Sphinx](https://www.sphinx-doc.org/)工具，通过提取项目 Python 代码（如模块、类、函数）中的 `docstring`（文档字符串）自动生成标准化的 Python API 文档。该文档可清晰展示代码的功能说明、参数定义、返回值类型及使用示例，旨在降低文档维护成本，确保代码与文档的一致性。当前已在项目根目录下创建 `docs` 目录，并完成核心配置文件（`conf.py`、`index.rst`、`Makefile` 等）的初始化，用户可直接基于现有框架完成文档的更新与生成。
 
 ## 环境准备
 
@@ -13,7 +13,7 @@
     在项目根目录下执行如下命令，将同时安装pyasc包和文档生成工具所需的依赖。
 
     ```shell
-    pip install -e '.[docs]'
+    python3 -m pip install -e ".[docs]"
     ```
 
 - 普通模式
@@ -21,9 +21,7 @@
     在项目根目录下执行如下命令，分别安装pyasc包、Sphinx及相关插件。
 
     ```shell
-    pip install .
-    pip install sphinx sphinx-rtd-theme sphinx-autodoc-typehints myst-parser==4.0.0
-    pip install sphinx-markdown-builder
+    python3 -m pip install ".[docs]"
     ```
 
 ## 文档生成核心文件说明
@@ -35,7 +33,7 @@
 | `conf.py`     | Sphinx 核心配置文件，包含文档主题、扩展插件、项目信息（如名称、版本）等配置      |
 | `index.rst`   | 文档首页入口文件，定义文档的目录结构（如模块列表、子文档链接）                |
 | `Makefile`    | 自动化脚本文件，提供 `make markdown` 和 `make html` 等命令用于快速生成文档               |
-| `python-api`  | Python前段模块索引文件，用于聚合项目中所有待提取 docstring 的 Python 模块                |
+| `python-api`  | Python前端模块索引文件，用于聚合项目中所有待提取 docstring 的 Python 模块                |
 | `_static`     | 配置相关css格式，仅影响html静态网页生成格式                                               |
 
 ## 标准 API 文档生成流程
