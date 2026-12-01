@@ -277,7 +277,7 @@ def from_asc(asc_object: T) -> T:
 
 
 @require_jit
-def from_asc(asc_object: IRValue, **kwargs) -> IRValue:
+def from_asc(asc_object: IRValue, *, location: Optional[TensorLocLike] = None) -> IRValue:
     """
     Convert a low-level ``asc`` tensor back to its AscTile counterpart.
 
@@ -310,7 +310,7 @@ def from_asc(asc_object: IRValue, **kwargs) -> IRValue:
             x = asctile.from_asc(x_asc)
     """
     if isinstance(asc_object, AscLocalTensor):
-        location = verify_location(kwargs.get("location", TensorLocation.Auto))
+        location = verify_location(TensorLocation.Auto if location is None else location)
         ir_type = asctile.ir.get_asctile_LocalTensorType(asc_object.shape, asc_object.dtype.to_ir(), location)
         return create_unrealized_cast(ir_type, LocalTensor, asc_object)
     if isinstance(asc_object, AscGlobalTensor):
