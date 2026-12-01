@@ -60,7 +60,7 @@ if [[ -z "${WHEEL_FILE}" ]]; then
 fi
 
 cp "${WHEEL_FILE}" "${WORKSPACE}/build_out/${package_name}" || exit 1
-LOG_DO python3 -m pip install "${WHEEL_FILE}"
+LOG_DO python3 -m pip install --no-index --find-links="${WORKSPACE}" "${WHEEL_FILE}"
 ret=$?
 if [[ ${ret} -eq 0 ]]; then
     echo "Install ${REPOSITORY_NAME} via pip install success"
