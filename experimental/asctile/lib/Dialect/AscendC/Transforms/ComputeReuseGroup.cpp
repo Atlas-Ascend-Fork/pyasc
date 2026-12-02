@@ -52,6 +52,8 @@ std::optional<int64_t> getUnrollIter(Operation* op)
 
 std::optional<int64_t> getLoopId(Operation* op)
 {
+    if (!op)
+        return std::nullopt;
     if (!isa<scf::ExecuteRegionOp>(op)) {
         op = op->getParentOfType<scf::ExecuteRegionOp>();
     }
@@ -106,7 +108,7 @@ struct ComputeReuseGroupPass : public ascendc::impl::ComputeReuseGroupBase<Compu
         op->walk([&](Operation* op) {
             auto unrollIter = getUnrollIter(op);
             auto loopId = getLoopId(op);
-            if (loopId && unrollIter) {
+            if (unrollIter && loopId && loops.count(loopId.value())) {
                 auto& info = loops[loopId.value()];
                 int64_t newUnrollIter = (unrollIter.value() + info.startIndex) % info.unrollFactor;
                 op->setAttr(ascendc::attr::reuseGroup, builder.getI64IntegerAttr(newUnrollIter));

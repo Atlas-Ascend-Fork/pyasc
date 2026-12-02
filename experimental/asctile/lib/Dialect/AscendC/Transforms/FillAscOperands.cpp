@@ -72,6 +72,7 @@ void fillOperation(OpType op)
     OpBuilder builder(op);
     ConstantOpBuilder consts(builder);
     auto srcType = dyn_cast<ShapedType>(op.getSrc().getType());
+    assert(srcType && srcType.hasStaticShape() && "expected static shaped src");
     fillMask(consts, srcType, op);
     auto repeatTimes = consts.i64(getRepeatTimes(srcType));
     op.getRepeatTimesMutable().assign(repeatTimes);
@@ -91,6 +92,7 @@ void fillOperation(OpType op)
     OpBuilder builder(op);
     ConstantOpBuilder consts(builder);
     auto srcType = dyn_cast<ShapedType>(op.getSrc0().getType());
+    assert(srcType && srcType.hasStaticShape() && "expected static shaped src0");
     fillMask(consts, srcType, op);
     auto repeatTimes = consts.i64(getRepeatTimes(srcType));
     op.getRepeatTimesMutable().assign(repeatTimes);
@@ -112,6 +114,7 @@ void fillOperation(ascendc::DuplicateL0Op op)
     OpBuilder builder(op);
     ConstantOpBuilder consts(builder);
     auto scalarType = dyn_cast<ShapedType>(op.getDst().getType());
+    assert(scalarType && scalarType.hasStaticShape() && "expected static shaped dst");
     fillMask(consts, scalarType, op);
     auto repeatTimes = consts.i64(getRepeatTimes(scalarType));
     op.getRepeatTimesMutable().assign(repeatTimes);
@@ -122,7 +125,7 @@ void fillOperation(ascendc::VecScalarL0Op op)
     OpBuilder builder(op);
     ConstantOpBuilder consts(builder);
     auto srcType = dyn_cast<ShapedType>(op.getSrc().getType());
-    auto elemType = dyn_cast<ShapedType>(op.getScalar().getType());
+    assert(srcType && srcType.hasStaticShape() && "expected static shaped src");
     fillMask(consts, srcType, op);
     auto repeatTimes = consts.i64(getRepeatTimes(srcType));
     op.getRepeatTimesMutable().assign(repeatTimes);
@@ -147,6 +150,7 @@ void fillOperation(OpType op)
     OpBuilder builder(op);
     ConstantOpBuilder consts(builder);
     auto shapedType = dyn_cast<ShapedType>(op.getDst().getType()); // NOTE: Correct if dstType is same srcType
+    assert(shapedType && shapedType.hasStaticShape() && "expected static shaped dst");
     auto numElems = shapedType.getNumElements();
     op.getCalCountMutable().assign(consts.i64(numElems));
 }
