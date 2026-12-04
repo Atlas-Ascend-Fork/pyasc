@@ -17,13 +17,25 @@ BUILD_DIR=""
 DRY_RUN="false"
 JOB_NUM="${JOB_NUM:--j1}"
 
+require_option_value() {
+    local option_name="$1"
+    local arg_count="$2"
+    local option_value="${3:-}"
+    if [[ "$arg_count" -lt 2 || -z "$option_value" || "$option_value" == -* ]]; then
+        echo "Error: Option $option_name requires a value." >&2
+        exit 1
+    fi
+}
+
 while [[ $# -gt 0 ]]; do
     case $1 in
     --test)
+        require_option_value "$1" "$#" "${2:-}"
         TEST="$2"
         shift 2
         ;;
     --build-dir)
+        require_option_value "$1" "$#" "${2:-}"
         BUILD_DIR="$2"
         shift 2
         ;;
