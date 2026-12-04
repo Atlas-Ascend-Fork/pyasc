@@ -12,6 +12,8 @@ Ascend C 运行时配置接口，实现位于 `python/asc/runtime/config.py`。�
 
 ## 接口列表
 
+| 接口 | 说明 |
+|------|------|
 | [`set_platform`](#set_platform)(backend[, soc_version, device_id, check]) | 设置运行时后端、SOC 版本和设备 ID。当 backend 为 Model 时，soc_version 默认为 Ascend910B1；当 backend 为 NPU 时，soc_version 自动从当前平台获取，且会校验与输入的 soc_version 是否一致。 |
 
 ## set_platform
