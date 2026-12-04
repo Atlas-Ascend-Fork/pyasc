@@ -11,6 +11,7 @@ from __future__ import annotations
 from contextlib import contextmanager
 import csv
 from datetime import datetime
+import logging
 import os
 from pathlib import Path
 import shutil
@@ -23,6 +24,8 @@ from .. import runtime as rt
 from ..utils import get_ascend_path
 from .msprof import AicoreMetrics, MsprofInterface, ProfilerConfig, ProfileType
 from .result import ProfilingResult, ProfilingTask
+
+_logger = logging.getLogger(__name__)
 
 
 class Profiler:
@@ -95,8 +98,23 @@ class Profiler:
         if profile_types is None:
             profile_types = [ProfileType.TASK_TIME, ProfileType.AICORE_METRICS, ProfileType.L2CACHE]
         self.msprof.init(self.result_path)
-        self.config = self.msprof.create_config([device_id], metrics, profile_types)
-        self.msprof.start(self.config)
+        config = None
+        try:
+            config = self.msprof.create_config([device_id], metrics, profile_types)
+            self.config = config
+            self.msprof.start(config)
+        except BaseException:
+            if config is not None:
+                try:
+                    self.msprof.destroy_config(config)
+                    self.config = None
+                except Exception:
+                    _logger.exception("Failed to destroy profiler configuration after start failure")
+            try:
+                self.msprof.finalize()
+            except Exception:
+                _logger.exception("Failed to finalize profiler after start failure")
+            raise
         self.started = True
 
     def stop(self) -> None:

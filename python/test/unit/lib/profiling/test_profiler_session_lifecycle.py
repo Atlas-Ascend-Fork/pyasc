@@ -82,6 +82,67 @@ def test_repeated_stop_does_not_reuse_destroyed_config(profiler):
     assert instance.config is None
 
 
+@pytest.mark.parametrize("phase,expected", [
+    ("init", ["init"]),
+    ("create_config", ["init", "create", "finalize"]),
+    ("start", ["init", "create", "start", "destroy", "finalize"]),
+])
+def test_start_failure_rolls_back_completed_phases(profiler, monkeypatch, phase, expected):
+    instance, native = profiler
+    original = getattr(native, phase)
+
+    def fail(*args):
+        original(*args)
+        raise RuntimeError("startup failure")
+
+    monkeypatch.setattr(native, phase, fail)
+    with pytest.raises(RuntimeError, match="startup failure"):
+        instance.start(device_id=0)
+    assert native.events == expected
+    assert instance.config is None
+    assert not instance.started
+
+
+def test_start_cleanup_failure_does_not_mask_start_error(profiler, monkeypatch, caplog):
+    instance, native = profiler
+
+    def fail_start(config):
+        native.events.append("start")
+        raise RuntimeError("original start error")
+
+    def fail_destroy(config):
+        native.events.append("destroy")
+        raise RuntimeError("destroy error")
+
+    monkeypatch.setattr(native, "start", fail_start)
+    monkeypatch.setattr(native, "destroy_config", fail_destroy)
+    with pytest.raises(RuntimeError, match="original start error"):
+        instance.start(device_id=0)
+    assert native.events == ["init", "create", "start", "destroy", "finalize"]
+    assert "Failed to destroy profiler configuration" in caplog.text
+
+
+def test_retry_after_configuration_failure(profiler, monkeypatch):
+    instance, native = profiler
+    original = native.create_config
+    attempts = 0
+
+    def create(*args):
+        nonlocal attempts
+        attempts += 1
+        if attempts == 1:
+            native.events.append("create")
+            raise RuntimeError("invalid device")
+        return original(*args)
+
+    monkeypatch.setattr(native, "create_config", create)
+    with pytest.raises(RuntimeError, match="invalid device"):
+        instance.start(device_id=999999)
+    instance.start(device_id=0)
+    instance.stop()
+    assert native.events == ["init", "create", "finalize", "init", "create", "start", "stop", "destroy", "finalize"]
+
+
 def test_successful_context_parses_csv_after_finalization(profiler):
     instance, native = profiler
     with instance.profile(device_id=0):
