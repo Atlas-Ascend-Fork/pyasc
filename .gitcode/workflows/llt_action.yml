@@ -61,6 +61,10 @@ jobs:
           export WORKSPACE=${{ steps.process_checkout.outputs.path }}
           cd ${{ steps.process_checkout.outputs.path }}
           export ut_type=${{ inputs.ut_type }}
+          export PIP_INDEX_URL=https://repo.huaweicloud.com/repository/pypi/simple
+          export PIP_EXTRA_INDEX_URL=https://pypi.tuna.tsinghua.edu.cn/simple
+          export PIP_DEFAULT_TIMEOUT=60
+          export PIP_RETRIES=5
           bash ut.sh
       -
         name: ut_cov
