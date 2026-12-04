@@ -90,6 +90,9 @@ class CompileOptions:
     This option is only available on supported platforms (such as ``Ascend950PR_9599``). The default value is 256.
     """
 
+    omit_ffts_address: bool = False
+    """Skip the implicit FFTS control buffer for single-core-type kernels without cross-core synchronization."""
+
 
 @dataclass(frozen=True)
 class CompilationTarget:
@@ -123,6 +126,9 @@ class Compiler:
     def __init__(self, options: Optional[CompileOptions] = None):
         self.options = self.options_cls() if options is None else options
         self.soc_version = get_soc_version()
+        if self.options.omit_ffts_address and self.options.kernel_type not in (KernelType.AIV_ONLY,
+                                                                               KernelType.AIC_ONLY):
+            raise ValueError("omit_ffts_address requires an explicitly AIV-only or AIC-only kernel")
         if not self._check_compile_options():
             raise RuntimeError("Please check input compile option")
         self.arch = platform_to_arch(self.soc_version)
@@ -279,7 +285,7 @@ class Compiler:
         passes.ascendc.add_generate_boilerplate(pm)
         if self.options.matmul_cube_only:
             passes.ascendc.add_define_cube_only(pm)
-        passes.ascendc.add_legalize_kernel_args(pm, set_ffts_addr=True)
+        passes.ascendc.add_legalize_kernel_args(pm, set_ffts_addr=not self.options.omit_ffts_address)
         passes.ascendc.add_detect_kernel_type(pm)
         passes.ascendc.add_detect_enable_debug(pm)
         if self.options.verify_sync:

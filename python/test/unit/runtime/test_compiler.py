@@ -94,6 +94,20 @@ def test_invalid_compile_option():
         Compiler(invalid_options)
 
 
+@pytest.mark.parametrize("omit", [False, True])
+@pytest.mark.parametrize("kind", [config.KernelType.AIV_ONLY, config.KernelType.AIC_ONLY])
+def test_single_core_type_ffts_address(mock_ir_module, mock_popen, omit, kind):
+    compiler = Compiler(CompileOptions(kernel_type=kind, omit_ffts_address=omit))
+    with patch("asc._C.passes.ascendc.add_legalize_kernel_args") as legalize:
+        compiler.run(mock_ir_module, "test_func")
+    assert legalize.call_args.kwargs == {"set_ffts_addr": not omit}
+
+
+def test_omit_ffts_address_requires_explicit_single_core_type():
+    with pytest.raises(ValueError, match="explicitly AIV-only"):
+        Compiler(CompileOptions(omit_ffts_address=True))
+
+
 def test_ascend950dt_compiler_configuration():
     with patch("asc.runtime.compiler.get_soc_version", return_value=config.Platform.Ascend950DT_9582), \
          patch("asc.runtime.compiler.shutil.which", side_effect=lambda name: f"/mock/{name}"):

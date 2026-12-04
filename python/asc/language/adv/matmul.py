@@ -232,8 +232,10 @@ class Matmul(IRValue):
                 raise ValueError("When iterate_all output to TSCM, param wait_iterate_all is not supported.")
             if fake_msg is not None:
                 raise ValueError("When iterate_all output to TSCM, param fake_msg is not supported.")
-        check_type(tensor.dtype, [KT.int32, KT.int_, KT.float_, KT.float32, KT.half, KT.float16, KT.int8],
-                   "Tensor type is not supported in iterate_all")
+        output_types = [KT.int32, KT.int_, KT.float_, KT.float32, KT.half, KT.float16, KT.int8]
+        if isinstance(tensor, GlobalTensor):
+            output_types.append(KT.bfloat16)
+        check_type(tensor.dtype, output_types, "Tensor type is not supported in iterate_all")
         check_type(en_atomic, [0, 1, 2, 3], "Params en_atomic should be in [0, 1, 2, 3]")
         if wait_iterate_all is True and sync:
             raise ValueError("Param wait_iterate_all can be True only when sync is False")
