@@ -72,7 +72,7 @@ def EmitAsc_InitStructOp : EmitAsc_Op<"init_struct", [Pure]> {
   let results = (outs AnyType:$result);
   let builders = [
     OpBuilder<(ins "Type":$result), [{
-      build($_builder, $_state, result, $_builder.getArrayAttr({}),
+      build($_builder, $_state, result, $_builder.getArrayAttr(::llvm::ArrayRef<::mlir::Attribute>{}),
             ValueRange{});
     }]>,
   ];

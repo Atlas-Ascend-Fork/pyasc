@@ -22,6 +22,9 @@
 #include "mlir/IR/BuiltinOps.h"
 #include "mlir/IR/BuiltinTypes.h"
 
+// insertArgument returns LogicalResult from LLVM 22 on.
+#include "llvm/Config/llvm-config.h"
+
 namespace mlir {
 namespace ascendc {
 #define GEN_PASS_DEF_LEGALIZEKERNELARGS
@@ -67,7 +70,7 @@ LogicalResult processKernel(func::FuncOp op, bool setFftsAddr)
             MemRefType::get(ShapedType::kDynamic, builder.getIntegerType(64, false), AffineMap(), as));
         if (!fftsAddr)
             return failure();
-        ascir::createOp<ascendc::SetFftsBaseAddrOp>(builder, loc, fftsAddr);
+        builder.create<ascendc::SetFftsBaseAddrOp>(loc, fftsAddr);
     }
     bool hasMatmul = op.walk([](ascendc::RegistMatmulObjOp) { return WalkResult::interrupt(); }).wasInterrupted();
     bool matmulCubeOnly = op->getParentOfType<ModuleOp>()->hasAttrOfType<UnitAttr>(ascendc::attr::matmulCubeOnly);

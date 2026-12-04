@@ -429,7 +429,7 @@ bash build_llt.sh --cov --run_python_ut --llvm_install_path ${llvm_install_path}
 pip install lit
 ```
 
-同时需要`FileCheck`。部分LLVM预编译包没有安装该测试工具，可另行安装对应版本的LLVM测试工具。在使用CMake直接配置测试时，可以通过`ASCIR_FILECHECK_EXECUTABLE`指定它，配置会优先查找所选LLVM目录，再查找系统工具路径。例如，在项目根目录执行：
+同时需要`FileCheck`。部分LLVM预编译包没有安装该测试工具，可另行安装对应版本的LLVM测试工具。在使用CMake直接配置测试时，可以通过`ASCIR_FILECHECK_EXECUTABLE`指定它。未显式指定时，配置先只在所选LLVM的`bin`目录中查找，找不到才回退到系统工具路径，并打印警告——此时校验所用的`FileCheck`可能与所链接的LLVM版本不一致。例如，在项目根目录执行：
 
 ```bash
 cmake -S . -B build-llvm22 -G Ninja \
@@ -442,7 +442,7 @@ cmake -S . -B build-llvm22 -G Ninja \
 cmake --build build-llvm22 --target check-ascir --parallel
 ```
 
-配置后的`check-ascir`目标和直接运行`lit build-llvm22/test`都会使用该`FileCheck`。直接运行lit时，仍可用`-DFileCheck=/other/path/FileCheck`临时覆盖。Python单测通过`PATH`查找`FileCheck`，因此还需将其所在目录加入`PATH`。
+配置后的`check-ascir`目标和直接运行`lit build-llvm22/test`都会使用该`FileCheck`。直接运行lit时，仍可用`-DFileCheck=/other/path/FileCheck`临时覆盖。Python单测通过`PATH`查找`FileCheck`，因此还需将其所在目录加入`PATH`。找不到`FileCheck`只会导致配置告警、`check-ascir`无法运行，不影响库和工具的构建。
 
 在项目根目录下，执行如下命令可进行ASC-IR定义模块的UT单元测试验证。其中，`${llvm_install_path}`为LLVM安装路径，`${lit_install_path}`为lit安装路径。  
 注：lit工具位于安装路径`${lit_install_path}`的bin目录下。

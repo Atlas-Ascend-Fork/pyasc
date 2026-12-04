@@ -84,6 +84,15 @@ if (ASCIR_WERROR)
   set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Werror")
 endif()
 
+# LLVM 22 deprecates OpBuilder::create in favor of OpTy::create, and
+# applyPatternsAndFoldGreedily in favor of applyPatternsGreedily. The sources
+# still use the previous spellings throughout, so keep them for now and only
+# silence the deprecation diagnostics. The migration belongs in its own change.
+if (LLVM_VERSION_MAJOR GREATER_EQUAL 22 AND CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+  add_compile_options("-Wno-deprecated-declarations")
+  message(STATUS "LLVM ${LLVM_PACKAGE_VERSION}: deprecation warnings are not treated as errors")
+endif()
+
 option(ASCIR_COVERAGE "Enable code coverage collection" OFF)
 if (ASCIR_COVERAGE)
   message(STATUS "Code coverage collection is enabled")

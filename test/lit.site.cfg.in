@@ -9,8 +9,12 @@ import os
 lit.llvm.initialize(lit_config, config)
 
 lit.llvm.llvm_config.add_tool_substitutions(["ascir-opt", "ascir-translate"], [config.ascir_tools_dir])
-filecheck = lit_config.params.get("FileCheck", path(r"@ASCIR_FILECHECK_EXECUTABLE@"))
-lit.llvm.llvm_config.add_tool_substitutions([ToolSubst("FileCheck", command=filecheck)])
+# The configured path may be empty when no FileCheck was found. Substituting an
+# empty command would fail every FileCheck invocation in a confusing way, so
+# leave the substitution out and let lit report that FileCheck is missing.
+filecheck = lit_config.params.get("FileCheck", r"@ASCIR_FILECHECK_EXECUTABLE@")
+if filecheck:
+    lit.llvm.llvm_config.add_tool_substitutions([ToolSubst("FileCheck", command=path(filecheck))])
 
 if "@ASCIR_COVERAGE@" == "ON" or "@ASCIR_COVERAGE@" == "true" or "@ASCIR_COVERAGE@" == "1":
     config.environment["LLVM_PROFILE_FILE"] = os.path.join(config.ascir_tools_dir, "%p.profraw")

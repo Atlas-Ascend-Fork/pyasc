@@ -8,15 +8,36 @@
 
 set(TARGET_NAME check-ascir)
 
-# Some LLVM distributions install the libraries but omit testing utilities.
+# Some LLVM distributions install the libraries but omit the testing utilities
+# (the prebuilt 22.1.8 package, for instance). Look for the FileCheck shipped
+# with the LLVM we link against first, so the regression tests are validated by
+# the same version. Falling back to an unrelated FileCheck on PATH can silently
+# compare output against the wrong expectations, so that case warns instead.
 find_program(ASCIR_FILECHECK_EXECUTABLE
   NAMES FileCheck
   HINTS "${LLVM_TOOLS_BINARY_DIR}" "${LLVM_PREFIX_PATH}/bin"
+  NO_DEFAULT_PATH
   DOC "FileCheck executable used by AscIR regression tests")
-if(NOT ASCIR_FILECHECK_EXECUTABLE)
-  message(FATAL_ERROR
-    "FileCheck is required for ASCIR_LLT_TEST. Install the LLVM testing tools "
-    "or set ASCIR_FILECHECK_EXECUTABLE to the FileCheck executable.")
+if(ASCIR_FILECHECK_EXECUTABLE)
+  message(STATUS "FileCheck: ${ASCIR_FILECHECK_EXECUTABLE}")
+else()
+  find_program(ASCIR_FILECHECK_EXECUTABLE NAMES FileCheck)
+  if(ASCIR_FILECHECK_EXECUTABLE)
+    message(WARNING
+      "LLVM ${LLVM_PACKAGE_VERSION} does not ship FileCheck; using "
+      "${ASCIR_FILECHECK_EXECUTABLE} from PATH instead. The check-ascir tests may "
+      "then be validated against expectations from another LLVM version. Install "
+      "the LLVM testing tools or set ASCIR_FILECHECK_EXECUTABLE to the FileCheck "
+      "that matches the linked LLVM.")
+  else()
+    # Leave the substituted value empty rather than "...-NOTFOUND", so the lit
+    # config can tell the substitution was not resolved and report it.
+    set(ASCIR_FILECHECK_EXECUTABLE "")
+    message(WARNING
+      "FileCheck was not found, so the check-ascir regression tests cannot run. "
+      "Install the LLVM testing tools or set ASCIR_FILECHECK_EXECUTABLE to the "
+      "FileCheck executable.")
+  endif()
 endif()
 
 configure_lit_site_cfg(
