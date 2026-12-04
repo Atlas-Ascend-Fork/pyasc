@@ -7,6 +7,8 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 
 import asc
+from asc._C import translation
+from asc.language.core.utils import global_builder
 from asc.runtime import config
 from asc.runtime.jit import MockTensor
 import pytest
@@ -472,7 +474,24 @@ def test_sync_all_hard(mock_launcher_run):
     def kernel_sync_all_hard() -> None:
         asc.sync_all()
 
-    kernel_sync_all_hard[1]()
+    kernel_sync_all_hard[1](always_compile=True)
+    assert "ascendc.sync_all_hard" in str(global_builder.get_ir_module())
+    assert "isAIVOnly" in str(global_builder.get_ir_module())
+    assert "AscendC::SyncAll()" in translation.ir_to_ascendc(global_builder.get_ir_module())
+    assert mock_launcher_run.call_count == 1
+
+
+def test_sync_all_hard_mixed(mock_launcher_run):
+
+    @asc.jit
+    def kernel_sync_all_hard_mixed() -> None:
+        asc.sync_all(is_aiv_only=False)
+
+    kernel_sync_all_hard_mixed[1](always_compile=True)
+    module = str(global_builder.get_ir_module())
+    assert "ascendc.sync_all_hard" in module
+    assert "isAIVOnly" not in module
+    assert "AscendC::SyncAll<false>()" in translation.ir_to_ascendc(global_builder.get_ir_module())
     assert mock_launcher_run.call_count == 1
 
 

@@ -90,6 +90,15 @@ run_clang_tidy_diff_check() {
     local tidy_args=(-p1 -clang-tidy-binary clang-tidy)
     if [[ -n "${ASCEND_HOME_PATH:-}" && -d "$ASCEND_HOME_PATH/include" ]]; then
         tidy_args+=("-extra-arg-before=-I${ASCEND_HOME_PATH}/include")
+        # Match the CANN header layouts used by build_npu_ext for runtime extensions.
+        local pkg_inc="${ASCEND_HOME_PATH}/$(uname -m)-linux/pkg_inc"
+        if [[ -d "$pkg_inc/runtime" && -d "$pkg_inc/profiling" ]]; then
+            tidy_args+=("-extra-arg-before=-isystem$pkg_inc" "-extra-arg-before=-isystem$pkg_inc/runtime"
+                        "-extra-arg-before=-isystem$pkg_inc/profiling" "-extra-arg-before=-DSEPARATE_PKG_ARCH")
+        else
+            tidy_args+=("-extra-arg-before=-isystem${ASCEND_HOME_PATH}/include/experiment"
+                        "-extra-arg-before=-isystem${ASCEND_HOME_PATH}/include/experiment/msprof")
+        fi
     fi
     local python_include_dirs include_dir
     if python_include_dirs=$(python3 -c 'import pybind11, sysconfig; print(sysconfig.get_path("include")); print(pybind11.get_include())' 2>/dev/null); then

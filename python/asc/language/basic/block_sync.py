@@ -109,9 +109,9 @@ def sync_all(gm_workspace: Optional[GlobalTensor] = None, ub_workspace: Optional
     builder = global_builder.get_ir_builder()
     if gm_workspace is None or ub_workspace is None:
         if is_aiv_only:
-            builder.create_asc_SyncAllHardOp()
+            builder.create_asc_SyncAllHardOp(True)
         else:
-            builder.create_asc_SyncAllHardOp(is_aiv_only=True)
+            builder.create_asc_SyncAllHardOp()
     else:
         used_cores_ir = _mat(used_cores).to_ir()
         if is_aiv_only:

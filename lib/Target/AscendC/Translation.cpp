@@ -144,7 +144,7 @@ using PrintableOpTypes = std::tuple<
     ascendc::SetAippFunctionsOp,
     // Block synchronization operations
     ascendc::PipeBarrierOp, ascendc::WaitFlagOp, ascendc::CrossCoreSetFlagOp, ascendc::CrossCoreWaitFlagOp,
-    ascendc::GetBufOp, ascendc::RlsBufOp,
+    ascendc::SyncAllHardOp, ascendc::GetBufOp, ascendc::RlsBufOp,
     // DataConversion operations
     ascendc::TransposeOp, ascendc::TransposeExtOp, ascendc::TransDataTo5HDTensorListOp,
     ascendc::TransDataTo5HDUintListOp, ascendc::TransDataTo5HDOp, ascendc::TransDataTo5HDTensorOp,

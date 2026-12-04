@@ -87,10 +87,12 @@ def SyncAllSoftOp : APIOp<"sync_all_soft", "SyncAll", [AscFunc]> {
   let paramTypeLists = [0, 0, 0];
 }
 
+// Mixed Cube/Vector hard synchronization requires the explicit <false> template argument.
 def SyncAllHardOp : APIOp<"sync_all_hard", "SyncAll", [AscFunc]> {
   let arguments = (ins UnitAttr:$isAIVOnly);
   let paramTypeLists = [];
   let assemblyFormat = "attr-dict";
+  let genEmitter = 0;
 }
 
 def CrossCoreSetFlagOp : APIOp<"cross_core_set_flag", "CrossCoreSetFlag"> {

@@ -230,7 +230,8 @@ class PlainValue(IRValue):
     @require_jit
     def __neg__(self) -> PlainValue:
         if self.dtype.is_float():
-            return global_builder.get_ir_builder().create_arith_NegFOp(self.to_ir())
+            handle = global_builder.get_ir_builder().create_arith_NegFOp(self.to_ir())
+            return PlainValue(handle, self.dtype)
         return self.__mul__(-1)
 
     @require_jit

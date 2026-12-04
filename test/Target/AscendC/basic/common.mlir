@@ -145,6 +145,15 @@ func.func @emit_sync_all_hard() {
   return
 }
 
+// CHECK-LABEL: void emit_sync_all_hard_mixed() {
+// CHECK-NEXT:   AscendC::SyncAll<false>();
+// CHECK-NEXT:   return;
+// CHECK-NEXT: }
+func.func @emit_sync_all_hard_mixed() {
+  ascendc.sync_all_hard
+  return
+}
+
 // CHECK-LABEL: void emit_cross_core_set_flag(int32_t v1, int32_t v2)
 // CHECK-NEXT:   AscendC::CrossCoreSetFlag<0, PIPE_V>(v1);
 // CHECK-NEXT:   AscendC::CrossCoreSetFlag<1, PIPE_S>(v2);

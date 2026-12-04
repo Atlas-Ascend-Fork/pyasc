@@ -33,6 +33,17 @@ LogicalResult mlir::ascendc::printOperation(CodeEmitter& emitter, ascendc::WaitF
     return success();
 }
 
+LogicalResult mlir::ascendc::printOperation(CodeEmitter& emitter, ascendc::SyncAllHardOp op)
+{
+    auto& os = emitter.ostream();
+    os << ascNamespace << "::SyncAll";
+    if (!op.getIsAIVOnly()) {
+        os << "<false>";
+    }
+    os << "()";
+    return success();
+}
+
 LogicalResult mlir::ascendc::printOperation(CodeEmitter& emitter, ascendc::CrossCoreSetFlagOp op)
 {
     auto& os = emitter.ostream();

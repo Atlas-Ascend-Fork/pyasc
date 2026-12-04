@@ -262,6 +262,42 @@ def test_iterate_all(mock_launcher_run):
     assert mock_launcher_run.call_count == 1
 
 
+def test_bfloat16_matmul_tensor_inputs_and_output_ir(mock_launcher_run):
+    from asc.language.core.utils import global_builder
+
+    @asc.jit(matmul_cube_only=True)
+    def kernel_bfloat16_matmul(a: asc.GlobalAddress, b: asc.GlobalAddress, c: asc.GlobalAddress,
+                               bias: asc.GlobalAddress, workspace: asc.GlobalAddress) -> None:
+        pipe = asc.TPipe()
+        a_type = asc.adv.MatmulType(asc.TPosition.GM, asc.CubeFormat.ND, asc.bfloat16)
+        b_type = asc.adv.MatmulType(asc.TPosition.GM, asc.CubeFormat.ND, asc.bfloat16, True)
+        c_type = asc.adv.MatmulType(asc.TPosition.GM, asc.CubeFormat.ND, asc.bfloat16)
+        bias_type = asc.adv.MatmulType(asc.TPosition.GM, asc.CubeFormat.ND, asc.float32)
+        matmul = asc.adv.Matmul(a_type, b_type, c_type, bias_type)
+        asc.adv.register_matmul(pipe, workspace, matmul)
+        a_global = asc.GlobalTensor()
+        b_global = asc.GlobalTensor()
+        c_global = asc.GlobalTensor()
+        bias_global = asc.GlobalTensor()
+        a_global.set_global_buffer(a)
+        b_global.set_global_buffer(b)
+        c_global.set_global_buffer(c)
+        bias_global.set_global_buffer(bias)
+        matmul.set_tensor_a(a_global)
+        matmul.set_tensor_b(b_global, transpose=True)
+        matmul.set_bias(bias_global)
+        matmul.iterate_all(c_global)
+        matmul.end()
+
+    kernel_bfloat16_matmul[1](MockTensor(asc.bfloat16), MockTensor(asc.bfloat16), MockTensor(asc.bfloat16),
+                              MockTensor(asc.float32), MockTensor(asc.uint8), always_compile=True)
+    module = str(global_builder.get_ir_module())
+    assert "matmul.set_tensor_a" in module
+    assert "matmul.set_tensor_b" in module
+    assert "matmul.iterate_all" in module
+    assert mock_launcher_run.call_count == 1
+
+
 def test_iterate_batch(mock_launcher_run):
 
     @asc.jit
