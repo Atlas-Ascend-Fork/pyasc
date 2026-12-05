@@ -50,7 +50,7 @@ def matmul_kernel(a: asc.GlobalAddress, b: asc.GlobalAddress, c: asc.GlobalAddre
 
 
 @lru_cache(maxsize=128)
-def plan(m, n, k, dtype=torch.bfloat16, output_dtype=torch.float32):
+def plan(m, n, k, dtype=torch.bfloat16, output_dtype=torch.float32, *, with_bias=False):
     operand = host.DataType.DT_FLOAT if dtype == torch.float32 else host.DataType.DT_BF16
     result = host.DataType.DT_BF16 if output_dtype == torch.bfloat16 else host.DataType.DT_FLOAT
     tiler = host.MultiCoreMatmulTiling(host.get_ascendc_platform())
@@ -62,7 +62,7 @@ def plan(m, n, k, dtype=torch.bfloat16, output_dtype=torch.float32):
     tiler.set_dim(20)
     tiler.set_org_shape(m, n, k)
     tiler.set_shape(m, n, k)
-    tiler.enable_bias(False)
+    tiler.enable_bias(with_bias)
     tiler.set_buffer_space(-1, -1, -1)
     t = asc.adv.TCubeTiling()
     if tiler.get_tiling(t) < 0:
@@ -124,7 +124,7 @@ def sum_k_partials(partials: asc.GlobalAddress, output: asc.GlobalAddress, strid
 
 def _pack_k_parts(matrix, width, parts):
     rows, k = matrix.shape
-    full = torch.nn.functional.pad(matrix, (0, parts * width - k))
+    full = torch.nn.functional.pad(matrix, (0, parts * width - k)) if parts * width != k else matrix
     slabs = full.reshape(rows, parts, width).transpose(0, 1)
     return torch.nn.functional.pad(slabs, (0, -width % 16, 0, -rows % 16)).contiguous()
 
@@ -135,15 +135,20 @@ def wide_projection(x, weight, *, row_offset=0, logical_rows=None):
         return torch.nn.functional.linear(x, weight)
     rows = x.numel() // k
     reference_rows = rows if logical_rows is None else logical_rows
-    widths = WIDE_SPLIT_K if 0 < reference_rows <= 128 else PREFILL_SPLIT_K.get(reference_rows, {})
-    width = widths.get((n, k))
-    if (width is None or x.device.type != "npu" or x.device != weight.device or x.dtype != torch.bfloat16
-            or weight.dtype != x.dtype or not _validated_wide_device(x.device)
-            or torch.are_deterministic_algorithms_enabled()):
+    if (x.device.type != "npu" or x.device != weight.device or x.dtype != torch.bfloat16 or weight.dtype != x.dtype
+            or not _validated_wide_device(x.device)):
         if logical_rows is not None and rows != logical_rows:
             reference = logical_input(x.reshape(rows, k), row_offset, logical_rows)
             return torch.nn.functional.linear(reference, weight)[row_offset:row_offset + rows]
         return torch.nn.functional.linear(x, weight)
+    width = PREFILL_SPLIT_K.get(reference_rows, {}).get((n, k), k)
+    if not torch.are_deterministic_algorithms_enabled():
+        if 0 < reference_rows <= 256:
+            width = WIDE_SPLIT_K.get((n, k), k)
+        elif (n, k) in ((4, 8192), (256, 8192)) and 257 <= reference_rows <= 1152:
+            width = (586, 911, 1171, 1639)[(reference_rows - 257) // 256]
+    else:
+        width = k
     if width == k:
         return projection(x, weight)
     if (reference_rows, n, k) == (1024, 2048, 4096):
@@ -174,6 +179,26 @@ def _split_k_projection(x, weight, width):
     return result[:, :n].reshape(*x.shape[:-1], n)
 
 
+@asc.jit(kernel_type=config.KernelType.AIV_ONLY, omit_ffts_address=True)
+def round_cube_tiles(src: asc.GlobalAddress, dest: asc.GlobalAddress, start: int):
+    offset = (start + asc.get_block_idx()) * 256
+    inp, out = asc.GlobalTensor(), asc.GlobalTensor()
+    inp.set_global_buffer(src + offset)
+    out.set_global_buffer(dest + offset)
+    pipe = asc.TPipe()
+    buf = asc.TBuf(asc.TPosition.VECCALC)
+    pipe.init_buffer(buf, 1536)
+    x = buf.get(asc.float32)
+    raw = buf.get(asc.bfloat16)[512:]
+    asc.data_copy(x, inp, count=256)
+    asc.set_flag(asc.HardEvent.MTE2_V, 0)
+    asc.wait_flag(asc.HardEvent.MTE2_V, 0)
+    asc.cast(raw, x, asc.RoundMode.CAST_RINT, count=256)
+    asc.set_flag(asc.HardEvent.V_MTE3, 0)
+    asc.wait_flag(asc.HardEvent.V_MTE3, 0)
+    asc.data_copy(out, raw, count=256)
+
+
 def projection(x, weight, *, cube_bf16_output=False):
     columns, k = weight.shape
     if x.shape[-1] != k or x.dtype != torch.bfloat16 or weight.dtype != x.dtype:
@@ -196,7 +221,13 @@ def projection(x, weight, *, cube_bf16_output=False):
         weight = weight.contiguous()
         stream = ctypes.c_void_p(torch.npu.current_stream(x.device).npu_stream)
         matmul_kernel[t.used_core_num, stream](rows, weight, out, t, workspace)
-    return out[:m, :columns].to(x.dtype).reshape(*x.shape[:-1], columns)
+    if out.dtype != x.dtype:
+        rounded = x.new_empty(out.shape)
+        tiles = out.numel() // 256
+        for start in range(0, tiles, 65535):
+            round_cube_tiles[min(tiles - start, 65535), stream](out, rounded, start)
+        out = rounded
+    return out[:m, :columns].reshape(*x.shape[:-1], columns)
 
 
 def chunk_matmul(a, b):

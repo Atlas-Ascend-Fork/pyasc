@@ -11,6 +11,7 @@ import ctypes
 import asc
 import asc.runtime.config as config
 import torch
+from .cache_ops import update_history
 import torch.nn.functional as F
 
 
@@ -135,7 +136,7 @@ def ngram_forward(self, input_ids, cache=None, **kwargs):
     history = torch.cat((prefix, ids), dim=1)
     if cache is not None:
         tail = F.pad(ids, (1, 0), value=self.eos_token_id) if context is None and ids.size(1) == 1 else ids
-        cache.update_conv_state(tail, self.layer_idx, state_idx=2, conv_kernel_size=2)
+        update_history(cache, self.layer_idx, history, tail)
     hashed = hash_ids(history, self.layer_multipliers, self.ngram_heads_vocab_sizes, self.ngram_heads_offsets,
                       self.eos_token_id, kwargs.get("seq_idx"))
     return self.ngram_embedding(hashed).flatten(-2)

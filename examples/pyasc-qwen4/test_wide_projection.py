@@ -110,7 +110,7 @@ def test_cached_replay_detects_route_changes_with_identical_logits():
 
 
 @pytest.mark.parametrize("n,k", [(4, 8192), (256, 8192), (2048, 4096)])
-@pytest.mark.parametrize("rows", [1, 17, 128, 129, 1024, 2078, 4096])
+@pytest.mark.parametrize("rows", [1, 17, 128, 129, 256, 257, 332, 1024, 2078, 4096])
 def test_split_k_matches_native(n, k, rows):
     from asc.runtime import config
     from projection import _validated_wide_device, wide_projection
@@ -124,7 +124,7 @@ def test_split_k_matches_native(n, k, rows):
     with patch.object(F, "linear", wraps=F.linear) as fallback:
         actual = wide_projection(x, w)
     if _validated_wide_device(x.device) and not torch.are_deterministic_algorithms_enabled():
-        assert fallback.call_count == int(rows == 129)
+        assert fallback.call_count == 0
     torch.testing.assert_close(actual, native, rtol=0, atol=0)
 
 

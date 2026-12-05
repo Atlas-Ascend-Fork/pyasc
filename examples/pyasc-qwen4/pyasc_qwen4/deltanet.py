@@ -13,6 +13,8 @@ import torch
 import torch.nn.functional as F
 from .delta_solve import solve_triangular
 from .delta_norm import l2norm128
+from .chunk_decay import decay_factors
+from .delta_pointwise import row_op
 from .projection import chunk_matmul
 
 
@@ -112,8 +114,14 @@ def recurrence(q, k, v, g, beta, state):
     if length != 1 or width != 128 or k.size(2) * 2 != heads:
         raise ValueError("Expected a single Qwen4 grouped-value decode step")
     key = l2norm128(k)
-    query = (l2norm128(q) / (128**0.5)).contiguous()
-    decay = g.float().exp().contiguous()
+    query = row_op(l2norm128(q), "constant", factor=128**-0.5)
+    # The checkpoint has 32 value heads. Narrow grouped test configurations
+    # share the same vector kernel after padding a single head row to a DMA block.
+    gates = g.float().contiguous()
+    extra = -heads % 8
+    if extra:
+        gates = F.pad(gates, (0, extra))
+    decay = row_op(gates, "exp")[..., :heads].contiguous()
     value = v.float().contiguous()
     if state is None:
         state = value.new_zeros((batch, heads, 128, 128))
@@ -123,14 +131,14 @@ def recurrence(q, k, v, g, beta, state):
     producer = torch.npu.current_stream(q.device)
     for correct in (False, True):
         updated = torch.empty_like(source)
-        # The second pass consumes the correction enqueued by Torch after the first.
+        # The second pass consumes the row correction produced by the first.
         stream = ctypes.c_void_p(producer.npu_stream)
         for start in range(0, jobs, 65535):
             delta_state[min(jobs - start, 65535), stream](source, decay, key, value, query, updated, terms, start,
                                                           correct)
         reduced = sum_keys(terms)
         if not correct:
-            value = ((value - reduced) * beta.float().unsqueeze(-1)).contiguous()
+            value = row_op(row_op(value, "sub", reduced), "scale", beta.float())
         source = updated
     return reduced.to(q.dtype), updated
 
@@ -141,30 +149,29 @@ def chunk_prefill(q, k, v, g, beta, state):
     pad = -length % 64
     q = q.repeat_interleave(heads // q.size(2), dim=2)
     k = k.repeat_interleave(heads // k.size(2), dim=2)
-    q = l2norm128(q.transpose(1, 2)) * (dim**-0.5)
+    q = row_op(l2norm128(q.transpose(1, 2)), "constant", factor=dim**-0.5)
     k = l2norm128(k.transpose(1, 2))
     v, beta, g = (x.transpose(1, 2).float().contiguous() for x in (v, beta, g))
     q, k, v = (F.pad(x, (0, 0, 0, pad)) for x in (q, k, v))
     beta = F.pad(beta, (0, pad)).unsqueeze(-1)
-    cumulative = F.pad(g, (0, pad)).reshape(batch, heads, -1, 64).cumsum(-1)
-    q, k, kb, vb = (x.reshape(batch, heads, -1, 64, dim) for x in (q, k, k * beta, v * beta))
-    upper = torch.ones((64, 64), dtype=torch.bool, device=q.device).triu(1)
-    decay = (cumulative.unsqueeze(-1) - cumulative.unsqueeze(-2)).masked_fill(upper, -torch.inf).exp()
-    system = chunk_matmul(kb, k.transpose(-2, -1)) * decay
-    intra = chunk_matmul(q, k.transpose(-2, -1)) * decay
-    scales = cumulative.exp().unsqueeze(-1)
+    scales, backward, decay = decay_factors(F.pad(g, (0, pad)).reshape(batch, heads, -1, 64))
+    q, k, kb, vb = (x.reshape(batch, heads, -1, 64, dim)
+                    for x in (q, k, row_op(k, "scale", beta), row_op(v, "scale", beta)))
+    system = row_op(chunk_matmul(kb, k.transpose(-2, -1)), "mul", decay)
+    intra = row_op(chunk_matmul(q, k.transpose(-2, -1)), "mul", decay)
     values = solve_triangular(system, vb)
-    keys = solve_triangular(system, kb * scales)
+    keys = solve_triangular(system, row_op(kb, "scale", scales))
     if state is None:
         state = v.new_zeros((batch, heads, dim, dim))
-    q = q * scales
-    k = k * (cumulative[..., -1:] - cumulative).exp().unsqueeze(-1)
-    step = cumulative[..., -1].exp()[..., None, None]
+    q = row_op(q, "scale", scales)
+    k = row_op(k, "scale", backward)
+    step = scales[..., -1]
     outputs = []
     for i in range(q.size(2)):
-        delta = values[:, :, i] - chunk_matmul(keys[:, :, i], state)
+        delta = row_op(values[:, :, i], "sub", chunk_matmul(keys[:, :, i], state))
         read = chunk_matmul(q[:, :, i], state)
-        outputs.append(read + chunk_matmul(intra[:, :, i], delta))
-        state = state * step[:, :, i] + chunk_matmul(k[:, :, i].transpose(-2, -1), delta)
+        outputs.append(row_op(read, "add", chunk_matmul(intra[:, :, i], delta)))
+        state = row_op(row_op(state, "scale", step[:, :, i], repeat=dim), "add",
+                       chunk_matmul(k[:, :, i].transpose(-2, -1), delta))
     output = torch.cat(outputs, dim=2)[:, :, :length].transpose(1, 2)
     return output.contiguous().bfloat16(), state

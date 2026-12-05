@@ -9,6 +9,7 @@
 import torch
 
 from .projection import projection
+from .expert_dispatch import packed_routes, reduce_routes
 from .router import route
 from .swiglu import swiglu
 
@@ -24,27 +25,10 @@ def _grouped_linear(x, weights, groups):
 
 
 def routed_experts(hidden_states, top_k_index, top_k_weights, gate_up_weight, down_weight):
-    # Sort the flattened (token, route) assignments once for both projections.
-    indices = top_k_index.reshape(-1)
-    sorted_ids, order = indices.sort(stable=True)
-    ids, counts = torch.unique_consecutive(sorted_ids, return_counts=True)
-    groups = torch.stack((ids, counts), dim=1).tolist()
-    tokens = torch.div(order, top_k_index.size(1), rounding_mode="floor")
-    packed = _grouped_linear(hidden_states.index_select(0, tokens), gate_up_weight, groups)
-    gate, up = packed.chunk(2, dim=-1)
+    packed, groups, offsets = packed_routes(hidden_states, top_k_index, len(gate_up_weight))
+    gate, up = _grouped_linear(packed, gate_up_weight, groups).chunk(2, dim=-1)
     result = _grouped_linear(swiglu(gate, up), down_weight, groups)
-    weighted = result * top_k_weights.reshape(-1).index_select(0, order).unsqueeze(1)
-    # The eager model accumulates BF16 contributions in ascending expert order.
-    # A single FP32 sum changes later routing decisions at near-tied logits.
-    restored = torch.empty_like(weighted)
-    restored.index_copy_(0, order, weighted)
-    restored = restored.view(*top_k_index.shape, hidden_states.size(-1))
-    expert_order = top_k_index.argsort(dim=1).unsqueeze(-1).expand_as(restored)
-    contributions = restored.gather(1, expert_order)
-    output = contributions[:, 0]
-    for slot in range(1, contributions.size(1)):
-        output = output + contributions[:, slot]
-    return output
+    return reduce_routes(result, offsets, top_k_index, top_k_weights)
 
 
 def paged_moe(self, hidden_states):

@@ -10,10 +10,13 @@ import ctypes
 import asc
 import asc.runtime.config as config
 import torch
+from pyasc_qwen4.gates import activation
+from pyasc_qwen4.bf16_math import binary
 from transformers.cache_utils import DynamicLayer
 from transformers.masking_utils import build_attention_mask_from_topk
 from pyasc_qwen4.qsa_attention import attention
 from pyasc_qwen4.rotary import rotate
+from pyasc_qwen4.selection_mask import additive_mask
 
 
 def stream(x):
@@ -52,15 +55,16 @@ def update_cache(cache, k, v, idx, kwargs):
     batch, heads, length, width = k.shape
     new_k = k.new_empty((batch, heads, old + length, width))
     new_v = torch.empty_like(new_k)
+    parts = [(k, v, length, old)]
     if old:
-        new_k[:, :, :old].copy_(layer.keys)
-        new_v[:, :, :old].copy_(layer.values)
-    rows = batch * heads * length
-    keys = k.contiguous().view(torch.int16)
-    values = v.contiguous().view(torch.int16)
-    for start in range(0, rows, 65535):
-        _write_kv[min(rows - start, 65535), stream(k)](keys, values, new_k.view(torch.int16), new_v.view(torch.int16),
-                                                       length, old + length, old, start)
+        parts.append((layer.keys, layer.values, old, 0))
+    for keys, vals, count, offset in parts:
+        rows = batch * heads * count
+        keys = keys.contiguous().view(torch.int16)
+        vals = vals.contiguous().view(torch.int16)
+        for start in range(0, rows, 65535):
+            _write_kv[min(rows - start, 65535), stream(k)](keys, vals, new_k.view(torch.int16), new_v.view(torch.int16),
+                                                           count, old + length, offset, start)
     layer.keys, layer.values = new_k, new_v
     return new_k, new_v
 
@@ -77,6 +81,9 @@ def qsa_forward(self, hidden_states, position_embeddings, attention_mask=None, c
         k, v = update_cache(cache, k, v, self.layer_idx, kwargs)
     indices = self.indexer(hidden_states=hidden_states, position_embeddings=position_embeddings,
                            attention_mask=attention_mask, cache=cache, **kwargs)
-    mask = build_attention_mask_from_topk(self.config, topk_indices=indices, query_states=q, kv_length=k.size(-2))
+    if self.config._attn_implementation == "eager" and q.dtype == torch.bfloat16:
+        mask = additive_mask(indices, k.size(-2))
+    else:
+        mask = build_attention_mask_from_topk(self.config, topk_indices=indices, query_states=q, kv_length=k.size(-2))
     y, weights = attention(q, k, v, mask, self.scaling)
-    return self.o_proj((y * gate.sigmoid()).reshape(*shape, -1)), weights
+    return self.o_proj(binary(y, activation(gate), multiply=True).reshape(*shape, -1)), weights

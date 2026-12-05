@@ -12,7 +12,7 @@ import asc
 import asc.runtime.config as config
 import torch
 
-from .request_rows import logical_input
+from .rms import inverse_rms
 
 
 @asc.jit(kernel_type=config.KernelType.AIV_ONLY, omit_ffts_address=True)
@@ -47,19 +47,30 @@ def _norm(src: asc.GlobalAddress, scale: asc.GlobalAddress, inverse_rms: asc.Glo
     asc.data_copy(out, raw, count=width)
 
 
+def rms_forward(self, x):
+    if x.dtype != torch.bfloat16:
+        return type(self).forward(self, x)
+    width = self.group_size or x.size(-1)
+    groups = self.weight.numel() // width
+    rows = x.contiguous().view(-1, width)
+    inv = inverse_rms(rows, 1.0 / width, self.eps)
+    out = torch.empty_like(rows)
+    stream = ctypes.c_void_p(torch.npu.current_stream(x.device).npu_stream)
+    step = 65535 // groups * groups
+    for start in range(0, len(rows), step):
+        _norm[min(step,
+                  len(rows) - start), stream](rows[start:], self.pyasc_scale, inv[start:], out[start:], width, groups)
+    return out.view_as(x)
+
+
 def group_norm(x, scale, eps, *, row_offset=0, logical_rows=None):
     if x.device.type != "npu" or x.dtype != torch.bfloat16 or x.shape[-1] != 8192:
         raise ValueError("Expected four 2048-wide BF16 residual streams on NPU")
     if scale.shape != (8192, ) or scale.device != x.device or scale.dtype != torch.float32:
         raise ValueError("Expected 8192 FP32 scales on the input device")
     rows = x.contiguous().view(-1, 8192)
-    # Preserve the checkpoint implementation's FP32 reduction and rsqrt.
-    # Tiny changes in the inverse RMS can alter routing several layers later.
-    squared = x.float().reshape(*x.shape[:-1], 4, 2048).square()
-    if logical_rows is not None:
-        squared = logical_input(squared.reshape(-1, 4, 2048), row_offset, logical_rows)
-    means = squared.mean(-1, keepdim=True).reshape(-1, 4)[row_offset:row_offset + len(rows)]
-    inverse = torch.rsqrt(means + eps).reshape(-1)
+    inverse = inverse_rms(rows.view(-1, 2048), 1.0 / 2048, eps,
+                          logical_rows=4 * logical_rows if logical_rows is not None else None)
     scale = scale.contiguous()
     output = torch.empty_like(rows)
     stream = ctypes.c_void_p(torch.npu.current_stream(x.device).npu_stream)

@@ -7,6 +7,8 @@
 """Grouped QK, row softmax and PV for the 256-wide QSA heads."""
 
 import torch
+from .bf16_math import binary
+from .vision_kernels import launch_rows, scale_scores
 
 from .projection import projection
 from .qsa_softmax import probabilities
@@ -22,9 +24,12 @@ def attention(q, k, v, mask, scaling):
     queries = q.reshape(batch * 2, 8 * nq, width)
     keys = k.reshape(batch * 2, nk, width)
     scores = torch.stack([projection(query, key) for query, key in zip(queries, keys)])
-    logits = scores.view(batch, heads, nq, nk) * scaling
+    # Sixteen heads make the flattened BF16 score tensor DMA-aligned.
+    tile = next(size for size in (256, 128, 64, 32, 16) if scores.numel() % size == 0)
+    launch_rows(scale_scores, scores.numel() // tile, scores, scaling, tile)
+    logits = scores.view(batch, heads, nq, nk)
     if mask is not None:
-        logits = logits + mask
+        logits = binary(logits, mask) if mask.dtype == logits.dtype else logits + mask
     prob = probabilities(logits)
     values = v.reshape(batch * 2, nk, width)
     coeffs = prob.reshape(batch * 2, 8 * nq, nk)

@@ -6,6 +6,7 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 """Independent Qwen4 Gated DeltaNet model forward."""
 import torch
+from pyasc_qwen4.cache_ops import update_state
 from transformers.models.qwen4_moe.modeling_qwen4_moe import apply_mask_to_padding_states
 
 from pyasc_qwen4.causal_conv import causal_conv
@@ -16,7 +17,8 @@ from pyasc_qwen4.deltanet import chunk_prefill, delta_state as delta_state, recu
 def delta_forward(self, hidden_states, cache=None, attention_mask=None, **kwargs):
     x = apply_mask_to_padding_states(hidden_states, attention_mask)
     batch, length, _ = x.shape
-    mixed = causal_conv(self.in_proj_qkv(x), self.conv1d.weight, cache, self.layer_idx)
+    mixed = causal_conv(self.in_proj_qkv(x), self.conv1d.weight, cache, self.layer_idx,
+                        getattr(self, "pyasc_conv_weight", None))
     q, k, v = (t.reshape(batch, length, -1, 128)
                for t in mixed.split((self.key_dim, self.key_dim, self.value_dim), dim=-1))
     g, beta = delta_gates(self.in_proj_a(x), self.in_proj_b(x), self.pyasc_dt_bias, self.pyasc_negative_rate)
@@ -33,7 +35,7 @@ def delta_forward(self, hidden_states, cache=None, attention_mask=None, **kwargs
         if keep:
             history.append(state)
     if cache is not None:
-        cache.update_recurrent_state(history if keep else state, self.layer_idx)
+        update_state(cache, history if keep else state, self.layer_idx)
     y = torch.cat(outputs, 1).reshape(-1, 128)
     y = self.norm(y, self.in_proj_z(x).reshape(-1, 128))
     return self.out_proj(y.reshape(batch, length, self.value_dim))

@@ -11,39 +11,7 @@ import ctypes
 import asc
 import asc.runtime.config as config
 import torch
-
-
-@asc.jit(kernel_type=config.KernelType.AIV_ONLY, omit_ffts_address=True)
-def square_sum128(hidden: asc.GlobalAddress, variance: asc.GlobalAddress, factor: float, eps: float, first: int,
-                  bf16: asc.ConstExpr[bool]):
-    row = first + asc.get_block_idx()
-    src, dst = asc.GlobalTensor(), asc.GlobalTensor()
-    src.set_global_buffer(hidden + row * 128)
-    dst.set_global_buffer(variance + row * 8)
-    pipe = asc.TPipe()
-    buf = asc.TBuf(asc.TPosition.VECCALC)
-    pipe.init_buffer(buf, 1536)
-    x = buf.get(asc.float32)
-    scratch, result = x[128:], x[256:]
-    raw = buf.get(asc.bfloat16)[640:]
-    if bf16:
-        asc.data_copy(raw, src, count=128)
-    else:
-        asc.data_copy(x, src, count=128)
-    asc.set_flag(asc.HardEvent.MTE2_V, 0)
-    asc.wait_flag(asc.HardEvent.MTE2_V, 0)
-    if bf16:
-        asc.cast(x, raw, asc.RoundMode.CAST_NONE, count=128)
-        asc.pipe_barrier(asc.PipeID.PIPE_V)
-    asc.mul(x, x, x, count=128)
-    asc.pipe_barrier(asc.PipeID.PIPE_V)
-    asc.reduce_sum(result, x, shared_tmp_buffer=scratch, count=128)
-    asc.set_flag(asc.HardEvent.V_S, 0)
-    asc.wait_flag(asc.HardEvent.V_S, 0)
-    asc.duplicate(result, result.get_value(0) * factor + eps, count=8)
-    asc.set_flag(asc.HardEvent.V_MTE3, 0)
-    asc.wait_flag(asc.HardEvent.V_MTE3, 0)
-    asc.data_copy(dst, result, count=8)
+from .rms import inverse_rms as inverse_norm
 
 
 @asc.jit(kernel_type=config.KernelType.AIV_ONLY, omit_ffts_address=True)
@@ -102,16 +70,6 @@ def gated_rms128(hidden: asc.GlobalAddress, gate: asc.GlobalAddress, scale: asc.
     asc.data_copy(out, raw, count=128)
 
 
-def inverse_norm(hidden, factor, eps, stream):
-    rows = hidden.numel() // 128
-    squares = torch.empty((rows, 8), dtype=torch.float32, device=hidden.device)
-    for first in range(0, rows, 65535):
-        square_sum128[min(rows - first, 65535), stream](hidden, squares, factor, eps, first,
-                                                        hidden.dtype == torch.bfloat16)
-    # Vector Rsqrt rounds differently from aclnnRsqrt on 950PR.
-    return squares[:, 0].contiguous().rsqrt()
-
-
 @asc.jit(kernel_type=config.KernelType.AIV_ONLY, omit_ffts_address=True)
 def normalize_head128(hidden: asc.GlobalAddress, inverse: asc.GlobalAddress, output: asc.GlobalAddress, first: int,
                       bf16: asc.ConstExpr[bool]):
@@ -145,10 +103,10 @@ def l2norm128(hidden):
         raise ValueError("Expected FP32 or BF16 DeltaNet Q/K heads of width 128 on NPU")
     hidden = hidden.contiguous()
     producer = torch.npu.current_stream(hidden.device)
-    inverse = inverse_norm(hidden, 1.0, 1e-6, ctypes.c_void_p(producer.npu_stream))
+    inverse = inverse_norm(hidden, 1.0, 1e-6)
     output = torch.empty_like(hidden, dtype=torch.float32)
     rows = hidden.numel() // 128
-    # Reading npu_stream submits the queued Torch rsqrt before the raw PyAsc launch.
+    # Submit the contiguous inverse rows before launching the consuming kernel.
     stream = ctypes.c_void_p(producer.npu_stream)
     for first in range(0, rows, 65535):
         normalize_head128[min(rows - first, 65535), stream](hidden, inverse, output, first,
@@ -165,7 +123,7 @@ def gated_norm128(hidden, gate, weight, eps, activation):
     output = torch.empty_like(hidden)
     rows = hidden.numel() // 128
     producer = torch.npu.current_stream(hidden.device)
-    inverse = inverse_norm(hidden, 1.0 / 128, eps, ctypes.c_void_p(producer.npu_stream))
+    inverse = inverse_norm(hidden, 1.0 / 128, eps)
     stream = ctypes.c_void_p(producer.npu_stream)
     for first in range(0, rows, 65535):
         gated_rms128[min(rows - first, 65535), stream](hidden, gate, weight, inverse, output, first,

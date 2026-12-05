@@ -10,11 +10,13 @@ import ctypes
 import asc
 import asc.runtime.config as config
 import torch
+from .cache_ops import update_conv
+from .conv_cube import cube_history
 
 
 @asc.jit(kernel_type=config.KernelType.AIV_ONLY, omit_ffts_address=True)
 def conv4(src: asc.GlobalAddress, weights: asc.GlobalAddress, dest: asc.GlobalAddress, history: int, length: int,
-          channels: int, start: int):
+          channels: int, dilation: int, start: int):
     job = asc.get_block_idx() + start
     tile = job % (channels // 256)
     token = job // (channels // 256)
@@ -32,7 +34,7 @@ def conv4(src: asc.GlobalAddress, weights: asc.GlobalAddress, dest: asc.GlobalAd
     raw = buf.get(asc.bfloat16)[1536:]
     asc.duplicate(acc, 0.0, count=256)
     for tap in asc.range(4):
-        t = pos + tap - 3
+        t = pos + (tap - 3) * dilation
         if t >= 0:
             asc.data_copy(raw, x[t * channels:], count=256)
             asc.data_copy(raw[256:], w[tap * channels:], count=256)
@@ -65,15 +67,27 @@ def conv4(src: asc.GlobalAddress, weights: asc.GlobalAddress, dest: asc.GlobalAd
     asc.data_copy(out, raw, count=256)
 
 
-def causal_conv(x, weight, cache, layer_idx):
+def causal_conv(x, weight, cache, layer_idx, filters=None):
     length = x.size(1)
+    step = (filters is not None and cache is not None and length == 1
+            and cache.get_conv_state(layer_idx, state_idx=0) is not None and not cache.is_recording_past(layer_idx))
     if cache is not None:
-        x = cache.update_conv_state(x.transpose(1, 2), layer_idx, state_idx=0, conv_kernel_size=4).transpose(1, 2)
+        x = update_conv(cache, x.transpose(1, 2), layer_idx, 0, 4).transpose(1, 2)
+    if filters is not None and not step:
+        return cube_history(x, filters, length, 1)
     weights = weight[:, 0, :].T.contiguous()
     return convolve_history(x, weights, length)
 
 
-def convolve_history(x, weights, length):
+def ple_short_conv(self, hidden_states, cache, **kwargs):
+    length = hidden_states.size(1)
+    if cache is not None:
+        hidden_states = update_conv(cache, hidden_states.transpose(1, 2), self.layer_idx, 1,
+                                    self.short_conv_state_len).transpose(1, 2)
+    return cube_history(hidden_states, self.pyasc_conv_weight, length, self.conv1d.dilation[0])
+
+
+def convolve_history(x, weights, length, dilation=1):
     """Run the four-tap convolution over the last length rows of [B,history,C]."""
     x = x.contiguous()
     batch, _, channels = x.shape
@@ -81,5 +95,5 @@ def convolve_history(x, weights, length):
     jobs = batch * length * (channels // 256)
     stream = ctypes.c_void_p(torch.npu.current_stream(x.device).npu_stream)
     for start in range(0, jobs, 65535):
-        conv4[min(jobs - start, 65535), stream](x, weights, out, x.size(1), length, channels, start)
+        conv4[min(jobs - start, 65535), stream](x, weights, out, x.size(1), length, channels, dilation, start)
     return out

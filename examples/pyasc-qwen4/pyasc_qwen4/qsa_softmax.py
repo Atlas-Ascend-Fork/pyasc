@@ -75,7 +75,8 @@ def softmax_streamed(src: asc.GlobalAddress, dest: asc.GlobalAddress, stride: in
 
 
 @asc.jit(kernel_type=config.KernelType.AIV_ONLY, omit_ffts_address=True)
-def softmax_rows(src: asc.GlobalAddress, dest: asc.GlobalAddress, start: int, width: asc.ConstExpr[int]):
+def softmax_rows(src: asc.GlobalAddress, dest: asc.GlobalAddress, start: int, width: asc.ConstExpr[int],
+                 fp32: asc.ConstExpr[bool]):
     row = start + asc.get_block_idx()
     source, out = asc.GlobalTensor(), asc.GlobalTensor()
     source.set_global_buffer(src + row * width)
@@ -113,25 +114,31 @@ def softmax_rows(src: asc.GlobalAddress, dest: asc.GlobalAddress, start: int, wi
     asc.pipe_barrier(asc.PipeID.PIPE_V)
     asc.div(x, x, work, count=width)
     asc.pipe_barrier(asc.PipeID.PIPE_V)
-    raw = buf.get(asc.bfloat16)[2 * width:]
-    asc.cast(raw, x, asc.RoundMode.CAST_RINT, count=width)
+    if not fp32:
+        raw = buf.get(asc.bfloat16)[2 * width:]
+        asc.cast(raw, x, asc.RoundMode.CAST_RINT, count=width)
     asc.set_flag(asc.HardEvent.V_MTE3, 0)
     asc.wait_flag(asc.HardEvent.V_MTE3, 0)
-    asc.data_copy(out, raw, count=width)
+    if fp32:
+        asc.data_copy(out, x, count=width)
+    else:
+        asc.data_copy(out, buf.get(asc.bfloat16)[2 * width:], count=width)
 
 
-def probabilities(logits):
+def probabilities(logits, *, fp32=False):
     nk = logits.shape[-1]
     tile = 256
     width = max(64, 1 << (nk - 1).bit_length()) if nk <= 8192 else nk + (-nk % tile)
     x = F.pad(logits.float(), (0, width - nk), value=-torch.inf).contiguous()
-    out = torch.empty_like(x, dtype=torch.bfloat16)
+    if fp32 and nk > 8192:
+        raise ValueError("FP32 softmax is supported for rows up to 8192")
+    out = torch.empty_like(x, dtype=torch.float32 if fp32 else torch.bfloat16)
     rows = logits.numel() // nk
     stream = ctypes.c_void_p(torch.npu.current_stream(logits.device).npu_stream)
     for start in range(0, rows, 65535):
         count = min(rows - start, 65535)
         if nk <= 8192:
-            softmax_rows[count, stream](x, out, start, width)
+            softmax_rows[count, stream](x, out, start, width, fp32)
         else:
             softmax_streamed[count, stream](x, out, width, start, tile)
     return out[..., :nk].contiguous()

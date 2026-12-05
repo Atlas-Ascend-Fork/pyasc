@@ -54,6 +54,17 @@ class LayerParity:
             self.worst = (minimum.item(), location)
         self.compared += 1
 
+    @contextmanager
+    def compare_forwards(self, layers):
+        with ExitStack() as stack:
+            for idx, layer in enumerate(layers):
+
+                def check(module, args, output, index=idx):
+                    self.compare(index, output)
+
+                stack.callback(layer.register_forward_hook(check).remove)
+            yield
+
     def finish(self, expected_steps):
         if self.reference or self.compared != expected_steps * self.num_layers:
             raise AssertionError(f"Incomplete decoder trace: {self.compared} boundaries compared")
