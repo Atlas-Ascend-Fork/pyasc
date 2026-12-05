@@ -7,7 +7,8 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 
 import ctypes
-from unittest.mock import patch
+import sys
+from unittest.mock import MagicMock, patch
 
 import numpy as np
 import pytest
@@ -63,6 +64,66 @@ def test_launch_releases_h2d_allocations_for_success_and_runtime_errors(failure_
     assert released == allocated
     assert synchronize_calls == ([] if failure_point == "launch" else [stream])
     assert copied_from_device == (allocated if failure_point is None else [])
+
+
+def test_graph_launch_records_device_pointers_without_host_sync():
+    stream = ctypes.c_void_p(42)
+    runner = Launcher(LaunchOptions(core_num=1, stream=stream))
+    device = launcher.TorchNpuTensorArgument(MagicMock())
+    device.tensor.data_ptr.return_value = 0x1000
+    with patch.object(launcher, "_capture_stream") as capture, \
+            patch.object(launcher.rt, "launch_kernel") as launch, \
+            patch.object(launcher.rt, "synchronize") as synchronize:
+        capture.get.return_value = stream.value
+        runner.launch_kernel(object(), [device, np.int32(7)], enable_debug=False, func_name="device_only")
+        launch.assert_called_once()
+        synchronize.assert_not_called()
+        with pytest.raises(RuntimeError, match="device tensor pointers"):
+            runner.launch_kernel(object(), [NumpyArrayHandle(np.zeros(8))], False, "host_buffer")
+        capture.get.return_value = 17
+        with pytest.raises(RuntimeError, match="capturing NPU stream"):
+            runner.launch_kernel(object(), [device], False, "wrong_stream")
+        launch.assert_called_once()
+
+
+@pytest.mark.parametrize("same_stream,host_argument", [(True, False), (False, False), (True, True)])
+def test_batch_defers_only_device_launches_on_its_stream(same_stream, host_argument):
+    stream = MagicMock(npu_stream=42)
+    pointer = ctypes.c_void_p(42 if same_stream else 17)
+    runner = Launcher(LaunchOptions(core_num=1, stream=pointer))
+    device = launcher.TorchNpuTensorArgument(MagicMock())
+    device.tensor.data_ptr.return_value = 0x1000
+    args = [device, np.int32(1)]
+    host = MagicMock(spec=NumpyArrayHandle)
+    host.copy_to_device.return_value = 0x2000
+    if host_argument:
+        args.append(host)
+    with patch.object(launcher.rt, "launch_kernel") as launch, patch.object(launcher.rt, "synchronize") as sync:
+        runner.launch_kernel(object(), args, False, "batch_test", batch_stream=stream)
+        launch.assert_called_once()
+        if same_stream and not host_argument:
+            device.tensor.record_stream.assert_called_once_with(stream)
+            sync.assert_not_called()
+        else:
+            sync.assert_called_once_with(pointer)
+            device.tensor.record_stream.assert_not_called()
+        if host_argument:
+            host.copy_from_device.assert_called_once()
+            host.release_memory.assert_called_once()
+
+
+def test_batch_restores_context_and_waits_after_exception(monkeypatch):
+    torch = MagicMock()
+    monkeypatch.setitem(sys.modules, "torch", torch)
+    torch.npu.is_current_stream_capturing.return_value = False
+    stream = torch.npu.current_stream.return_value
+
+    with pytest.raises(ValueError, match="model failed"):
+        with launcher.torch_npu_launch_batch():
+            assert launcher._batch_stream.get() is stream
+            raise ValueError("model failed")
+    assert launcher._batch_stream.get() is None
+    stream.synchronize.assert_called_once()
 
 
 @pytest.mark.parametrize("soc",

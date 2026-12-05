@@ -6,11 +6,13 @@
 # INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
 # See LICENSE in the root of the software repository for the full text of the License.
 
+import re
 from unittest.mock import patch
 
 import pytest
 
 import asc
+from asc.language.core.utils import global_builder
 from asc.runtime.jit import MockTensor
 
 
@@ -159,6 +161,28 @@ def test_nested_void_jit_functions(filecheck):
 @asc.jit
 def func_visit_return(x):
     return x
+
+
+@asc.jit
+def add_constexpr(x, increment: asc.ConstExpr):
+    return x + increment
+
+
+def test_nested_helper_specializations():
+
+    @asc.jit
+    def kernel(x, y):
+        first = add_constexpr(x, 1)
+        second = add_constexpr(first, 2)
+        third = add_constexpr(second, 1)
+        fourth = add_constexpr(y, 1)
+
+    kernel[1](5, 1.0, always_compile=True)
+    module = str(global_builder.get_ir_module())
+    first, second, third, fourth = re.findall(r"call @(add_constexpr_\w+)\(", module)
+    assert first == third
+    assert len({first, second, fourth}) == 3
+    assert set(re.findall(r"func.func @(add_constexpr_\w+)\(", module)) == {first, second, fourth}
 
 
 def test_func_visit_return(filecheck):

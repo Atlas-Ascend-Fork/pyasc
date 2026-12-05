@@ -8,6 +8,9 @@
 
 import os
 import ctypes
+from functools import lru_cache
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, replace as dataclass_replace
 from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple, Type, Union
 from typing_extensions import TypeAlias
@@ -17,12 +20,54 @@ import numpy as np
 from . import utils
 from .._C import ir
 from ..language.core.struct import Struct
+from .device_struct import DeviceStruct
 from ..lib import runtime as rt
 from .config import Platform
 from .kernel_meta import CompiledKernel, LaunchedKernel
-from .memory_handle import MemoryHandle, resolve_memory_handle
+from .memory_handle import MemoryHandle, TorchNpuTensorArgument, resolve_memory_handle
 
 KernelCallback: TypeAlias = Callable[[rt.Function], None]
+_capture_stream = ContextVar("pyasc_capture_stream", default=None)
+_batch_stream = ContextVar("pyasc_batch_stream", default=None)
+
+
+@contextmanager
+def torch_npu_launch_batch(*, synchronize=True):
+    """Queue warmed device-only kernels on the explicit current stream.
+
+    Host-buffer transfers, debug launches and first launches retain their normal
+    synchronization. With synchronize=False, consumers on other streams must wait
+    on this stream. Callers must order cross-stream producers before entering.
+    """
+    import torch
+
+    if torch.npu.is_current_stream_capturing():
+        raise RuntimeError("Use torch_npu_graph_capture inside a graph")
+    stream = torch.npu.current_stream()
+    token = _batch_stream.set(stream)
+    try:
+        yield
+    finally:
+        _batch_stream.reset(token)
+        if synchronize:
+            stream.synchronize()
+
+
+@contextmanager
+def torch_npu_graph_capture():
+    """Record warmed device-only launches inside an active torch.npu.graph context.
+
+    The graph owner must keep external tensor storage live through replay.
+    """
+    import torch
+
+    if not torch.npu.is_current_stream_capturing():
+        raise RuntimeError("Enter torch.npu.graph before capturing PyAsc launches")
+    token = _capture_stream.set(torch.npu.current_stream().npu_stream)
+    try:
+        yield
+    finally:
+        _capture_stream.reset(token)
 
 
 class MemoryOverflowError(RuntimeError):
@@ -123,6 +168,15 @@ def get_platform_info(platform: Platform) -> PlatformInfo:
     raise ValueError(f"Unknown platform: {platform}")
 
 
+@lru_cache(maxsize=None)
+def _ffts_npu_storage(device, address):
+    import torch
+
+    if torch.npu.is_current_stream_capturing():
+        raise RuntimeError("Warm the FFTS device argument before graph capture")
+    return torch.tensor([address], device=device, dtype=torch.uint64)
+
+
 class Launcher:
     options_cls: Type[LaunchOptions] = LaunchOptions
 
@@ -185,6 +239,8 @@ class Launcher:
                 kernel_args.append(np.int8(int(arg)))
             elif isinstance(arg, np.generic) or cls.is_torch_scalar(arg):
                 kernel_args.append(arg)
+            elif isinstance(arg, DeviceStruct):
+                kernel_args.append(resolve_memory_handle(arg.storage))
             elif isinstance(arg, Struct):
                 kernel_args.append(resolve_memory_handle(arg.pack()))
             else:
@@ -192,7 +248,14 @@ class Launcher:
         return kernel_args
 
     def launch_kernel(self, function: rt.Function, kernel_args: List[Union[np.generic, MemoryHandle]],
-                      enable_debug: bool, func_name: str) -> None:
+                      enable_debug: bool, func_name: str, *, batch_stream=None) -> None:
+
+        capture_stream = _capture_stream.get()
+        if capture_stream is not None:
+            if enable_debug or getattr(self.options.stream, "value", None) != capture_stream:
+                raise RuntimeError("Graph capture requires the capturing NPU stream and debug disabled")
+            if any(not isinstance(arg, (np.generic, TorchNpuTensorArgument)) for arg in kernel_args):
+                raise RuntimeError("Graph capture only supports device tensor pointers and scalar values")
 
         def blobs_size(input_blobs: List[bytes]) -> int:
             return sum(len(x) for x in input_blobs)
@@ -223,7 +286,15 @@ class Launcher:
             inputs = [ctypes.c_uint64(int.from_bytes(x, "little")) for x in chunks]
             core_num = self.options.core_num or self.get_core_num()
             stream = self.options.stream or rt.current_stream()
+            defer_sync = (batch_stream is not None and capture_stream is None and not enable_debug
+                          and getattr(self.options.stream, "value", None) == batch_stream.npu_stream
+                          and all(isinstance(arg, (np.generic, TorchNpuTensorArgument)) for arg in kernel_args))
+            if defer_sync:
+                for arg in memory_args:
+                    arg.tensor.record_stream(batch_stream)
             rt.launch_kernel(function, core_num, inputs, stream_handle=stream)
+            if capture_stream is not None or defer_sync:
+                return
             rt.synchronize(stream)
             for index, arg in enumerate(memory_args):
                 if enable_debug and index == len(memory_args) - 1:
@@ -243,13 +314,20 @@ class Launcher:
             return
         if not isinstance(kernel.binary, bytes):
             raise RuntimeError("Compiled binary is required to launch the kernel")
+        if _capture_stream.get() is not None and not is_launched:
+            raise RuntimeError("Warm the PyAsc kernel before graph capture")
         explicit_arg = iter(user_args)
         kernel_args = []
         for kind in kernel.meta.kernel_args:
             if kind == ir.KernelArgument.Explicit:
                 kernel_args.append(next(explicit_arg))
             elif kind == ir.KernelArgument.FftsAddr:
-                ffts_addr = np.array([rt.c2c_ctrl_addr()], dtype=np.uint64)
+                address = rt.c2c_ctrl_addr()
+                device = next(
+                    (arg.device for arg in user_args if getattr(getattr(arg, "device", None), "type", None) == "npu"),
+                    None)
+                ffts_addr = (np.array([address], dtype=np.uint64) if device is None else _ffts_npu_storage(
+                    device, address))
                 kernel_args.append(ffts_addr)
             elif kind == ir.KernelArgument.DumpAddr:
                 continue
@@ -266,6 +344,7 @@ class Launcher:
             function = rt.register_function(kernel_handle, function_name, mode=0)
             if kernel_callback is not None:
                 kernel_callback(function)
-        self.launch_kernel(function, kernel_args, kernel.meta.enable_debug, function_name)
+        batch_stream = _batch_stream.get() if is_launched else None
+        self.launch_kernel(function, kernel_args, kernel.meta.enable_debug, function_name, batch_stream=batch_stream)
         if discard_handles and kernel_handle is not None:
             rt.unregister_device_binary_kernel(kernel_handle)

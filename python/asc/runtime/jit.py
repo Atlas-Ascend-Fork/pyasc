@@ -21,6 +21,7 @@ from ..common.compat import get_annotations, merge_dict
 from ..language.core.constexpr import ConstExpr
 from ..language.core.dtype import DataType, KnownTypes as KT
 from ..language.core.struct import Struct
+from .device_struct import DeviceStruct
 from ..language.core.utils import global_builder
 from ..lib import runtime as rt
 from .._C import ir
@@ -83,6 +84,8 @@ class JITFunction(Function[P, T]):
             return PointerArgType(DataType(str(np.dtype(value.dtype))))
         if isinstance(value, np.generic):
             return PlainArgType(DataType(str(value.dtype)))
+        if isinstance(value, DeviceStruct):
+            return StructArgType(value.struct_type)
         if isinstance(value, Struct):
             return StructArgType(type(value))
         try:

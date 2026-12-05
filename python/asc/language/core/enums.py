@@ -193,12 +193,12 @@ class MemDsbT(IntEnum):
 class QuantModes(IntEnum):
     NoQuant = 0
     F322F16 = 1
-    F322BF16 = 2
-    DEQF16 = 3
-    VDEQF16 = 4
-    QF322B8_PRE = 5
-    VQF322B8_PRE = 6
-    REQ8 = 7
+    F322BF16 = 16
+    DEQF16 = 11
+    VDEQF16 = 10
+    QF322B8_PRE = 24
+    VQF322B8_PRE = 23
+    REQ8 = 9
     VREQ8 = 8
 
 

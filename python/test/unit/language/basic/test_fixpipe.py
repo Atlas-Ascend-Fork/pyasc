@@ -35,6 +35,21 @@ def test_fixpipe(mock_launcher_run):
     assert mock_launcher_run.call_count == 1
 
 
+def test_fixpipe_float_to_bfloat16_mode(filecheck, mock_launcher_run):
+
+    @asc.jit(matmul_cube_only=True)
+    def write_bfloat16(dst):
+        # CHECK: ascendc.construct !ascendc.fixpipe_params_v220({{[^)]*}}, %{{false[^,]*}}, %{{c16_i32[^,]*}},
+        output = asc.GlobalTensor()
+        output.set_global_buffer(dst)
+        accum = asc.LocalTensor(asc.float32, asc.TPosition.CO1, 0, 256)
+        params = asc.FixpipeParamsV220(n_size=16, m_size=16, src_stride=16, dst_stride=16,
+                                       quant_pre=asc.QuantModes.F322BF16)
+        asc.fixpipe(output, accum, params, asc.FixpipeConfig.cfg_row_major())
+
+    filecheck(write_bfloat16)(MockTensor(asc.bfloat16))
+
+
 def test_set_fix_pipe_pre_quant_flag_kernel(mock_launcher_run):
 
     @asc.jit
