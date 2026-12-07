@@ -53,6 +53,13 @@ def check_type(callee: str, dst: LocalTensor, src0: LocalTensor, src1: LocalTens
         "sub_relu_cast": valids_relu_cast,
     }
 
+    if dst.dtype == KT.bfloat16 and callee in ("add", "mul"):
+        from ...lib.runtime import get_soc_version
+        from ...runtime.config import CompilationArch, platform_to_arch
+
+        if platform_to_arch(get_soc_version()) == CompilationArch.C310:
+            valids_map[callee] = {key: [*types, KT.bfloat16] for key, types in valids.items()}
+
     check_dst_src = {"add_deq_relu", "add_relu_cast", "bilinear_interpolation", "mul_cast", "sub_relu_cast"}
 
     if dst.dtype not in valids_map.get(callee).get("dst"):

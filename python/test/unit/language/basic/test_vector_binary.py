@@ -6,12 +6,28 @@
 # INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
 # See LICENSE in the root of the software repository for the full text of the License.
 
+from types import SimpleNamespace
+
+import pytest
+
 import asc
+from asc.language.basic.utils import check_type
 from asc.runtime import config
 
 
 def setup_function():
     config.set_platform(config.Backend.Model, check=False)
+
+
+@pytest.mark.parametrize("operation", ["add", "mul"])
+def test_c310_bfloat16_binary(operation):
+    tensor = SimpleNamespace(dtype=asc.bfloat16)
+    with pytest.raises(TypeError, match="Invalid dst data type"):
+        check_type(operation, tensor, tensor, tensor)
+    config.set_platform(config.Backend.Model, soc_version=config.Platform.Ascend950PR_9579, check=False)
+    check_type(operation, tensor, tensor, tensor)
+    with pytest.raises(TypeError, match="Invalid dst data type"):
+        check_type("sub", tensor, tensor, tensor)
 
 
 def test_add_kernel(mock_launcher_run):
