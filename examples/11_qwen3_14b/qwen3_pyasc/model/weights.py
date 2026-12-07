@@ -36,6 +36,8 @@ class LayerWeights:
     k_bias: torch.Tensor | None = None
     v_bias: torch.Tensor | None = None
     gate_up: torch.Tensor | None = None
+    mlp_panel: int = 0
+    qkv_panel_weight: torch.Tensor | None = None
 
 
 @dataclass
@@ -121,16 +123,18 @@ def load_weights(directory: Path, config: Qwen3Config, device: torch.device, *, 
     if join_gate_up and not eligible:
         raise ValueError('Joined gate/up requires full-width NPU BF16 NZ weights')
 
+    panel = 512 if join_gate_up else 0
+
     def load_gate_up(prefix):
-        packed = torch.empty((hidden // 16, 2 * intermediate, 16), dtype=torch.bfloat16, device='cpu')
+        from qwen3_pyasc.kernels.gemm.panel_mlp import pack_weight
+        packed = torch.empty((2 * intermediate, hidden), dtype=torch.bfloat16, device='cpu')
         for i, role in enumerate(('gate', 'up')):
             name = prefix + role + '_proj.weight'
             weight = store.get(name)
             if weight.shape != (intermediate, hidden):
                 raise ValueError(f'Unexpected projection shape for {name}')
-            packed[:, i * intermediate:(i + 1) * intermediate].copy_(
-                weight.reshape(intermediate, hidden // 16, 16).transpose(0, 1))
-        return packed.view(2 * intermediate, hidden).to(device)
+            packed[i * intermediate:(i + 1) * intermediate].copy_(pack_weight(weight, panel))
+        return packed.to(device)
 
     def get(name: str, shape: tuple[int, ...], dtype: torch.dtype = torch.bfloat16) -> torch.Tensor:
         value = store.get(name)
@@ -140,7 +144,10 @@ def load_weights(directory: Path, config: Qwen3Config, device: torch.device, *, 
                        'up_proj.weight', 'down_proj.weight')
         if projection_layout == 'io' and name.endswith(projections):
             value, shape = value.T.contiguous(), (shape[1], shape[0])
-        if projection_layout == 'nz' and (name.endswith(projections) or name == 'lm_head.weight'):
+        if panel and name.endswith('down_proj.weight'):
+            from qwen3_pyasc.kernels.gemm.panel_mlp import pack_weight
+            value = pack_weight(value.to(torch.bfloat16), panel)
+        elif projection_layout == 'nz' and (name.endswith(projections) or name == 'lm_head.weight'):
             from qwen3_pyasc.kernels.gemm.linear_nz_bf16 import pack_weight_nz_cpu
             value = pack_weight_nz_cpu(value.to(torch.bfloat16))
         if _projection_transform is not None and name.endswith(projections):
@@ -174,6 +181,7 @@ def load_weights(directory: Path, config: Qwen3Config, device: torch.device, *, 
                 gate=None if join_gate_up else get(mlp + "gate_proj.weight", (intermediate, hidden)),
                 up=None if join_gate_up else get(mlp + "up_proj.weight", (intermediate, hidden)),
                 gate_up=load_gate_up(mlp) if join_gate_up else None,
+                mlp_panel=panel,
                 down=get(mlp + "down_proj.weight", (hidden, intermediate)),
                 q_bias=optional(attn + "q_proj.bias", (q_width, )),
                 k_bias=optional(attn + "k_proj.bias", (kv_width, )),

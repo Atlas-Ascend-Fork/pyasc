@@ -11,7 +11,7 @@ Python schedules request windows and layers. PyAsc kernels execute model
 arithmetic and device copies. The Torch backend provides the CPU reference.
 """
 
-from collections import Counter
+from collections import Counter, OrderedDict
 from dataclasses import dataclass, field
 
 import torch
@@ -141,7 +141,9 @@ class PagedQwen3Runner:
         if self.numerics not in ('native', 'hf'):
             raise ValueError('numerics must be native or hf')
         self._prepared_decode = None
+        self._decode_plans = OrderedDict()
         self._prepared_prefill = None
+        self._verifier = None
         self._prepared_enabled = (os.environ.get('PYASC_PREPARED_DECODE', '1') != '0'
                                   if prepared_decode is None else bool(prepared_decode))
         config.validate()
@@ -153,7 +155,7 @@ class PagedQwen3Runner:
         limit = HF_MAX_CONTEXT if self.numerics == 'hf' and backend == 'pyasc' else 4096
         self.max_context = min(config.max_position_embeddings, limit, rope_cos.shape[0])
         self.prefill_group_rows = 2048
-        if self.numerics == 'hf' and self.device.type == 'npu' and self.max_context >= 4096:
+        if self.numerics == 'hf' and self.device.type == 'npu':
             # A 4096-row NZ projection plan needs more resident scratch. Keep
             # the smaller-card plan when the loaded weights and KV leave little room.
             free_bytes, total_bytes = torch.npu.mem_get_info(self.device)
@@ -257,7 +259,7 @@ class PagedQwen3Runner:
         return torch.tensor(values, dtype=torch.int32, device=self.device)
 
     def _layer(self, hidden, layer, index, positions, table, slots, window, indices, mode, *, normalized_input=None,
-               next_norm_weight=None):
+               next_norm_weight=None, contiguous_kv=False):
         c, cfg = self.compute, self.config
         if self.numerics == 'hf' and type(c) is PyAscPagedOps:
             from qwen3_pyasc.model.hf_bf16 import canonical_layer
@@ -271,7 +273,7 @@ class PagedQwen3Runner:
                                    table=table, slots=slots, sequences=window.sequences, indices=indices,
                                    weights_layout=self.weights.projection_layout, exclusive_slots=True,
                                    final_rows=final_rows, normalized_input=normalized_input,
-                                   next_norm_weight=next_norm_weight)
+                                   next_norm_weight=next_norm_weight, contiguous_kv=contiguous_kv)
         rows, d = hidden.shape[0], cfg.head_dim
         if (hasattr(c, 'attention_projection') and d == 128 and cfg.hidden_size % 256 == 0
                 and cfg.intermediate_size % 256 == 0
@@ -351,7 +353,8 @@ class PagedQwen3Runner:
             result = c.add(residual, c.linear(activated, layer.down))
         return c.cast_fp32(c.cast_bf16(result)) if mode == 'prefill' else result
 
-    def _run(self, ids, table, slots, windows, batch, out, next_hidden=None, mode='prefill', decode_positions=None):
+    def _run(self, ids, table, slots, windows, batch, out, next_hidden=None, mode='prefill', decode_positions=None,
+             contiguous_kv=False):
         c, cfg = self.compute, self.config
         expected = (batch, self.weights.lm_head.shape[0])
         if out is None:
@@ -368,10 +371,10 @@ class PagedQwen3Runner:
                 raise ValueError('next_hidden must be [B,H]')
         with getattr(c, 'execution_scope', nullcontext)():
             for window in windows:
-                self._forward_window(ids, table, slots, window, out, next_hidden, mode, decode_positions)
+                self._forward_window(ids, table, slots, window, out, next_hidden, mode, decode_positions, contiguous_kv)
         return out
 
-    def _forward_window(self, ids, table, slots, window, out, next_hidden, mode, decode_positions):
+    def _forward_window(self, ids, table, slots, window, out, next_hidden, mode, decode_positions, contiguous_kv=False):
         """Run embedding and decoder layers for one window, then publish the requested logits."""
         from qwen3_pyasc.runtime.decode_buffers import decode_layer
         c = self.compute
@@ -395,6 +398,8 @@ class PagedQwen3Runner:
                 next_weight = (self.weights.layers[next_index].input_norm
                                if next_index < len(self.weights.layers) else self.weights.final_norm)
                 layer_options = dict(normalized_input=normalized, next_norm_weight=next_weight)
+            if contiguous_kv:
+                layer_options['contiguous_kv'] = True
             with decode_layer(index):
                 hidden = self._layer(hidden, layer, index, positions, table, slots, window, indices, mode,
                                      **layer_options)
@@ -409,7 +414,13 @@ class PagedQwen3Runner:
 
         if window.final_rows:
             # Prefill returns the last row of its request; decode returns one row per request.
-            last = hidden[-1:] if len(window.final_rows) == 1 else hidden
+            if len(window.final_rows) == 1:
+                last = hidden[-1:]
+            elif mode == 'prefill' and len(window.final_rows) < hidden.shape[0]:
+                from qwen3_pyasc.kernels.packed_ops import gather_rows
+                last = gather_rows(hidden, source_rows)
+            else:
+                last = hidden
             logits = self._project_logits(last, normalized, mode, hf)
             local_rows = self._indices(list(range(logits.shape[0])))
             c.scatter(logits, out, local_rows, dest_rows)
@@ -436,7 +447,11 @@ class PagedQwen3Runner:
 
     def close(self):
         """Complete owned work before releasing execution plans and scratch."""
-        for name in ('_prepared_prefill', '_prepared_decode'):
+        for plan in self._decode_plans.values():
+            plan.close()
+        self._decode_plans.clear()
+        self._prepared_decode = None
+        for name in ('_prepared_prefill', '_verifier'):
             plan = getattr(self, name, None)
             if plan is not None:
                 plan.close()
@@ -452,20 +467,25 @@ class PagedQwen3Runner:
             self._check(tensor, torch.int32, name)
             if tensor.shape != seq_lens.shape:
                 raise ValueError(f'{name} must have shape [B]')
-        windows = make_prefill_plan(lengths,
-                                    chunk_lens.cpu().tolist(),
+        chunks = chunk_lens.cpu().tolist()
+        windows = make_prefill_plan(lengths, chunks,
                                     chunk_offsets.cpu().tolist(), input_ids.numel(), self.max_context,
                                     self.prefill_window)
         self._validate_write_plan(host_table, host_slots, windows)
         import os
-        from qwen3_pyasc.model.scheduling import group_hf_prefill_windows
+        from qwen3_pyasc.model.scheduling import group_hf_prefill_windows, group_prefill_windows
         grouped_hf = self.numerics == 'hf' and type(self.compute) is PyAscPagedOps
-        if grouped_hf:
+        joined = (grouped_hf and self.layer_observer is None and len(lengths) in (2, 4)
+                  and input_ids.numel() <= self.prefill_group_rows and all(n == 1024 for n in lengths)
+                  and chunks == lengths and self.prefill_window == 128)
+        if joined:
+            windows = group_prefill_windows(windows, self.prefill_group_rows, across_requests=True)
+        elif grouped_hf:
             windows = group_hf_prefill_windows(windows, self.prefill_group_rows)
         if (os.environ.get('PYASC_PREPARED_PREFILL', '1') != '0' and self.layer_observer is None
-                and type(self.compute) is PyAscPagedOps and self.device.type == 'npu' and len(lengths) == 1
-                and 1 <= input_ids.numel() <= (self.max_context if grouped_hf else 1024) and windows
-                and windows[0].positions[0] == 0):
+                and type(self.compute) is PyAscPagedOps and self.device.type == 'npu' and (len(lengths) == 1 or joined)
+                and windows and (joined or 1 <= input_ids.numel() <=
+                                 (self.max_context if grouped_hf else 1024)) and windows[0].positions[0] == 0):
             if self._prepared_prefill is None:
                 from qwen3_pyasc.runtime.prepared_prefill import PreparedPrefillExecutor
                 self._prepared_prefill = PreparedPrefillExecutor(self)
@@ -509,21 +529,35 @@ class PagedQwen3Runner:
         batch = len(lengths)
         replay = (self._prepared_enabled and type(self.compute) is PyAscPagedOps and self.layer_observer is None
                   and self.device.type == 'npu'
-                  and (batch in (1, 4) or (self.numerics == 'hf' and batch in (8, 16, 32)))
+                  and (batch in (1, 4) or (self.numerics == 'hf' and (batch <= 16 or batch == 32)))
                   and (self.numerics == 'hf' or min(lengths) == max(lengths))
                   and (self._fused_mlp is not None or self._fused_decode_mlp is not None))
         windows = make_decode_plan(lengths, self.max_context, window=32 if replay and batch == 32 else 16)
         self._validate_write_plan(host_table, host_slots, windows)
         if replay:
-            if self._prepared_decode is None:
+            from qwen3_pyasc.model.scheduling import contiguous_pages
+            contiguous_kv = (self.numerics == 'hf'
+                             and all(contiguous_pages(row, n) for row, n in zip(host_table, lengths)))
+            key = batch, host_inputs
+            if key in self._decode_plans:
+                self._decode_plans.move_to_end(key)
+            else:
                 from qwen3_pyasc.runtime.prepared_decode import PreparedDecodeExecutor
-                self._prepared_decode = PreparedDecodeExecutor(self)
+                # Requests can finish at different steps after verified greedy decoding.
+                # Keep the two active batch sizes warm when the device has room.
+                capacity = 2 if self.prefill_group_rows >= 4096 else 1
+                if len(self._decode_plans) >= capacity:
+                    _, oldest = self._decode_plans.popitem(last=False)
+                    oldest.close()
+                self._decode_plans[key] = PreparedDecodeExecutor(self)
+            self._prepared_decode = self._decode_plans[key]
             if host_inputs:
                 # The captured RoPE and causal limits both take zero-based positions.
                 # Only our private CPU snapshot is modified.
                 seq_lens.sub_(1)
             return self._prepared_decode.decode(sampled_ids_in, seq_lens, table, slot_mapping, windows, lengths, out,
-                                                sampled_ids, next_hidden, host_storage=packed if host_inputs else None)
+                                                sampled_ids, next_hidden, host_storage=packed if host_inputs else None,
+                                                contiguous_kv=contiguous_kv)
         if host_inputs and self.device != input_device:
             sampled_ids_in, seq_lens, block_table, slot_mapping = views(packed.to(self.device))
             table = block_table.view(len(lengths), -1)

@@ -221,6 +221,60 @@ def _merge_greedy_kernel(maxima: asc.GlobalAddress, indices: asc.GlobalAddress, 
         asc.pipe_barrier(asc.PipeID.PIPE_ALL)
 
 
+@asc.jit(kernel_type=config.KernelType.AIV_ONLY)
+def _greedy_tiles_kernel(logits: asc.GlobalAddress, maxima: asc.GlobalAddress, indices: asc.GlobalAddress, vocab: int,
+                         tiles: int, width: asc.ConstExpr[int]):
+    x, m, ids = asc.GlobalTensor(), asc.GlobalTensor(), asc.GlobalTensor()
+    x.set_global_buffer(logits)
+    m.set_global_buffer(maxima)
+    ids.set_global_buffer(indices)
+    job = asc.get_block_idx()
+    row, first = job // tiles, job % tiles * width
+    count = (vocab - first).min(width)
+    raw = asc.LocalTensor(asc.float32, asc.TPosition.VECCALC, 0, width)
+    clean = asc.LocalTensor(asc.float32, asc.TPosition.VECCALC, 4 * width, width)
+    mask = asc.LocalTensor(asc.uint8, asc.TPosition.VECCALC, 8 * width, width // 8)
+    tmp = asc.LocalTensor(asc.float32, asc.TPosition.VECCALC, 9 * width, width)
+    maximum = asc.LocalTensor(asc.float32, asc.TPosition.VECCALC, 13 * width, 8)
+    selected = asc.LocalTensor(asc.int32, asc.TPosition.VECCALC, 13 * width + 32, 8)
+    asc.data_copy(raw, x[row * vocab + first:], count=count)
+    asc.set_flag(asc.HardEvent.MTE2_V)
+    asc.wait_flag(asc.HardEvent.MTE2_V)
+    asc.compare(mask, raw, raw, cmp_mode=asc.CMPMODE.EQ, count=count)
+    asc.pipe_barrier(asc.PipeID.PIPE_V)
+    asc.select(clean, mask, raw, -float('inf'), sel_mode=asc.SelMode.VSEL_TENSOR_SCALAR_MODE, count=count)
+    asc.pipe_barrier(asc.PipeID.PIPE_V)
+    asc.reduce_max(maximum, clean, tmp, count=count)
+    asc.set_flag(asc.HardEvent.V_S)
+    asc.wait_flag(asc.HardEvent.V_S)
+    value = maximum.get_value(0)
+    asc.data_cache_clean_and_invalid(asc.CacheLine.ENTIRE_DATA_CACHE, x)
+    best = x.get_value(row * vocab)
+    token = row * 0
+    if value > best:
+        best = value
+        asc.compare_scalar(mask, clean, value, cmp_mode=asc.CMPMODE.EQ, count=count)
+        asc.set_flag(asc.HardEvent.V_S)
+        asc.wait_flag(asc.HardEvent.V_S)
+        words = mask.reinterpret_cast(asc.uint64)
+        # Visit words in reverse, retaining the first match in the lowest word.
+        for i in asc.range(count // 64):
+            index = count // 64 - i - 1
+            bit = asc.scalar_get_sff_value(words.get_value(index), 1).cast(asc.int32)
+            if bit >= 0:
+                token = first + index * 64 + bit
+    asc.duplicate(maximum, best, count=8)
+    asc.duplicate(selected, 0, count=8)
+    asc.set_flag(asc.HardEvent.V_S)
+    asc.wait_flag(asc.HardEvent.V_S)
+    selected.set_value(0, token.cast(asc.int32))
+    asc.set_flag(asc.HardEvent.S_MTE3)
+    asc.wait_flag(asc.HardEvent.S_MTE3)
+    asc.data_copy(m[job * 8:], maximum, count=8)
+    asc.data_copy(ids[job * 8:], selected, count=8)
+    asc.pipe_barrier(asc.PipeID.PIPE_ALL)
+
+
 def _require(value: torch.Tensor, dtype: torch.dtype, name: str) -> None:
     if not isinstance(value, torch.Tensor) or value.dtype != dtype:
         raise TypeError(f"{name} must be a {dtype} tensor")
@@ -329,6 +383,14 @@ def greedy_logits(logits: torch.Tensor, real_vocab: int, output: torch.Tensor | 
     _require(output, torch.int32, "output")
     if output.shape != (batch, 8) or output.device != logits.device or output.data_ptr() % 32:
         raise ValueError("output must be 32-byte aligned int32[B,8] on the logit device")
+    if logits.device.type == 'npu' and real_vocab == padded_vocab == 151936:
+        width = 8192
+        tiles = (real_vocab + width - 1) // width
+        maxima = logits.new_empty((batch, tiles, 8))
+        indices = torch.empty_like(maxima, dtype=torch.int32)
+        launch(_greedy_tiles_kernel, batch * tiles, logits.device, logits, maxima, indices, real_vocab, tiles, width)
+        launch(_merge_greedy_kernel, _cores(batch), logits.device, maxima, indices, output, batch, tiles)
+        return output
     # Each shard starts from token zero, preserving first-token ties and NaNs.
     # Align shard boundaries so every DMA starts on a complete FP32 block.
     chunk = max(4096, (real_vocab + 32 * _GREEDY_TILE - 1) // (32 * _GREEDY_TILE) * _GREEDY_TILE)

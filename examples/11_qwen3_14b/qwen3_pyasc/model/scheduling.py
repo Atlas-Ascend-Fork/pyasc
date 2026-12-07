@@ -16,6 +16,11 @@ HF_MAX_CONTEXT = 4224
 HF_DECODE_BUCKET = 256
 
 
+def contiguous_pages(row, length):
+    """Check the active part of an already validated logical-to-physical table."""
+    return all(row[i] == row[0] + i for i in range(1, (length + 127) // 128))
+
+
 class KVPagePool:
     """Lease physical pages of an existing KV cache to active requests."""
 
@@ -142,7 +147,7 @@ def make_prefill_plan(
     return plan
 
 
-def group_prefill_windows(windows, max_rows):
+def group_prefill_windows(windows, max_rows, *, across_requests=False):
     """Share token-local projections while retaining each causal attention window."""
     _positive(max_rows, 'prefill projection rows')
     grouped = []
@@ -150,7 +155,8 @@ def group_prefill_windows(windows, max_rows):
         batch, first, count, start = window.sequences[0]
         if len(window.sequences) != 1 or first != 0 or count > max_rows:
             raise ValueError('Expected one bounded causal window per prefill entry')
-        if (not grouped or grouped[-1].sequences[0][0] != batch or len(grouped[-1].positions) + count > max_rows):
+        if (not grouped or (not across_requests and grouped[-1].sequences[0][0] != batch)
+                or len(grouped[-1].positions) + count > max_rows):
             grouped.append(TokenWindow([], [], [], [], []))
         group = grouped[-1]
         offset = len(group.positions)

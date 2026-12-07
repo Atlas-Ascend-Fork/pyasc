@@ -184,6 +184,18 @@ def linear_nz_bf16(x, weight, *, output_dtype=torch.bfloat16, name='projection',
     m, k = x.shape
     n = weight.shape[0]
     out = decode_empty(('linear_nz', name), (m, n), dtype=output_dtype, device=x.device)
+    if (m in (2, 4, 8, 16, 32) and n == k == 5120 and name == 'o' and output_dtype == torch.bfloat16
+            and not (base_n or base_k)):
+        from qwen3_pyasc.kernels.gemm.panel_mlp import direct_kernel
+        # Each Cube reads four 64-wide K pieces from the original full NZ weight.
+        launch(direct_kernel, n // 256, x.device, x, weight, out, m, n, k, (m + 15) // 16 * 16, 256, 64, n, 4)
+        return out
+    if (m in (8, 16, 32) and n == k == 5120 and name == 'q' and output_dtype == torch.bfloat16
+            and not (base_n or base_k)):
+        from qwen3_pyasc.kernels.gemm.panel_mlp import direct_kernel
+        # Each core reads a 128-column strip of the existing full NZ weight.
+        launch(direct_kernel, n // 128, x.device, x, weight, out, m, n, k, (m + 15) // 16 * 16, 128, 128, 0)
+        return out
     cores = max(1, int(rt.device_info(DeviceModuleType.RT_MODULE_TYPE_AICORE, DeviceInfoType.INFO_TYPE_CORE_NUM)))
     t = nz_tiling(m, n, k, output_dtype, rt.current_device(), rt.get_soc_version(), cores, base_n, base_k)
     readonly_launch_argument(t)

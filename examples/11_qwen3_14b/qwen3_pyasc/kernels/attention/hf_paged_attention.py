@@ -314,7 +314,7 @@ def hf_paged_attention(q, k, v, k_cache, v_cache, block_table, slot_mapping, seq
 def _hf_paged_attention(q, k, v, k_cache, v_cache, block_table, slot_mapping, sequences, indices, *, positions=None,
                         out=None, append):
     tokens, qheads, kvheads, dim, physical_pages = _check_inputs(q, k, v, k_cache, v_cache, block_table, slot_mapping,
-                                                                 sequences, indices, 'BSND')
+                                                                 sequences, indices, 'BSND', cached_kv=not append)
     batch = len(sequences)
     count = sequences[0][2]
     start = sequences[0][3]

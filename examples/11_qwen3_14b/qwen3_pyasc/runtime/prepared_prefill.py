@@ -5,7 +5,7 @@
 # THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
 # INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
 # See LICENSE in the root of the software repository for the full text of the License.
-"""Owned native replay of bounded single-request prompt geometry."""
+"""Owned native replay of bounded prompt geometry."""
 import os
 import threading
 import torch
@@ -58,7 +58,7 @@ class PreparedPrefillExecutor:
                 stable_ids, stable_table, stable_slots = ids.clone(), table.clone(), slots.clone()
                 try:
                     with arena.activate(), capture_prepared_launches() as sequence:
-                        output = runner._run(stable_ids, stable_table, stable_slots, windows, 1, None)
+                        output = runner._run(stable_ids, stable_table, stable_slots, windows, table.shape[0], None)
                 except BaseException:
                     arena.clear()
                     raise

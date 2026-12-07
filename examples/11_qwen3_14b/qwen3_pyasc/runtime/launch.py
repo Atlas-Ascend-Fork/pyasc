@@ -16,9 +16,16 @@ for this functional model example.
 from __future__ import annotations
 
 import torch
+from contextvars import ContextVar
+
+service_stream = ContextVar('qwen_service_stream', default=None)
 
 
 def launch(kernel, blocks: int, device: torch.device, *args) -> None:
+    service = service_stream.get()
+    if service is not None:
+        service.launch(kernel, blocks, args)
+        return
     import asc.lib.runtime as rt
 
     if device.type == "npu":

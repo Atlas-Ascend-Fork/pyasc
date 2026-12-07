@@ -340,7 +340,8 @@ def _normalize_output_kernel(output_state: asc.GlobalAddress, sum_state: asc.Glo
 
 def _check_inputs(q: torch.Tensor, k: torch.Tensor, v: torch.Tensor, k_cache: torch.Tensor, v_cache: torch.Tensor,
                   block_table: torch.Tensor, slot_mapping: torch.Tensor, sequences: list[tuple[int, int, int, int]],
-                  token_indices: torch.Tensor | None, cache_layout: str) -> tuple[int, int, int, int, int]:
+                  token_indices: torch.Tensor | None, cache_layout: str, *,
+                  cached_kv=False) -> tuple[int, int, int, int, int]:
     if q.ndim != 3 or k.ndim != 3 or v.shape != k.shape:
         raise ValueError("require q[T,Q,D] and k/v[T,KV,D]")
     tokens, q_heads, head_dim = q.shape
@@ -364,7 +365,15 @@ def _check_inputs(q: torch.Tensor, k: torch.Tensor, v: torch.Tensor, k_cache: to
     if token_indices is not None and (token_indices.ndim != 1 or token_indices.numel() != tokens
                                       or token_indices.dtype not in (torch.int32, torch.int64)):
         raise ValueError("token_indices must be an int32/int64 vector of length T")
-    tensors = [q, k, v, k_cache, v_cache, block_table, slot_mapping]
+    # After a fused cache write, K and V can be columns in the combined QKV
+    # projection. Attention reads physical cache storage in that case.
+    tensors = [q, k_cache, v_cache, block_table, slot_mapping]
+    if cached_kv:
+        if any(x.device != q.device or x.stride()[1:] != (head_dim, 1) or x.stride(0) < kv_heads * head_dim
+               for x in (k, v)):
+            raise ValueError('Invalid projected K/V row layout')
+    else:
+        tensors.extend((k, v))
     if token_indices is not None:
         tensors.append(token_indices)
     if any(tensor.device != q.device or not tensor.is_contiguous() for tensor in tensors):

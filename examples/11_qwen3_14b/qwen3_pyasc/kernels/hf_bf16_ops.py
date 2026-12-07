@@ -31,7 +31,8 @@ def _canonical_rmsnorm_kernel(x: asc.GlobalAddress, gamma: asc.GlobalAddress, ou
                               delta: asc.GlobalAddress, residual: asc.GlobalAddress, rows: int,
                               hidden: asc.ConstExpr[int], chunk: asc.ConstExpr[int], eps: asc.ConstExpr[float],
                               input_bf16: asc.ConstExpr[bool], gamma_bf16: asc.ConstExpr[bool],
-                              raw_rsqrt: asc.ConstExpr[bool], add_residual: asc.ConstExpr[bool]):
+                              raw_rsqrt: asc.ConstExpr[bool], add_residual: asc.ConstExpr[bool],
+                              packed_output: asc.ConstExpr[bool]):
     x_gm, gamma_gm, out_gm = asc.GlobalTensor(), asc.GlobalTensor(), asc.GlobalTensor()
     x_gm.set_global_buffer(x)
     gamma_gm.set_global_buffer(gamma)
@@ -176,7 +177,10 @@ def _canonical_rmsnorm_kernel(x: asc.GlobalAddress, gamma: asc.GlobalAddress, ou
         asc.cast(rounded, normalized, asc.RoundMode.CAST_RINT, count=hidden)
         asc.set_flag(asc.HardEvent.V_MTE3)
         asc.wait_flag(asc.HardEvent.V_MTE3)
-        asc.data_copy(out_gm[row * hidden:], rounded, count=hidden)
+        if packed_output:
+            asc.data_copy(out_gm[row * 16:], rounded, asc.DataCopyParams(hidden // 16, 1, 0, rows - 1))
+        else:
+            asc.data_copy(out_gm[row * hidden:], rounded, count=hidden)
         asc.set_flag(asc.HardEvent.MTE3_V)
         asc.wait_flag(asc.HardEvent.MTE3_V)
         asc.set_flag(asc.HardEvent.MTE3_MTE2)
@@ -381,7 +385,7 @@ def _output(operation, name, shape, device, *, carry=False, avoid=()):
     return result
 
 
-def canonical_rmsnorm(x, gamma, eps=1e-6, *, name='norm', raw_rsqrt=False, residual_delta=None):
+def canonical_rmsnorm(x, gamma, eps=1e-6, *, name='norm', raw_rsqrt=False, residual_delta=None, packed_output=False):
     """Return BF16 ``BF16(x * inverse_rms) * BF16(gamma)``.
 
     Variance and normalization use FP32. The inverse uses sqrt/div by default;
@@ -403,6 +407,8 @@ def canonical_rmsnorm(x, gamma, eps=1e-6, *, name='norm', raw_rsqrt=False, resid
     if ub_bytes >= _UB_BYTES:
         raise ValueError('Canonical RMSNorm local buffers exceed 192 KiB')
     rows = x.numel() // hidden
+    if packed_output and (x.ndim != 2 or rows % 16 or rows > 65536):
+        raise ValueError('Packed BF16 RMSNorm requires complete 16-row fragments and a representable DMA stride')
     add_residual = residual_delta is not None
     if add_residual:
         _tensor(residual_delta, 'residual_delta', bf16_only=True)
@@ -413,7 +419,7 @@ def canonical_rmsnorm(x, gamma, eps=1e-6, *, name='norm', raw_rsqrt=False, resid
     result = _output('norm', name, x.shape, x.device, avoid=avoid)
     launch(_canonical_rmsnorm_kernel, min(_MAX_BLOCKS, rows), x.device, x, gamma,
            result, residual_delta if add_residual else x, residual if add_residual else result, rows, hidden, chunk,
-           float(eps), x.dtype == torch.bfloat16, gamma.dtype == torch.bfloat16, raw_rsqrt, add_residual)
+           float(eps), x.dtype == torch.bfloat16, gamma.dtype == torch.bfloat16, raw_rsqrt, add_residual, packed_output)
     return (residual, result) if add_residual else result
 
 
@@ -454,6 +460,10 @@ def canonical_swiglu(gate, up=None, *, name='swiglu'):
         shape = gate.shape
     result = _output('swiglu', name, shape, gate.device, avoid=(gate, up))
     elements = result.numel()
+    if not joined_width and gate.ndim == 2 and gate.shape[1] == 17408 and len(gate) >= 128 and elements % 8192 == 0:
+        from qwen3_pyasc.kernels.mlp.packed_swiglu import packed_swiglu
+        launch(packed_swiglu, 40, gate.device, gate, up, result, elements, 8192)
+        return result
     # Each element uses 22 bytes of UB including the explicitly rounded SiLU.
     # Full prefill tensors can use an 8192-element tile (176 KiB per vector core).
     tile = _TILE

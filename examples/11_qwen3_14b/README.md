@@ -52,9 +52,13 @@ Prefill 和 decode 共用 [PagedQwen3Runner._forward_window](qwen3_pyasc/model/p
 2. **预填充。** 每个请求按提示长度分配 KV 页。模型对提示执行 40 层计算，将每一层的 K/V 写入对应物理页，并根据最后一个位置的 logits 选出首个输出 token。
 3. **逐步解码。** 每个请求每步输入一个 token，将新的 K/V 追加到本请求的缓存。HF 模式可为 1、4、8、16、32 个请求录制并重放 decode 计划；32 个请求在同一窗口执行。
 
-批量调用使用 `PagedQwen3Runner.prefill()` 和 `decode()`。当请求元数据位于 CPU 时，`decode(..., host_inputs=True)` 接收四个连续的 int32 张量，依次为 token ID（`[B, 8]`，第 0 列存放本步输入）、序列长度（`[B]`，含本步 token）、物理页表（每个请求一行）和写入槽位（`[B]`）。返回值依次为 logits、greedy token ID 和本步输入的 embedding。使用结束后调用 `runner.close()` 释放执行计划。
+批量生成可调用 `qwen3_pyasc.model.generation.generate_greedy(runner, pool, prompts, max_new_tokens)`。传入 `KVPagePool` 和每个请求的 token ID 列表，迭代器按到达顺序返回一批 `(请求下标, token ID)`。每个请求固定生成指定数量的 token。提前停止读取时调用迭代器的 `close()` 归还租用的 KV 页。
+
+需要自行调度时使用 `PagedQwen3Runner.prefill()` 和 `decode()`。当请求元数据位于 CPU 时，`decode(..., host_inputs=True)` 接收四个连续的 int32 张量，依次为 token ID（`[B, 8]`，第 0 列存放本步输入）、序列长度（`[B]`，含本步 token）、物理页表（每个请求一行）和写入槽位（`[B]`）。返回值依次为 logits、greedy token ID 和本步输入的 embedding。使用结束后调用 `runner.close()` 释放执行计划。
 
 ## 编译执行
+
+批量生成接口在有足够显存的长提示上可利用同一请求已生成 token 的重复后缀。每个提议先经过 40 层模型的因果前向与 greedy 比较。首次失配时发布已验证的前缀和真实选中的 token，并恢复后续槽位的 K/V。
 
 从 PyAsc 仓库根目录进入样例目录。使用两层随机权重，可先在 CPU 上运行 Torch 参考模型，检查 prefill 和单步 decode。
 
@@ -84,15 +88,14 @@ python3 qwen3_14b.py --backend NPU --device 0 \
 
 ```bash
 python -m pip install --no-deps --no-build-isolation .
-python -m vllm.entrypoints.openai.api_server --model "$QWEN3_MODEL_DIR" \
+python -m qwen3_pyasc.adapters.vllm.serve "$QWEN3_MODEL_DIR" \
     --served-model-name qwen3-14b --host 127.0.0.1 --port 8000 \
-    --hf-overrides '{"architectures":["PyAscQwen3ForCausalLM"]}' \
-    --dtype bfloat16 --tensor-parallel-size 1 --enforce-eager \
-    --block-size 128 --max-model-len 4224 --max-num-seqs 4 --max-num-batched-tokens 4096 \
+    --dtype bfloat16 --tensor-parallel-size 1 \
+    --block-size 128 --max-model-len 4224 --max-num-seqs 32 --max-num-batched-tokens 4096 \
     --no-enable-prefix-caching
 ```
 
-服务启动后，通过 OpenAI 兼容接口提交提示词或 token ID。以下请求逐 token 返回生成结果。
+服务启动后，通过 OpenAI 兼容接口提交提示词或 token ID。以下请求返回流式生成结果。
 
 ```bash
 curl -N http://127.0.0.1:8000/v1/completions -H 'Content-Type: application/json' \

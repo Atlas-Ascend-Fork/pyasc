@@ -15,7 +15,8 @@ def _head_norm_rope(x: asc.GlobalAddress, gamma: asc.GlobalAddress, cos: asc.Glo
                     positions: asc.GlobalAddress, out: asc.GlobalAddress, tokens: int, heads: asc.ConstExpr[int],
                     levels: asc.ConstExpr[int], eps: asc.ConstExpr[float], store: asc.ConstExpr[bool],
                     values: asc.GlobalAddress, value_cache: asc.GlobalAddress, slots: asc.GlobalAddress,
-                    indices: asc.GlobalAddress, original_rows: int, capacity: int):
+                    indices: asc.GlobalAddress, original_rows: int, capacity: int, first_group: int, groups: int,
+                    row_stride: asc.ConstExpr[int]):
     input_gm, gamma_gm, cos_gm = asc.GlobalTensor(), asc.GlobalTensor(), asc.GlobalTensor()
     sin_gm, position_gm, output_gm = asc.GlobalTensor(), asc.GlobalTensor(), asc.GlobalTensor()
     input_gm.set_global_buffer(x)
@@ -60,10 +61,14 @@ def _head_norm_rope(x: asc.GlobalAddress, gamma: asc.GlobalAddress, cos: asc.Glo
         index_gm.set_global_buffer(indices)
         asc.data_cache_clean_and_invalid(asc.CacheLine.ENTIRE_DATA_CACHE, slot_gm)
         asc.data_cache_clean_and_invalid(asc.CacheLine.ENTIRE_DATA_CACHE, index_gm)
-    for group in asc.range(asc.get_block_idx(), tokens * heads // 8, asc.get_block_num()):
-        pos = position_gm.get_value(group // (heads // 8))
+    for group in asc.range(first_group, tokens * heads // 8, groups):
+        row = group // (heads // 8)
+        group_start = group * 1024
+        if row_stride != heads * 128:
+            group_start = row * row_stride + group % (heads // 8) * 1024
+        pos = position_gm.get_value(row)
         if pos >= 0 and pos < levels:
-            asc.data_copy(raw, input_gm[group * 1024:], count=1024)
+            asc.data_copy(raw, input_gm[group_start:], count=1024)
             asc.data_copy(cosine, cos_gm[pos * 128:], count=128)
             asc.data_copy(sine, sin_gm[pos * 128:], count=128)
             asc.set_flag(asc.HardEvent.MTE2_V)
@@ -134,7 +139,7 @@ def _head_norm_rope(x: asc.GlobalAddress, gamma: asc.GlobalAddress, cos: asc.Glo
             if original >= 0 and original < original_rows:
                 slot = slot_gm.get_value(original)
                 if slot >= 0 and slot < capacity:
-                    asc.data_copy(value_tile, value_gm[group * 1024:], count=1024)
+                    asc.data_copy(value_tile, value_gm[row * row_stride:], count=1024)
                     asc.set_flag(asc.HardEvent.MTE2_MTE3)
                     asc.wait_flag(asc.HardEvent.MTE2_MTE3)
                     asc.data_copy(output_gm[slot * 1024:], raw, count=1024)
@@ -149,7 +154,7 @@ def head_norm_rope_kernel(x: asc.GlobalAddress, gamma: asc.GlobalAddress, cos: a
                           sin: asc.GlobalAddress, positions: asc.GlobalAddress, out: asc.GlobalAddress, tokens: int,
                           heads: asc.ConstExpr[int], levels: asc.ConstExpr[int], eps: asc.ConstExpr[float]):
     _head_norm_rope(x, gamma, cos, sin, positions, out, tokens, heads, levels, eps, False, x, out, positions, positions,
-                    0, 0)
+                    0, 0, asc.get_block_idx(), asc.get_block_num(), heads * 128)
 
 
 @asc.jit(kernel_type=config.KernelType.AIV_ONLY, insert_sync=False, auto_sync=False)
@@ -159,4 +164,21 @@ def key_norm_rope_store_kernel(x: asc.GlobalAddress, gamma: asc.GlobalAddress, c
                                values: asc.GlobalAddress, value_cache: asc.GlobalAddress, slots: asc.GlobalAddress,
                                indices: asc.GlobalAddress, original_rows: int, capacity: int):
     _head_norm_rope(x, gamma, cos, sin, positions, key_cache, tokens, 8, levels, eps, True, values, value_cache, slots,
-                    indices, original_rows, capacity)
+                    indices, original_rows, capacity, asc.get_block_idx(), asc.get_block_num(), 1024)
+
+
+@asc.jit(kernel_type=config.KernelType.AIV_ONLY, insert_sync=False, auto_sync=False)
+def joined_norm_rope_store(packed: asc.GlobalAddress, qnorm: asc.GlobalAddress, knorm: asc.GlobalAddress,
+                           cos: asc.GlobalAddress, sin: asc.GlobalAddress, pos: asc.GlobalAddress,
+                           query: asc.GlobalAddress, keys: asc.GlobalAddress, values: asc.GlobalAddress,
+                           slots: asc.GlobalAddress, indices: asc.GlobalAddress, tokens: int,
+                           levels: asc.ConstExpr[int], eps: asc.ConstExpr[float], original_rows: int, capacity: int,
+                           key_blocks: int):
+    block = asc.get_block_idx()
+    if block < key_blocks:
+        _head_norm_rope(packed + 5120, knorm, cos, sin, pos, keys, tokens, 8, levels, eps, True, packed + 6144, values,
+                        slots, indices, original_rows, capacity, block, key_blocks, 7168)
+    else:
+        _head_norm_rope(packed, qnorm, cos, sin, pos, query, tokens, 40, levels, eps, False, packed, query, slots,
+                        indices, original_rows, capacity, block - key_blocks,
+                        asc.get_block_num() - key_blocks, 7168)

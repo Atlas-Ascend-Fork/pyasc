@@ -70,11 +70,11 @@ class PreparedDecodeExecutor:
         return destination
 
     def decode(self, ids, seq_lens, table, slots, windows, lengths, out=None, sampled_ids=None, next_hidden=None, *,
-               host_storage=None):
+               host_storage=None, contiguous_kv=False):
         from qwen3_pyasc.runtime.qwen_replay import capture_prepared_launches
 
         with self._lock:
-            signature = self._signature(ids, table, lengths)
+            signature = self._signature(ids, table, lengths), contiguous_kv
             if signature != self.signature:
                 self.close()
                 arena = DecodeBufferArena(max_bytes=(128 if len(lengths) >= 8 else 64) * 1024**2)
@@ -102,7 +102,7 @@ class PreparedDecodeExecutor:
                 try:
                     with arena.activate(), capture_prepared_launches() as sequence:
                         logits = runner._run(stable_ids, stable_table, stable_slots, windows, len(lengths), None,
-                                             hidden, 'decode', decode_positions=positions)
+                                             hidden, 'decode', decode_positions=positions, contiguous_kv=contiguous_kv)
                         selected = runner.compute.greedy(logits, runner.config.vocab_size)
                 except BaseException:
                     arena.clear()

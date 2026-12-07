@@ -68,7 +68,7 @@ class DecodeBufferArena:
         self.bytes = 0
 
 
-def create_prefill_arena(runner, token_count, windows):
+def create_prefill_arena(runner, token_count, windows, *, decode_rows=0):
     """Reserve scratch shared by consecutive windows of one Qwen prompt plan."""
     if getattr(runner, 'numerics', 'native') != 'hf' or token_count <= 128:
         return DecodeBufferArena(max_bytes=128 * 1024**2)
@@ -76,14 +76,15 @@ def create_prefill_arena(runner, token_count, windows):
     from qwen3_pyasc.kernels.attention.hf_paged_attention import attention_core_groups, query_partition_count
     from qwen3_pyasc.model.scheduling import hf_attention_segments
 
-    last_position = max(window.positions[-1] for window in windows)
+    last_position = max(max(window.positions) for window in windows)
     width = (last_position // 512 + 1) * 512
     counts = {count for window in windows for _, _, count, _ in window.sequences}
-    counts.update(count for window in windows for _, _, count, _ in hf_attention_segments(window.sequences))
+    counts.update(count for window in windows
+                  for _, _, count, _ in hf_attention_segments(window.sequences[decode_rows:]))
     key_rows = score_rows = 0
     for count in counts:
         parts = query_partition_count(count)
-        cores, shared = attention_core_groups(1, parts)
+        cores, shared = attention_core_groups(decode_rows if count == 1 and decode_rows else 1, parts)
         key_rows = max(key_rows, cores // shared * 128)
         padded_rows = (5 * (count // parts) + 15) // 16 * 16
         score_rows = max(score_rows, 8 * parts * padded_rows)
