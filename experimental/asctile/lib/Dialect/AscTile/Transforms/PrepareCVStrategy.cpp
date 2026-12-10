@@ -202,7 +202,8 @@ class CVStrategyModel {
             if (dimension < 0)
                 dimension += static_cast<int64_t>(inputShape.size());
             if (dimension < 0 || dimension >= static_cast<int64_t>(inputShape.size()))
-                return op.emitOpError() << "has reduction dimension " << dimension << " out of range";
+                return op.emitOpError() << "has reduction dimension " << dimension << " out of range [0, "
+                                        << inputShape.size() << ")";
             if (reducedDims[dimension])
                 return op.emitOpError() << "has duplicate reduction dimension " << dimension;
             reducedDims[dimension] = true;

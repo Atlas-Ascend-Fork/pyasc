@@ -538,7 +538,7 @@ struct ConvertReduce : ConvertOp<asctile::ReduceOp> {
         if (shape.empty() || !pattern)
             return emitError(loc, "Tensor of shape [")
                 .append(srcType.getShape())
-                .append("] have wrong reduction dimensions: ")
+                .append("] has wrong reduction dimensions: ")
                 .append(reduceDims);
         SmallVector<Value> srcShape;
         for (auto size : shape)

@@ -74,7 +74,7 @@ LogicalResult verifyCVGroupOp(Operation* op)
         }
     }
     if (op->getParentOfType<CubeGroupOp>() || op->getParentOfType<VectorGroupOp>())
-        return op->emitOpError("is not allowed to be nested to other cube/vector group");
+        return op->emitOpError("is not allowed to be nested in other cube/vector group");
     return success();
 }
 
@@ -147,7 +147,8 @@ OpFoldResult DimOp::fold([[maybe_unused]] FoldAdaptor adaptor)
 LogicalResult DimOp::verify()
 {
     if (getIndex() >= getBase().getType().getRank())
-        return emitOpError("'index' must not exceed the tensor rank");
+        return emitOpError("'index' ") << getIndex() << " must not exceed the tensor rank "
+                                       << getBase().getType().getRank();
     return success();
 }
 
@@ -216,7 +217,8 @@ LogicalResult LoadOp::verify()
         if (!matchPattern(realDimValue, m_ConstantInt(&realDim)))
             continue;
         if (realDim.getSExtValue() > tileDim)
-            return emitOpError() << "real_shape exceeds tensor shape";
+            return emitOpError() << "real_shape exceeds tensor shape: real_dim is " << realDim.getSExtValue()
+                                 << " but tile_dim is " << tileDim;
     }
     return success();
 }
@@ -253,7 +255,8 @@ LogicalResult StoreOp::verify()
         if (!matchPattern(realDimValue, m_ConstantInt(&realDim)))
             continue;
         if (realDim.getSExtValue() > tileDim)
-            return emitOpError() << "real_shape exceeds tensor shape";
+            return emitOpError() << "real_shape exceeds tensor shape: real_dim is " << realDim.getSExtValue()
+                                 << " but tile_dim is " << tileDim;
     }
     return success();
 }
@@ -308,7 +311,8 @@ LogicalResult StoreFixpipeOp::verify()
             if (!matchPattern(realDimValue, m_ConstantInt(&realDim)))
                 continue;
             if (realDim.getSExtValue() > tileDim)
-                return emitOpError() << "real_shape exceeds tensor shape";
+                return emitOpError() << "real_shape exceeds tensor shape: real_dim is " << realDim.getSExtValue()
+                                     << " but tile_dim is " << tileDim;
         }
     }
     return success();

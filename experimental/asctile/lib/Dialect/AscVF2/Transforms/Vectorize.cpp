@@ -183,7 +183,8 @@ struct ConvertElementwise : public ConversionPattern {
             return op->emitOpError("cannot vectorize a zero-ranked tensor");
         auto hwWidth = vfInfo.getVectorWidth(resultType.getElementType());
         if (failed(hwWidth) || *hwWidth == 0)
-            return op->emitError("cannot derive a non-zero vector width for the operation element type");
+            return op->emitError("cannot derive a non-zero vector width for the operation element type ")
+                   << resultType.getElementType();
         int64_t elementCount = resultType.getNumElements();
         bool shapePreserving = hasTrailingBroadcast(op);
         auto vecWidth = std::min(

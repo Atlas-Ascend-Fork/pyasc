@@ -1268,9 +1268,9 @@ struct ConvertGather : ConvertOp<asctile::GatherOp> {
         auto indexType = op.getIndex().getType().getElementType();
 
         if (dim >= srcShape.size())
-            return op.emitOpError("has 'dim' is incompatible with 'src' tensor rank");
+            return op.emitOpError("'dim' is incompatible with 'src' tensor rank");
         if (indexShape.size() != 1)
-            return op.emitError("'index' have rank != 1");
+            return op.emitError("'index' has rank != 1");
         if (resultShape.back() * elementSize % ascendc::ubBlockSize != 0)
             return op.emitError("'result' inner dimension not aligned to block size");
 
@@ -1387,11 +1387,11 @@ struct ConvertScatter : ConvertOp<asctile::ScatterOp> {
         auto indexType = op.getIndex().getType().getElementType();
 
         if (dim >= dstShape.size())
-            return op.emitError("'dim' out of 'operand' rank");
+            return op.emitError("'dim' ") << dim << " out of 'operand' rank " << dstShape.size();
         if (indexShape.size() != 1)
-            return op.emitError("'index' have rank != 1");
+            return op.emitError("'index' has rank != 1");
         if (srcShape.size() != dstShape.size() - dim)
-            return op.emitError("'src' have rank of ") << srcShape.size() << " should be " << dstShape.size() - dim;
+            return op.emitError("'src' has rank of ") << srcShape.size() << " but should be " << dstShape.size() - dim;
         if (op.getSrc().getType().getElementType() != dstType.getElementType())
             return op.emitError("'base' and 'src' mismatch types: ")
                    << op.getSrc().getType().getElementType() << " and " << dstType.getElementType();
