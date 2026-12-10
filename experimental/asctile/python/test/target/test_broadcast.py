@@ -72,7 +72,7 @@ def broadcast_last_dim(input_ptr: asctile.GlobalAddress, output_ptr: asctile.Glo
         row_start_offset = start_offset + i * tile_shape[0]
         tensor_part = asctile.copy_in(in_gm, [row_start_offset], [tile_shape[0]]).reshape(tile_shape[0], 1)
         res = tensor_part.broadcast_to(tile_shape[0], tile_shape[1])
-        for j in asctile.range(column_iters, gm_barrier=True):
+        for j in asctile.range(column_iters):
             asctile.copy_out(res, out_gm, [row_start_offset, j * tile_shape[1]])
 
 

@@ -84,7 +84,7 @@ def kda_chunk_delta_h_kernel(k_ptr: asctile.GlobalAddress, v_ptr: asctile.Global
         if k2 > 0:
             b_h2 = b_h2 + asctile.copy_in(state_gm, [state_row_offset + k1 + sb_off2, i_v * bv], [k2_half, bv]).to(
                 asctile.float32)
-    for i_t in asctile.range(nt, gm_barrier=True):
+    for i_t in asctile.range(nt):
         h_row_offset = ((boh + i_t) * h + i_h) * k
         asctile.copy_out(b_h1.to(quant_type), h_gm, [h_row_offset + sb_off, i_v * bv])
         if k2 > 0:

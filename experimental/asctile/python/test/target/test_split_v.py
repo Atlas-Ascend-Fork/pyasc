@@ -29,7 +29,7 @@ def split_v(input_ptr: asctile.GlobalAddress, output0_ptr: asctile.GlobalAddress
 
     for i in asctile.range(block_loop_num, unroll_factor=unroll_factor):
         tile_offset = block_offset + i * tile_length
-        for j in asctile.range(chunks_per_tile, gm_barrier=True):
+        for j in asctile.range(chunks_per_tile):
             current_offset = tile_offset + j * ub_chunk_size
             remaining = tile_length - j * ub_chunk_size
             chunk_size = ub_chunk_size if remaining >= ub_chunk_size else remaining

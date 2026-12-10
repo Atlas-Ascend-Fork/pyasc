@@ -25,7 +25,7 @@ def reduce_sum_rows(input_ptr: asctile.GlobalAddress, output_ptr: asctile.Global
 
     for i in asctile.range(asctile.block_idx(), max_blocks, asctile.block_num(), unroll_factor=unroll_factor):
         cache = asctile.zeros([tile_shape[0]], dtype=in_gm.dtype)
-        for j in asctile.range(iters, gm_barrier=True):
+        for j in asctile.range(iters):
             block = asctile.copy_in(in_gm, [i * tile_shape[0], j * tile_shape[1]], tile_shape, pad_value=0)
             block = asctile.reduce_sum(block, 1)
             cache = cache + block
@@ -43,7 +43,7 @@ def reduce_sum_cols(input_ptr: asctile.GlobalAddress, output_ptr: asctile.Global
 
     for j in asctile.range(asctile.block_idx(), max_blocks, asctile.block_num(), unroll_factor=unroll_factor):
         cache = asctile.zeros([tile_shape[1]], dtype=in_gm.dtype)
-        for i in asctile.range(iters, gm_barrier=True):
+        for i in asctile.range(iters):
             block = asctile.copy_in(in_gm, [i * tile_shape[0], j * tile_shape[1]], tile_shape, pad_value=0)
             block = asctile.reduce_sum(block, 0)
             cache = cache + block
