@@ -67,23 +67,25 @@ main(){
     pip install lcov -i https://mirrors.tuna.tsinghua.edu.cn/pypi/web/simple/
     pip install pytest -i https://mirrors.tuna.tsinghua.edu.cn/pypi/web/simple/
     if [[ "${ut_type}" == "python" ]]; then
-        echo "ut_process=ut_cov" >> "${ATOMGIT_OUTPUT}"
         LOG_DO bash build_llt.sh --cov --run_python_ut --llvm_install_path "${LLVM_INSTALL_PREFIX}" -f "${WORKSPACE}/pr_filelist.txt"
         ret=$?
         if [[ ${ret} -eq 200 ]]; then
             echo "not need run ut"
+            echo "ut_process=skip" >> "${ATOMGIT_OUTPUT}"
             exit 0
         fi
+        echo "ut_process=ut_cov" >> "${ATOMGIT_OUTPUT}"
     elif [[ "${ut_type}" == "cpp" ]]; then
         export LIT_INSTALL_PATH="$(dirname "$(dirname "$(which lit)")")"
         echo $LIT_INSTALL_PATH
-        echo "ut_process=ut_cov" >> "${ATOMGIT_OUTPUT}"
         LOG_DO bash build_llt.sh --cov --check-ascir --llvm_install_path "${LLVM_INSTALL_PREFIX}" --lit_install_path "${LIT_INSTALL_PATH}" -f "${WORKSPACE}/pr_filelist.txt"
         ret=$?
         if [[ ${ret} -eq 200 ]]; then
             echo "not need run ut"
+            echo "ut_process=skip" >> "${ATOMGIT_OUTPUT}"
             exit 0
         fi
+        echo "ut_process=ut_cov" >> "${ATOMGIT_OUTPUT}"
     else
         echo "Unknown ut_type: '${ut_type:-}'"
         exit 1
