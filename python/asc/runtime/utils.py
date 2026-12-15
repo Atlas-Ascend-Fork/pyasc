@@ -36,13 +36,13 @@ class FileUtils:
 
     @staticmethod
     def create_dir(dump_dir: Path, mode: int = FILE_MODE_750) -> None:
-        if dump_dir is None or os.path.exists(dump_dir):
+        if dump_dir is None or os.path.isdir(dump_dir):
             return
         each_level_path = str(dump_dir).split(os.sep)
         base_path = os.sep if os.path.isabs(dump_dir) else ""
         for item in each_level_path:
             base_path = os.path.join(base_path, item)
-            if not item or os.path.exists(base_path):
+            if not item or os.path.isdir(base_path):
                 continue
             try:
                 os.makedirs(base_path, mode, exist_ok=True)

@@ -58,6 +58,17 @@ def test_create_dir_absolute_path(file_utils_cls, tmp_path, mode):
     assert stat.S_IMODE(target.parent.stat().st_mode) == mode
 
 
+@pytest.mark.parametrize("as_parent", [False, True])
+def test_create_dir_rejects_existing_file(file_utils_cls, tmp_path, as_parent):
+    existing = tmp_path / "file"
+    existing.write_text("saved data")
+    target = existing / "nested" if as_parent else existing
+    with pytest.raises(RuntimeError) as error:
+        file_utils_cls.create_dir(target)
+    assert str(target) in str(error.value)
+    assert existing.read_text() == "saved data"
+
+
 def test_create_dir_none(file_utils_cls):
     assert file_utils_cls.create_dir(None) is None
 
