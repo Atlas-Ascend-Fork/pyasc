@@ -71,6 +71,22 @@ printf 'ROUTING=%s|%s|%s|%s\\n' "$NEED_CPP_TEST" "$CPP_TEST_TARGET" "$NEED_PYTHO
             with self.subTest(filename=filename):
                 self.assertEqual(self.route([filename]), self.ALL)
 
+    def test_test_entrypoint_changes_run_both_suites(self):
+        self.assertEqual(self.route(["test/build_llt.sh"]), self.ALL)
+
+    def test_cli_reports_unknown_options(self):
+        script = Path(__file__).resolve().parents[3] / "test" / "build_llt.sh"
+        result = subprocess.run(
+            ["bash", str(script), "--dry-run", "--bogus-option"],
+            cwd=self.directory,
+            env=self.environment,
+            text=True,
+            capture_output=True,
+            timeout=30,
+        )
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("--bogus-option", result.stderr)
+
     def test_full_path_overrides_module_selection_in_either_order(self):
         for module_file in (self.CPP_FILE, self.PYTHON_FILE):
             for files in (["CMakeLists.txt", module_file], [module_file, "CMakeLists.txt"]):

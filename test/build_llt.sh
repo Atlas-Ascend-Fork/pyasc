@@ -89,7 +89,7 @@ KNOWN_PYTHON_MODULES=("language/adv" "language/basic" "language/core" "language/
 # 全量测试触发路径
 # 修改以下路径下的文件会触发全量C++和Python测试：
 # - 核心：lib/Dialect/, lib/TableGen/, include/, bin/
-# - 构建配置：CMakeLists.txt, cmake/
+# - 构建及测试入口：CMakeLists.txt, cmake/, test/build_llt.sh
 FULL_TEST_PATHS=(
     "lib/Dialect/Asc/IR/"
     "lib/Dialect/Asc/Transforms/"
@@ -99,10 +99,8 @@ FULL_TEST_PATHS=(
     "bin/"
     "CMakeLists.txt"
     "cmake/"
+    "test/build_llt.sh"
 )
-
-PYBIND11_DIR=$(python3 -c "import pybind11; print(pybind11.get_cmake_dir())")
-CUSTOM_OPTION="-DASCIR_LLT_TEST=ON -DCMAKE_INSTALL_PREFIX=${OUTPUT_DIR} -Dpybind11_DIR=${PYBIND11_DIR}"
 
 function log() {
     local current_time=`date +"%Y-%m-%d %H:%M:%S"`
@@ -908,11 +906,31 @@ while [[ $# -gt 0 ]]; do
         DRY_RUN="true"
         shift
         ;;
+    -h|--help)
+        cat <<'EOF'
+Usage: bash test/build_llt.sh [options]
+  -f, --filelist PATH       Select tests from changed files.
+  --check-ascir            Select C++ Lit tests.
+  --run_python_ut          Select Python unit tests.
+  --llvm_install_path PATH Set the LLVM installation directory.
+  --lit_install_path PATH  Set the Lit installation directory.
+  --clang                  Use Clang and LLD.
+  --asan                   Enable AddressSanitizer.
+  --cov                    Enable coverage.
+  --dry-run                Show selected tests without running them.
+  -h, --help               Show this help.
+EOF
+        exit 0
+        ;;
     *)
-        break
+        printf 'Error: Unknown argument: %s (use --help)\n' "$1" >&2
+        exit 1
         ;;
     esac
 done
+
+PYBIND11_DIR=$(python3 -c "import pybind11; print(pybind11.get_cmake_dir())")
+CUSTOM_OPTION="-DASCIR_LLT_TEST=ON -DCMAKE_INSTALL_PREFIX=${OUTPUT_DIR} -Dpybind11_DIR=${PYBIND11_DIR}"
 
 if [[ -n "${PR_FILELIST}" ]]; then
     if [[ -f "${PR_FILELIST}" ]]; then
