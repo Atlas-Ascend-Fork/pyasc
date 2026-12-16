@@ -780,7 +780,7 @@ def get_matmul_api_tiling(mm_cfg: MatmulConfig, l1_size: RuntimeInt, a_type: Mat
         mm_cfg.enable_kdim_reorder_load, mm_cfg.is_co1_shared, mm_cfg.shared_co1_buffer_size, mm_cfg.batch_out_mode)
 
     if not l1_size:
-        l1_size = property(prop=TOTAL_L1_SIZE, builder=builder)
+        l1_size = property(prop=TOTAL_L1_SIZE)
 
     builder.create_asc_MatmulGetMatmulApiTilingOp(builder.get_asc_MatmulApiStaticTilingType(), mm_cfg.to_ir(),
                                                   _mat(l1_size).to_ir(), ir_type)

@@ -427,9 +427,9 @@ class SliceInfo(IRValue):
             return
 
         if not end_index:
-            end_index = property(prop=ONE_BLK_SIZE, builder=builder).__sub__(1, builder=builder)
+            end_index = property(prop=ONE_BLK_SIZE).__sub__(1)
         if not burst_len:
-            burst_len = property(prop=ONE_BLK_SIZE, builder=builder)
+            burst_len = property(prop=ONE_BLK_SIZE)
 
         self.handle = builder.create_asc_ConstructOp(
             builder.get_asc_SliceInfoType(),
