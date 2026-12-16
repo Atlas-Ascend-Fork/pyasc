@@ -990,12 +990,12 @@ class LocalTensorDocstring:
         .. code-block:: python
 
             src_pos = input_local.get_position()
-            if src_pos == asc.TPosition.VEECCALC:
-                # 处理逻辑1
+            if src_pos == asc.TPosition.VECCALC:
+                pass  # 处理逻辑1
             elif src_pos == asc.TPosition.A1:
-                # 处理逻辑2
+                pass  # 处理逻辑2
             else:
-                # 处理逻辑3
+                pass  # 处理逻辑3
 
         """
 
