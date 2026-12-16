@@ -8,6 +8,7 @@
 """Run the complete production command helper against real CPU subprocesses."""
 import ast
 from pathlib import Path
+import shlex
 import subprocess
 import sys
 
@@ -25,7 +26,7 @@ def load_run_cmd():
     module = ast.Module(
         body=[ast.ImportFrom(module="__future__", names=[ast.alias(name="annotations")], level=0), helper],
         type_ignores=[])
-    namespace = {"subprocess": subprocess}
+    namespace = {"subprocess": subprocess, "shlex": shlex}
     exec(compile(ast.fix_missing_locations(module), str(source), "exec"), namespace)
     function = namespace.get("_run_cmd")
     assert callable(function)
@@ -44,7 +45,8 @@ def test_non_utf8_failure_preserves_command_diagnostic(cmd_type, stream):
     assert cmd_type + " failed!" in message
     assert "native diagnostic" in message
     assert "\ufffd" in message
-    assert "Please rerun " + " ".join(command) in message
+    reproduce = message.rsplit("Please rerun ", 1)[1]
+    assert shlex.split(reproduce) == command
 
 
 @pytest.mark.parametrize("cmd_type", ["compile", "link"])

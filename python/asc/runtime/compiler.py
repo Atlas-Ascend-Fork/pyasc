@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import tempfile
@@ -199,7 +200,7 @@ class Compiler:
                 if proc.returncode == 0:
                     return
             raise RuntimeError("{} failed!\nError message is {}\nPlease rerun {}".format(
-                cmd_type, out.decode(errors="replace"), (" ".join(cmd))))
+                cmd_type, out.decode(errors="replace"), shlex.join(cmd)))
 
     def preprocess_module(self, mod: ir.ModuleOp) -> None:
         builder = ir.Builder(mod.op)
