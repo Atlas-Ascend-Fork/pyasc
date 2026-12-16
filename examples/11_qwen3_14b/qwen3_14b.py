@@ -55,7 +55,7 @@ def main() -> None:
     parser.add_argument("--device", type=int, default=0, help="NPU device index")
     parser.add_argument("--max-context", type=int, default=4096)
     parser.add_argument("--prefill-chunk", type=int, default=128)
-    parser.add_argument('--weight-layout', choices=('auto', 'io', 'nz'), default='auto',
+    parser.add_argument('--weight-layout', choices=('auto', 'oi', 'io', 'nz'), default='auto',
                         help='NPU full-width inference defaults to one-time BF16 NZ prepacking')
     parser.add_argument('--numerics', choices=('native', 'hf'), default=None,
                         help='Select the BF16 numerical mode (full-width NPU default: hf)')
