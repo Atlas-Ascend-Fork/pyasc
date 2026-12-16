@@ -8,6 +8,28 @@
 
 // RUN: ascir-translate -mlir-to-ascendc %s | FileCheck %s
 
+// CHECK-LABEL:void emit_cast_reg(AscendC::Reg::RegTensor<half> v1, AscendC::Reg::RegTensor<float> v2, AscendC::Reg::RegTensor<float> v3, AscendC::Reg::RegTensor<int32_t> v4, AscendC::Reg::RegTensor<int32_t> v5, AscendC::Reg::MaskReg v6) {
+// CHECK-NEXT:  {
+// CHECK-NEXT:    constexpr static AscendC::Reg::CastTrait castTrait = {AscendC::Reg::RegLayout::ZERO, AscendC::Reg::SatMode::NO_SAT, AscendC::Reg::MaskMergeMode::ZEROING, AscendC::RoundMode::CAST_RINT};
+// CHECK-NEXT:    AscendC::Reg::Cast<half, float, castTrait>(v1, v2, v6);
+// CHECK-NEXT:  };
+// CHECK-NEXT:  {
+// CHECK-NEXT:    constexpr static AscendC::Reg::CastTrait castTrait = {AscendC::Reg::RegLayout::ZERO, AscendC::Reg::SatMode::SAT, AscendC::Reg::MaskMergeMode::ZEROING, AscendC::RoundMode::CAST_TRUNC};
+// CHECK-NEXT:    AscendC::Reg::Cast<float, int32_t, castTrait>(v3, v4, v6);
+// CHECK-NEXT:  };
+// CHECK-NEXT:  {
+// CHECK-NEXT:    constexpr static AscendC::Reg::CastTrait castTrait = {AscendC::Reg::RegLayout::ZERO, AscendC::Reg::SatMode::SAT, AscendC::Reg::MaskMergeMode::ZEROING, AscendC::RoundMode::CAST_TRUNC};
+// CHECK-NEXT:    AscendC::Reg::Cast<int32_t, float, castTrait>(v5, v2, v6);
+// CHECK-NEXT:  };
+// CHECK-NEXT:  return;
+// CHECK-NEXT:}
+func.func @emit_cast_reg(%dstNarrow: !ascendc.reg_tensor<f16>, %srcNarrow: !ascendc.reg_tensor<f32>, %dstFloat: !ascendc.reg_tensor<f32>, %srcInt: !ascendc.reg_tensor<i32>, %dstInt: !ascendc.reg_tensor<i32>, %maskReg: !ascendc.mask_reg) {
+  ascendc.cast_reg %dstNarrow, %srcNarrow, %maskReg {roundMode = 1 : i32} : !ascendc.reg_tensor<f16>, !ascendc.reg_tensor<f32>, !ascendc.mask_reg
+  ascendc.cast_reg %dstFloat, %srcInt, %maskReg {roundMode = 5 : i32} : !ascendc.reg_tensor<f32>, !ascendc.reg_tensor<i32>, !ascendc.mask_reg
+  ascendc.cast_reg %dstInt, %srcNarrow, %maskReg {roundMode = 5 : i32} : !ascendc.reg_tensor<i32>, !ascendc.reg_tensor<f32>, !ascendc.mask_reg
+  return
+}
+
 // CHECK-LABEL:void emit_data_copy_vld_reg(AscendC::Reg::RegTensor<float> v1, float* v2) {
 // CHECK-NEXT:  AscendC::Reg::LoadAlign<float, AscendC::Reg::LoadDist::DIST_NORM>(v1, v2);
 // CHECK-NEXT:  return;
@@ -85,7 +107,7 @@ func.func @emit_compare_scalar_reg(%dst: !ascendc.mask_reg, %src: !ascendc.reg_t
 // CHECK-NEXT:  return;
 // CHECK-NEXT:}
 func.func @emit_update_mask(%count: memref<?xi32>) {
-  %mask = ascendc.update_mask f32, %count : memref<?xi32>
+  %mask = ascendc.update_mask f32, %count : memref<?xi32>, !ascendc.mask_reg
   return
 }
 
@@ -249,5 +271,14 @@ func.func @emit_vecscalar_reg(%dst: !ascendc.reg_tensor<f32>, %src: !ascendc.reg
   ascendc.leaky_relu_reg %dst, %src, %scalar, %mask : !ascendc.reg_tensor<f32>, !ascendc.reg_tensor<f32>, f32, !ascendc.mask_reg
   ascendc.shift_lefts_reg %dst, %src, %scalar, %mask : !ascendc.reg_tensor<f32>, !ascendc.reg_tensor<f32>, f32, !ascendc.mask_reg
   ascendc.shift_rights_reg %dst, %src, %scalar, %mask : !ascendc.reg_tensor<f32>, !ascendc.reg_tensor<f32>, f32, !ascendc.mask_reg
+  return
+}
+
+// CHECK-LABEL:void emit_arange_reg(AscendC::Reg::RegTensor<float> v1, float v2) {
+// CHECK-NEXT:  AscendC::Reg::Arange(v1, v2);
+// CHECK-NEXT:  return;
+// CHECK-NEXT:}
+func.func @emit_arange_reg(%dstReg: !ascendc.reg_tensor<f32>, %scalar: f32) {
+  ascendc.arange_reg %dstReg, %scalar : !ascendc.reg_tensor<f32>, f32
   return
 }

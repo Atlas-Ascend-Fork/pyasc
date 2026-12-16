@@ -264,6 +264,13 @@ LogicalResult mlir::emitasc::printOperation(CodeEmitter& emitter, emitasc::Verba
 LogicalResult mlir::emitasc::printOperation(CodeEmitter& emitter, emitasc::VFForOp op)
 {
     auto& os = emitter.ostream();
+    for (OpResult result : op.getResults()) {
+        FAIL_OR(emitter.emitVariableDeclaration(result, /*trailingSemicolon=*/true));
+    }
+    for (auto [iterArg, init] : llvm::zip_equal(op.getRegionIterArgs(), op.getInitArgs())) {
+        FAIL_OR(emitter.emitType(op.getLoc(), iterArg.getType()));
+        os << " " << emitter.getOrCreateName(iterArg) << " = " << emitter.getOrCreateName(init) << ";\n";
+    }
     os << "for (";
     FAIL_OR(emitter.emitType(op.getLoc(), op.getUnderlyingType()));
     os << " " << emitter.getOrCreateName(op.getInductionVar());
@@ -283,7 +290,21 @@ LogicalResult mlir::emitasc::printOperation(CodeEmitter& emitter, emitasc::VFFor
             return failure();
         }
     }
+    auto yieldOp = cast<emitasc::YieldOp>(forRegion.front().getTerminator());
+    for (auto [iterArg, yielded] : llvm::zip_equal(op.getRegionIterArgs(), yieldOp.getValue())) {
+        os << emitter.getOrCreateName(iterArg) << " = " << emitter.getOrCreateName(yielded) << ";\n";
+    }
     os.unindent() << "}";
+    if (!op.getResults().empty()) {
+        os << "\n";
+    }
+    llvm::interleave(
+        llvm::zip_equal(op.getResults(), op.getRegionIterArgs()),
+        [&](auto pair) {
+            auto& [result, iterArg] = pair;
+            os << emitter.getOrCreateName(result) << " = " << emitter.getOrCreateName(iterArg) << ";";
+        },
+        [&]() { os << "\n"; });
     return success();
 }
 

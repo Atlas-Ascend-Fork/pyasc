@@ -118,6 +118,28 @@ LogicalResult mlir::ascendc::printOperation(CodeEmitter& emitter, ascendc::Selec
     return success();
 }
 
+LogicalResult mlir::ascendc::printOperation(CodeEmitter& emitter, ascendc::CastRegOp op)
+{
+    auto& os = emitter.ostream();
+    auto dstElementType = cast<ascendc::RegTensorType>(op.getDstReg().getType()).getElementType();
+    auto srcElementType = cast<ascendc::RegTensorType>(op.getSrcReg().getType()).getElementType();
+    bool noSat = isa<FloatType>(dstElementType) && isa<FloatType>(srcElementType);
+    os << "{\n";
+    os.indent();
+    os << "constexpr static " << ascNamespace << "::Reg::CastTrait castTrait = {" << ascNamespace
+       << "::Reg::RegLayout::ZERO, " << ascNamespace << "::Reg::SatMode::" << (noSat ? "NO_SAT" : "SAT") << ", "
+       << ascNamespace << "::Reg::MaskMergeMode::ZEROING, " << ascNamespace
+       << "::RoundMode::" << ascendc::stringifyEnum(op.getRoundMode()) << "};\n";
+    os << ascNamespace << "::" << op.getAPIName() << "<";
+    FAIL_OR(emitter.emitType(op.getLoc(), dstElementType));
+    os << ", ";
+    FAIL_OR(emitter.emitType(op.getLoc(), srcElementType));
+    os << ", castTrait>(" << emitter.getOrCreateName(op.getDstReg()) << ", " << emitter.getOrCreateName(op.getSrcReg())
+       << ", " << emitter.getOrCreateName(op.getMaskReg()) << ");\n";
+    os.unindent() << "}";
+    return success();
+}
+
 LogicalResult mlir::ascendc::printOperation(CodeEmitter& emitter, ascendc::CreateMaskOp op)
 {
     auto& os = emitter.ostream();

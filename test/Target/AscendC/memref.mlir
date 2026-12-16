@@ -48,6 +48,7 @@ func.func @emit_store(%c0: index, %c0_i64: i64, %alloca: memref<?xi64>) {
 // CHECK-SAME: __ubuf__ int32_t* v6
 // CHECK-SAME: __cbuf__ int32_t* v7
 // CHECK-SAME: __fbuf__ int32_t* v8
+// CHECK-SAME: __biasbuf__ int32_t* v9
 // CHECK-SAME: ) {
 func.func @emit_address_spaces(
   %arg0: memref<?xi32>,
@@ -57,7 +58,8 @@ func.func @emit_address_spaces(
   %arg4: memref<?xi32, 25>,
   %arg5: memref<?xi32, 26>,
   %arg6: memref<?xi32, 27>,
-  %arg7: memref<?xi32, 28>
+  %arg7: memref<?xi32, 28>,
+  %arg8: memref<?xi32, 29>
 ) {
   return
 }

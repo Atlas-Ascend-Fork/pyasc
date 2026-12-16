@@ -173,6 +173,20 @@ void bindEnums(py::module& m)
         .value("COUNTER", ascendc::MaskMode::COUNTER)
         .def_static("symbolize", [](uint8_t v) -> ascendc::MaskMode { return static_cast<ascendc::MaskMode>(v); });
 
+    py::enum_<ascendc::Pipe>(m, "Pipe")
+        .value("PIPE_S", ascendc::Pipe::PIPE_S)
+        .value("PIPE_V", ascendc::Pipe::PIPE_V)
+        .value("PIPE_M", ascendc::Pipe::PIPE_M)
+        .value("PIPE_MTE1", ascendc::Pipe::PIPE_MTE1)
+        .value("PIPE_MTE2", ascendc::Pipe::PIPE_MTE2)
+        .value("PIPE_MTE3", ascendc::Pipe::PIPE_MTE3)
+        .value("PIPE_ALL", ascendc::Pipe::PIPE_ALL)
+        .value("PIPE_MTE4", ascendc::Pipe::PIPE_MTE4)
+        .value("PIPE_MTE5", ascendc::Pipe::PIPE_MTE5)
+        .value("PIPE_V2", ascendc::Pipe::PIPE_V2)
+        .value("PIPE_FIX", ascendc::Pipe::PIPE_FIX)
+        .def_static("symbolize", [](uint8_t v) -> ascendc::Pipe { return static_cast<ascendc::Pipe>(v); });
+
     py::enum_<ascendc::ReduceOrder>(m, "ReduceOrder", py::module_local())
         .value("ORDER_VALUE_INDEX", ascendc::ReduceOrder::ORDER_VALUE_INDEX)
         .value("ORDER_INDEX_VALUE", ascendc::ReduceOrder::ORDER_INDEX_VALUE)
@@ -497,6 +511,8 @@ void bindValue(py::module& m)
                 return std::nullopt;
             },
             ret::reference)
+        .def("get_loc", &Value::getLoc)
+        .def("set_loc", &Value::setLoc)
         .def("dump", &Value::dump)
         .def("id", [](Value& self) { return reinterpret_cast<uint64_t>(self.getImpl()); });
 }
@@ -580,7 +596,7 @@ void bindInlineBlock(py::module& m)
         "inline_block_at_end",
         [](Block* src, Block* dst, const std::optional<std::vector<Value>>& args) {
             // See RewriterBase::inlineBlockBefore()
-            ValueRange argValues({});
+            ValueRange argValues;
             if (args)
                 argValues = *args;
             auto before = dst->end();
@@ -648,6 +664,8 @@ void bindOperation(py::module& m)
                 llvm::StringRef opName = self.getName().getStringRef();
                 return opName.str();
             })
+        .def("get_loc", &Operation::getLoc)
+        .def("set_loc", &Operation::setLoc)
         .def("get_num_operands", &Operation::getNumOperands)
         .def("get_operand", &Operation::getOperand)
         .def("get_num_results", &Operation::getNumResults)

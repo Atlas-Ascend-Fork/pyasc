@@ -392,3 +392,12 @@ func.func @emit_softmax_flash_v2(%arg0: memref<?xui64, 22>){
   ascendc.softmax_flash_v2 %2, %6, %6, %4, %5, %6, %6, %8, %9, %10, %12 {basicBlock, operandSegmentSizes = array<i32: 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1>} : !ascendc.local_tensor<*xf16>, !ascendc.local_tensor<*xf32>, !ascendc.local_tensor<*xf32>, !ascendc.local_tensor<*xf16>, !ascendc.local_tensor<*xf16>, !ascendc.local_tensor<*xf32>, !ascendc.local_tensor<*xf32>, !ascendc.local_tensor<*xui8>, !ascendc.softmax_tiling, !ascendc.softmax_shape_info, !ascendc.softmax_config
   return
 }
+
+// CHECK-LABEL:void emit_arange(AscendC::LocalTensor<float> v1, float v2, float v3, int32_t v4) {
+// CHECK-NEXT:   AscendC::Arange<float>(v1, v2, v3, v4);
+// CHECK-NEXT:   return;
+// CHECK-NEXT: }
+func.func @emit_arange(%dst: !ascendc.local_tensor<1024xf32>, %firstValue: f32, %diffValue: f32, %calCount: i32) {
+  ascendc.arange %dst, %firstValue, %diffValue, %calCount : !ascendc.local_tensor<1024xf32>, f32, f32, i32
+  return
+}

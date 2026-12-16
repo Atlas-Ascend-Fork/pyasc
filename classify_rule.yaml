@@ -28,6 +28,7 @@ pyasc:
       - lib/Dialect/Asc/IR/OpInterfaces.cpp
       - lib/Dialect/Asc/IR/TypeInterfaces.cpp
       - lib/Dialect/Asc/Transforms/GenerateBoilerplatePass.cpp
+      - lib/Dialect/EmitAsc/IR/Ops.cpp
       - bin/ascir-lsp.cpp
 
   llt:
@@ -67,6 +68,7 @@ cpp@pyasc:
       - lib/Dialect/Asc/IR/OpInterfaces.cpp
       - lib/Dialect/Asc/IR/TypeInterfaces.cpp
       - lib/Dialect/Asc/Transforms/GenerateBoilerplatePass.cpp
+      - lib/Dialect/EmitAsc/IR/Ops.cpp
       - bin/ascir-lsp.cpp
 
   llt:

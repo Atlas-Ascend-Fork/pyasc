@@ -42,7 +42,7 @@ func.func @dont_create_load_for_loaded_reg_tensor(%arg0: !ascendc.global_tensor<
       emitasc.vf_for %11 : index {
       ^bb0(%arg7: index):
         %13 = arith.muli %arg7, %8 : index
-        %14 = ascendc.update_mask f32, %10 : memref<1xui32>
+        %14 = ascendc.update_mask f32, %10 : memref<1xui32>, !ascendc.mask_reg
         ascvf.load %0, %arg2[%13], %14 : !ascendc.reg_tensor<f32>, !ascendc.local_tensor<1x1024xf32>, index, !ascendc.mask_reg
         ascvf.load %1, %arg3[%13], %14 : !ascendc.reg_tensor<f32>, !ascendc.local_tensor<1x1024xf32>, index, !ascendc.mask_reg
         ascendc.add_reg %2, %0, %1, %6 : !ascendc.reg_tensor<f32>, !ascendc.reg_tensor<f32>, !ascendc.reg_tensor<f32>, !ascendc.mask_reg
@@ -95,7 +95,7 @@ func.func @dont_rewrite_memory(%arg0: !ascendc.global_tensor<?x?xf32>, %arg1: !a
       emitasc.vf_for %11 : index {
       ^bb0(%arg7: index):
         %14 = arith.muli %arg7, %8 : index
-        %15 = ascendc.update_mask f32, %10 : memref<1xui32>
+        %15 = ascendc.update_mask f32, %10 : memref<1xui32>, !ascendc.mask_reg
         ascvf.load %0, %arg5[%14], %15 : !ascendc.reg_tensor<f32>, !ascendc.local_tensor<1x1024xf32>, index, !ascendc.mask_reg
         ascendc.exp_reg %1, %0, %6 : !ascendc.reg_tensor<f32>, !ascendc.reg_tensor<f32>, !ascendc.mask_reg
         ascvf.store %arg5[%14], %1, %15 : !ascendc.local_tensor<1x1024xf32>, index, !ascendc.reg_tensor<f32>, !ascendc.mask_reg

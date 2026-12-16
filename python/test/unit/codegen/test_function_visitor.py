@@ -159,6 +159,33 @@ def test_nested_void_jit_functions(filecheck):
 
 
 @asc.jit
+def specialized_helper(i: asc.ConstExpr):
+    return i
+
+
+@asc.jit
+def specialized_helper_1():
+    return 1
+
+
+def test_jit_function_name_does_not_merge_with_existing_function(filecheck):
+
+    @asc.jit
+    def specialized_helper_kernel():
+        # CHECK-DAG: func.func @specialized_helper_36e772b5af4293a729a81d3d(
+        # CHECK-DAG: func.func @specialized_helper_94093fc657e696e1ea0669be(
+        # CHECK-DAG: func.func @specialized_helper_1_46bba48e6b82ffd93b53eb1f(
+        # CHECK-DAG: call @specialized_helper_36e772b5af4293a729a81d3d(
+        # CHECK-DAG: call @specialized_helper_94093fc657e696e1ea0669be(
+        # CHECK-DAG: call @specialized_helper_1_46bba48e6b82ffd93b53eb1f(
+        specialized_helper(2)
+        specialized_helper(1)
+        specialized_helper_1()
+
+    filecheck(specialized_helper_kernel)()
+
+
+@asc.jit
 def func_visit_return(x):
     return x
 

@@ -174,3 +174,47 @@ func.func @emit_vf(%calCount : index) {
     }
     return
 }
+
+// CHECK: int32_t emit_vf_iter(uint32_t v1, int32_t v2) {
+// CHECK-NEXT:  int32_t v3;
+// CHECK-NEXT:  int32_t v4 = v2;
+// CHECK-NEXT:  for (uint16_t v5 = 0; v5 < static_cast<uint16_t>(v1); v5 += 1) {
+// CHECK-NEXT:    int32_t v6 = v4 + v4;
+// CHECK-NEXT:    v4 = v6;
+// CHECK-NEXT:  }
+// CHECK-NEXT:  v3 = v4;
+// CHECK-NEXT:  return v3;
+// CHECK-NEXT:}
+func.func @emit_vf_iter(%calCount : index, %init : i32) -> i32 {
+    %0 = emitasc.vf_for %calCount, %init : index, i32 -> i32 {
+    ^bb0(%arg0: index, %arg1: i32):
+        %1 = arith.addi %arg1, %arg1 : i32
+        emitasc.yield %1 : i32
+    }
+    return %0 : i32
+}
+
+// CHECK: int32_t emit_vf_iter2(uint32_t v1, int32_t v2, int32_t v3) {
+// CHECK-NEXT:  int32_t v4;
+// CHECK-NEXT:  int32_t v5;
+// CHECK-NEXT:  int32_t v6 = v2;
+// CHECK-NEXT:  int32_t v7 = v3;
+// CHECK-NEXT:  for (uint16_t v8 = 0; v8 < static_cast<uint16_t>(v1); v8 += 1) {
+// CHECK-NEXT:    int32_t v9 = v6 + v6;
+// CHECK-NEXT:    int32_t v10 = v7 + v7;
+// CHECK-NEXT:    v6 = v9;
+// CHECK-NEXT:    v7 = v10;
+// CHECK-NEXT:  }
+// CHECK-NEXT:  v4 = v6;
+// CHECK-NEXT:  v5 = v7;
+// CHECK-NEXT:  return v4;
+// CHECK-NEXT:}
+func.func @emit_vf_iter2(%calCount : index, %init : i32, %init2 : i32) -> i32 {
+    %0:2 = emitasc.vf_for %calCount, %init, %init2 : index, i32, i32 -> i32, i32 {
+    ^bb0(%arg0: index, %arg1: i32, %arg2: i32):
+        %1 = arith.addi %arg1, %arg1 : i32
+        %2 = arith.addi %arg2, %arg2 : i32
+        emitasc.yield %1, %2 : i32, i32
+    }
+    return %0#0 : i32
+}

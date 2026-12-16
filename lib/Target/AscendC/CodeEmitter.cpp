@@ -197,6 +197,21 @@ void CodeEmitter::createTypeEmitMapper()
     emitTypeMapper[TypeID::get<ascendc::NdDmaParamsType>()] = [this](Location loc, Type type, bool flag) {
         return this->emitAscNdDmaParams(loc, type, flag);
     };
+    emitTypeMapper[TypeID::get<ascendc::MxFloat8E5M2Type>()] = [this](Location, Type, bool) {
+        return os << "AscendC::mx_fp8_e5m2_t", success();
+    };
+    emitTypeMapper[TypeID::get<ascendc::MxFloat8E4M3Type>()] = [this](Location, Type, bool) {
+        return os << "AscendC::mx_fp8_e4m3_t", success();
+    };
+    emitTypeMapper[TypeID::get<ascendc::HiFloat8Type>()] = [this](Location, Type, bool) {
+        return os << "hifloat8_t", success();
+    };
+    emitTypeMapper[TypeID::get<ascendc::Float4E2M1x2Type>()] = [this](Location, Type, bool) {
+        return os << "fp4x2_e2m1_t", success();
+    };
+    emitTypeMapper[TypeID::get<ascendc::Float4E1M2x2Type>()] = [this](Location, Type, bool) {
+        return os << "fp4x2_e1m2_t", success();
+    };
 }
 
 void CodeEmitter::createAttributeEmitMapper()
@@ -428,6 +443,9 @@ void CodeEmitter::emitAddressSpace(ascendc::AddressSpace addressSpace)
             break;
         case ascendc::AddressSpace::fbuf:
             os << "__fbuf__ ";
+            break;
+        case ascendc::AddressSpace::biasbuf:
+            os << "__biasbuf__ ";
             break;
     }
 }

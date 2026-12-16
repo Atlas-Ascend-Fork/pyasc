@@ -92,6 +92,8 @@ LogicalResult printOperation(CodeEmitter& emitter, ascendc::CompareRegOp op);
 
 LogicalResult printOperation(CodeEmitter& emitter, ascendc::SelectRegOp op);
 
+LogicalResult printOperation(CodeEmitter& emitter, ascendc::CastRegOp op);
+
 LogicalResult printOperation(CodeEmitter& emitter, ascendc::CreateMaskOp op);
 
 } // namespace ascendc

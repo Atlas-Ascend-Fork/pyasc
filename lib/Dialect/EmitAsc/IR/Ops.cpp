@@ -157,28 +157,41 @@ LogicalResult VariableOp::canonicalize(VariableOp op, PatternRewriter& rewriter)
 }
 
 //===----------------------------------------------------------------------===//
+// YieldOp
+//===----------------------------------------------------------------------===//
+
+void YieldOp::build(OpBuilder& builder, OperationState& state) {}
+
+//===----------------------------------------------------------------------===//
 // VFForOp
 //===----------------------------------------------------------------------===//
 
 void VFForOp::build(OpBuilder& builder, OperationState& state, Value upperBound)
 {
+    build(builder, state, upperBound, {});
+}
+
+void VFForOp::build(OpBuilder& builder, OperationState& state, Value upperBound, ValueRange initArgs)
+{
     OpBuilder::InsertionGuard guard(builder);
     state.addOperands(upperBound);
-    Type type = builder.getIndexType();
+    state.addOperands(initArgs);
+    state.addTypes(initArgs.getTypes());
     Region* bodyRegion = state.addRegion();
     Block* bodyBlock = builder.createBlock(bodyRegion);
-    bodyBlock->addArgument(type, state.location);
+    bodyBlock->addArgument(builder.getIndexType(), state.location);
+    for (Type type : initArgs.getTypes())
+        bodyBlock->addArgument(type, state.location);
     ensureTerminator(*bodyRegion, builder, state.location);
 }
 
 LogicalResult VFForOp::canonicalize(VFForOp op, PatternRewriter& rewriter)
 {
     Block& block = op.getRegion().front();
-    if (block.without_terminator().empty()) {
-        rewriter.eraseOp(op);
-        return success();
-    }
-    if (auto ub = getConstantIntValue(op.getUpperBound()); ub && ub.value() == 0) {
+    bool bodyIsEmpty = block.without_terminator().empty();
+    auto upperBound = getConstantIntValue(op.getUpperBound());
+    if (bodyIsEmpty || (upperBound && upperBound.value() == 0)) {
+        rewriter.replaceAllUsesWith(op.getResults(), op.getInitArgs());
         rewriter.eraseOp(op);
         return success();
     }
@@ -187,8 +200,8 @@ LogicalResult VFForOp::canonicalize(VFForOp op, PatternRewriter& rewriter)
 
 LogicalResult VFForOp::verify()
 {
-    if (getBody()->getArguments().size() != 1)
-        return emitOpError("block must have one argument");
+    if (getBody()->getArguments().size() != getInitArgs().size() + 1)
+        return emitOpError("block must have an induction variable argument plus one argument per init value");
     return success();
 }
 

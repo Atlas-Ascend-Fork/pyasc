@@ -215,11 +215,21 @@ def EmitAsc_VerbatimOp : EmitAsc_Op<"verbatim"> {
 def VFForOp : EmitAsc_Op<"vf_for", [SingleBlockImplicitTerminator<"::mlir::emitasc::YieldOp">, AutomaticAllocationScope,
   RecursivelySpeculatable, RecursiveMemoryEffects, DeclareOpInterfaceMethods<LoopLikeOpInterface>
 ]> {
-  let arguments = (ins AnySignlessIntegerOrIndex:$upperBound);
+  let arguments = (ins AnySignlessIntegerOrIndex:$upperBound, Variadic<AnyType>:$initArgs);
+  let results = (outs Variadic<AnyType>:$results);
   let regions = (region SizedRegion<1>:$region);
 
   let extraClassDeclaration = [{
     BlockArgument getInductionVar() { return getBody()->getArgument(0); }
+    Block::BlockArgListType getRegionIterArgs() { return getBody()->getArguments().drop_front(); }
+    MutableArrayRef<OpOperand> getInitsMutable()
+    {
+      return this->getOperation()->getOpOperands().drop_front();
+    }
+    MutableArrayRef<OpOperand> getYieldedValuesMutable()
+    {
+      return getBody()->getTerminator()->getOpOperands();
+    }
     int64_t getLowerBoundAsInt() { return 0; }
     int64_t getStepAsInt() { return 1; }
     void setUpperBound(Value bound) { getOperation()->setOperand(0, bound); }
@@ -227,10 +237,13 @@ def VFForOp : EmitAsc_Op<"vf_for", [SingleBlockImplicitTerminator<"::mlir::emita
   }];
 
   let skipDefaultBuilders = 1;
-  let builders = [OpBuilder<(ins "Value":$upperBound)>];
+  let builders = [
+    OpBuilder<(ins "Value":$upperBound)>,
+    OpBuilder<(ins "Value":$upperBound, "ValueRange":$initArgs)>
+  ];
 
   let hasCanonicalizeMethod = 1;
-  let assemblyFormat = "operands `:` qualified(type(operands)) $region attr-dict";
+  let assemblyFormat = "operands `:` qualified(type(operands)) (`->` type($results)^)? $region attr-dict";
   let hasVerifier = 1;
 }
 
@@ -240,7 +253,9 @@ def VecScopeOp : EmitAsc_Op<"vec_scope", [SingleBlockImplicitTerminator<"::mlir:
 }
 
 def YieldOp : EmitAsc_Op<"yield", [Terminator]> {
-  let assemblyFormat = "attr-dict";
+  let arguments = (ins Variadic<AnyType>:$value);
+  let assemblyFormat = "($value^ `:` type($value))? attr-dict";
+  let builders = [OpBuilder<(ins)>];
 }
 
 #endif // EMITASC_OPS_TD

@@ -14,8 +14,8 @@
 include "Dialect.td"
 include "Core/Interfaces.td"
 
-class AscendC_Type<string name, string typeMnemonic, list<Trait> traits = []>
-    : TypeDef<AscendC_Dialect, name, [MemRefElementTypeInterface] # traits> {
+class AscendC_Type<string name, string typeMnemonic, list<Trait> traits = [], string baseCppClass = "::mlir::Type">
+    : TypeDef<AscendC_Dialect, name, [MemRefElementTypeInterface] # traits, baseCppClass> {
   let mnemonic = typeMnemonic;
 }
 

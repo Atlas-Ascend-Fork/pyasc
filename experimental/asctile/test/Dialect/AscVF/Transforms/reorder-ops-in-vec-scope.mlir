@@ -57,7 +57,7 @@ func.func @reorder_supported_ops(%arg0: !ascendc.local_tensor<1xf32>) {
     %mask = ascendc.create_mask f32, VL1 : !ascendc.mask_reg
     ascvf.load %3, %arg0[%c64], %mask : !ascendc.reg_tensor<f32>, !ascendc.local_tensor<1xf32>, index, !ascendc.mask_reg
     %10 = arith.divsi %8, %c5 : index
-    %11 = ascendc.update_mask f32, %1 : memref<1xui32>
+    %11 = ascendc.update_mask f32, %1 : memref<1xui32>, !ascendc.mask_reg
     %12 = arith.subi %10, %c5 : index
     ascendc.select_reg %2, %3, %0, %11 : !ascendc.reg_tensor<f32>, !ascendc.reg_tensor<f32>, !ascendc.reg_tensor<f32>, !ascendc.mask_reg
     %13 = ascendc.create_mask f32, VL1 : !ascendc.mask_reg
@@ -95,7 +95,7 @@ func.func @reorder_inside_block(%arg0: !ascendc.local_tensor<1xf32>) {
     %2 = ascendc.reg_tensor : <f32>
     emitasc.vf_for %c64 : index {
     ^bb0(%arg1: index):
-      %3 = ascendc.update_mask f32, %1 : memref<1xui32>
+      %3 = ascendc.update_mask f32, %1 : memref<1xui32>, !ascendc.mask_reg
       %4 = arith.muli %arg1, %c64 : index
       %5 = arith.divsi %4, %c64 : index
       %6 = arith.subi %5, %c64 : index

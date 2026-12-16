@@ -22,7 +22,7 @@ class AscendC_Attr<string name, string attrMnemonic, list<Trait> traits = []>
   let mnemonic = attrMnemonic;
 }
 
-def AscendC_AddressSpaceAttr : I32EnumAttr<"AddressSpace", "", [
+def AscendC_AddressSpaceAttr : I32EnumAttr<"AddressSpace", "address space", [
   I32EnumAttrCase<"Default", 0>,
   I32EnumAttrCase<"gm", 22>,
   I32EnumAttrCase<"ca", 23>,
@@ -31,6 +31,7 @@ def AscendC_AddressSpaceAttr : I32EnumAttr<"AddressSpace", "", [
   I32EnumAttrCase<"ubuf", 26>,
   I32EnumAttrCase<"cbuf", 27>,
   I32EnumAttrCase<"fbuf", 28>,
+  I32EnumAttrCase<"biasbuf", 29>,
 ]> {
   let cppNamespace = "::mlir::ascendc";
   let description = "CCE-C address space";
