@@ -1,4 +1,4 @@
-# Copyright (c) 2025 Huawei Technologies Co., Ltd.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -20,6 +20,7 @@ from asc.runtime import config
 from asc._C import ir
 from asc.runtime.kernel_meta import LaunchedKernel
 
+from ..moe.tiled_gate_up import tiled_gate_up
 from ..runtime.launch import stream_id, submit_pointers
 from .stream_linear import streamed
 
@@ -202,7 +203,7 @@ def _workspace(device, stream_id):
 _compiled = {}
 
 
-def _launch_cube(kernel, blocks, tensors, tiling, blob, ws, specialization, stream_idx, dimensions=()):
+def _launch_cube(kernel, blocks, tensors, tiling, blob, ws, specialization, *, dimensions=()):
     buffers = _capture_buffers.get()
     if buffers is not None:
         # The graph stores device pointers. The eager LRU caches may evict their
@@ -240,7 +241,7 @@ def _project(kernel, x, weights, ids, rows, tile_m, cores, specialization, share
     if not grouped:
         tensors += (weights if shared is None else shared, )
         specialization = (specialization, shared is not None)
-    _launch_cube(kernel, blocks, tensors, tiling, blob, ws, specialization, current)
+    _launch_cube(kernel, blocks, tensors, tiling, blob, ws, specialization)
     return out
 
 
@@ -259,6 +260,12 @@ def project_shared(x, weight):
         return out
     rows = x.size(0)
     n, k = weight.shape
+    if (rows >= 65 and n >= 64 and n % 64 == 0 and 256 <= k <= 4096 and k % 128 == 0 and x.dtype == torch.bfloat16
+            and weight.dtype == torch.bfloat16 and rows * k < (1 << 31) and rows * n < (1 << 31) and n * k < (1 << 31)):
+        from .cube_tile import prefill_projection
+
+        return prefill_projection(x if x.is_contiguous() else x.contiguous(),
+                                  weight if weight.is_contiguous() else weight.contiguous())
     out = x.new_empty((rows, n))
     if rows:
         current = stream_id(x.device)
@@ -267,7 +274,7 @@ def project_shared(x, weight):
         m_tiles = (rows + tiling.single_core_m - 1) // tiling.single_core_m
         n_tiles = (n + tiling.single_core_n - 1) // tiling.single_core_n
         _launch_cube(_shared_cube, min(28, m_tiles * n_tiles), (x, weight, out), tiling, blob, ws,
-                     rows if rows < 16 else 0, current)
+                     rows if rows < 16 else 0)
     return out
 
 
@@ -284,6 +291,8 @@ _FLAT_GROUPED_MAX_ROWS = 8192
 
 
 def project_grouped(x, weights, ends, cores):
+    if 0 < len(x) <= 65536 and weights.shape in ((256, 1024, 2048), (256, 2048, 512)):
+        return tiled_gate_up(x, weights, ends)
     if 0 < len(x) <= _FLAT_GROUPED_MAX_ROWS:
         # Imported here: grouped_experts uses this module's Cube launch helpers.
         from ..moe.grouped_experts import expert_grouped

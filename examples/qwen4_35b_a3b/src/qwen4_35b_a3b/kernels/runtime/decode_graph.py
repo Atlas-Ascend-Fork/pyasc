@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -20,46 +20,99 @@ from ..linear.routed_projection import retain_cube_buffers
 
 @asc.jit(kernel_type=config.KernelType.AIV_ONLY, omit_ffts_address=True)
 def _stage(base: asc.GlobalAddress, update: asc.GlobalAddress, gate: asc.GlobalAddress, static_base: asc.GlobalAddress,
-           static_update: asc.GlobalAddress, static_gate: asc.GlobalAddress, slots: asc.GlobalAddress,
-           static_slots: asc.GlobalAddress, slot_stride: int, slot_bytes: asc.ConstExpr[int]):
+           static_update: asc.GlobalAddress, static_gate: asc.GlobalAddress, s0: asc.GlobalAddress,
+           s1: asc.GlobalAddress, s2: asc.GlobalAddress, static_slots: asc.GlobalAddress, actual_rows: int,
+           stride0: int, stride1: int, stride2: int, update_width: asc.ConstExpr[int], slot_bytes: asc.ConstExpr[int],
+           num_slots: asc.ConstExpr[int]):
     job = asc.get_block_idx()
     row, stripe = job // 4, job % 4
-    src, dst = asc.GlobalTensor(), asc.GlobalTensor()
-    src.set_global_buffer(base + job * 2048)
+    dst = asc.GlobalTensor()
     dst.set_global_buffer(static_base + job * 2048)
+    # UB layout: 2048-bf16 stream slice + optional update_width + 16-aligned 4-gate bf16 + 1024 B/slot metadata.
+    meta_bytes = (2048 + update_width + (16 if update_width else 0)) * 2
     pipe = asc.TPipe()
     buf = asc.TBuf(asc.TPosition.VECCALC)
-    pipe.init_buffer(buf, 8288 if slot_bytes else 8224)
+    pipe.init_buffer(buf, meta_bytes + (1024 * num_slots if num_slots else 0))
     data = buf.get(asc.bfloat16)
-    asc.data_copy(data, src, count=2048)
-    if stripe == 0:
-        u, g, su, sg = asc.GlobalTensor(), asc.GlobalTensor(), asc.GlobalTensor(), asc.GlobalTensor()
-        u.set_global_buffer(update + row * 2048)
-        g.set_global_buffer(gate + row * 4)
-        su.set_global_buffer(static_update + row * 2048)
-        sg.set_global_buffer(static_gate + row * 4)
-        asc.data_copy(data[2048:], u, count=2048)
-        asc.data_copy_pad(data[4096:], g, asc.DataCopyExtParams(1, 8, 0, 0, 0),
-                          asc.DataCopyPadExtParams(dtype=asc.bfloat16))
+    if row < actual_rows:
+        src = asc.GlobalTensor()
+        src.set_global_buffer(base + job * 2048)
+        asc.data_copy(data, src, count=2048)
+        if update_width:
+            if stripe == 0:
+                u, g, su, sg = asc.GlobalTensor(), asc.GlobalTensor(), asc.GlobalTensor(), asc.GlobalTensor()
+                u.set_global_buffer(update + row * update_width)
+                g.set_global_buffer(gate + row * 4)
+                su.set_global_buffer(static_update + row * update_width)
+                sg.set_global_buffer(static_gate + row * 4)
+                asc.data_copy(data[2048:], u, count=update_width)
+                asc.data_copy_pad(data[2048 + update_width:], g, asc.DataCopyExtParams(1, 8, 0, 0, 0),
+                                  asc.DataCopyPadExtParams(dtype=asc.bfloat16))
+                asc.set_flag(asc.HardEvent.MTE2_MTE3, 0)
+                asc.wait_flag(asc.HardEvent.MTE2_MTE3, 0)
+                asc.data_copy(su, data[2048:], count=update_width)
+                asc.data_copy_pad(sg, data[2048 + update_width:], asc.DataCopyExtParams(1, 8, 0, 0, 0))
         asc.set_flag(asc.HardEvent.MTE2_MTE3, 0)
         asc.wait_flag(asc.HardEvent.MTE2_MTE3, 0)
-        asc.data_copy(su, data[2048:], count=2048)
-        asc.data_copy_pad(sg, data[4096:], asc.DataCopyExtParams(1, 8, 0, 0, 0))
-    asc.set_flag(asc.HardEvent.MTE2_MTE3, 0)
-    asc.wait_flag(asc.HardEvent.MTE2_MTE3, 0)
-    asc.data_copy(dst, data, count=2048)
-    if slot_bytes:
+        asc.data_copy(dst, data, count=2048)
+    else:
+        asc.duplicate(data.reinterpret_cast(asc.int32), 0, count=meta_bytes // 4)
+        asc.set_flag(asc.HardEvent.V_MTE3, 0)
+        asc.wait_flag(asc.HardEvent.V_MTE3, 0)
+        asc.data_copy(dst, data, count=2048)
+        if update_width:
+            if stripe == 0:
+                su, sg = asc.GlobalTensor(), asc.GlobalTensor()
+                su.set_global_buffer(static_update + row * update_width)
+                sg.set_global_buffer(static_gate + row * 4)
+                asc.data_copy(su, data[2048:], count=update_width)
+                asc.data_copy_pad(sg, data[2048 + update_width:], asc.DataCopyExtParams(1, 8, 0, 0, 0))
+    if num_slots:
         if job == 0:
-            inp, out = asc.GlobalTensor(), asc.GlobalTensor()
-            inp.set_global_buffer(slots)
-            out.set_global_buffer(static_slots)
-            indices = buf.get(asc.int64 if slot_bytes == 8 else asc.int32)[8224 // slot_bytes:]
             rows = asc.get_block_num() // 4
+            slot_type = asc.int64 if slot_bytes == 8 else asc.int32
+            slot_step = 1024 // slot_bytes
+            base_off = meta_bytes // slot_bytes
+            inp0, inp1, inp2, out = asc.GlobalTensor(), asc.GlobalTensor(), asc.GlobalTensor(), asc.GlobalTensor()
+            inp0.set_global_buffer(s0)
+            if num_slots >= 2:
+                inp1.set_global_buffer(s1)
+            if num_slots >= 3:
+                inp2.set_global_buffer(s2)
+            idx0 = buf.get(slot_type)[base_off:]
             for i in asc.range(rows):
-                indices.set_value(i, inp.get_value(i * slot_stride))
+                if i < actual_rows:
+                    idx0.set_value(i, inp0.get_value(i * stride0))
+                else:
+                    idx0.set_value(i, (i * 0 - 1).cast(slot_type))
+            if num_slots >= 2:
+                idx1 = buf.get(slot_type)[base_off + slot_step:]
+                for i in asc.range(rows):
+                    if i < actual_rows:
+                        idx1.set_value(i, inp1.get_value(i * stride1))
+                    else:
+                        idx1.set_value(i, (i * 0 - 1).cast(slot_type))
+            if num_slots >= 3:
+                idx2 = buf.get(slot_type)[base_off + 2 * slot_step:]
+                for i in asc.range(rows):
+                    if i < actual_rows:
+                        idx2.set_value(i, inp2.get_value(i * stride2))
+                    else:
+                        idx2.set_value(i, (i * 0 - 1).cast(slot_type))
             asc.set_flag(asc.HardEvent.S_MTE3, 0)
             asc.wait_flag(asc.HardEvent.S_MTE3, 0)
-            asc.data_copy_pad(out, indices, asc.DataCopyExtParams(1, rows * slot_bytes, 0, 0, 0))
+            out.set_global_buffer(static_slots)
+            asc.data_copy_pad(out, idx0, asc.DataCopyExtParams(1, rows * slot_bytes, 0, 0, 0))
+            if num_slots >= 2:
+                out.set_global_buffer(static_slots + rows)
+                asc.data_copy_pad(out,
+                                  buf.get(slot_type)[base_off + slot_step:],
+                                  asc.DataCopyExtParams(1, rows * slot_bytes, 0, 0, 0))
+            if num_slots >= 3:
+                out.set_global_buffer(static_slots + 2 * rows)
+                asc.data_copy_pad(out,
+                                  buf.get(slot_type)[base_off + 2 * slot_step:],
+                                  asc.DataCopyExtParams(1, rows * slot_bytes, 0, 0, 0))
 
 
 @lru_cache(maxsize=4)
@@ -82,6 +135,7 @@ def _stage_state(hidden: asc.GlobalAddress, conv: asc.GlobalAddress, state: asc.
     ds.set_global_buffer(dest_state + job * 4096)
     pipe = asc.TPipe()
     buf = asc.TBuf(asc.TPosition.VECCALC)
+    # UB layout (17056 B): fp32 raw state stripe (4096 = 16384 B) + bf16[8192:] conv(256) + hidden(64) + i64 counter.
     pipe.init_buffer(buf, 17056)
     raw = buf.get(asc.float32)
     values = buf.get(asc.bfloat16)[8192:]
@@ -161,6 +215,7 @@ def _copy_pages(cache: asc.GlobalAddress, slots: asc.GlobalAddress, backup: asc.
     saved.set_global_buffer(backup + (sample * rows + row) * width + col)
     pipe = asc.TPipe()
     buf = asc.TBuf(asc.TPosition.VECCALC)
+    # UB layout (8192 B for fp32, 4096 B for bf16): 2048-elem page backup/restore tile.
     pipe.init_buffer(buf, 8192 if wide else 4096)
     dtype = asc.float32 if wide else asc.bfloat16
     data = buf.get(dtype)
@@ -198,33 +253,68 @@ def copy_state_pages(cache, slots, backup=None):
     return backup
 
 
-def replay_tail(layer, forward, base, update, gates, *, slots=None, state_pages=()):
+_GRAPH_BUCKETS = (1, 2, 4, 8, 12, 16, 24, 32, 48, 64)
+
+
+def _graph_bucket(rows):
+    for bucket in _GRAPH_BUCKETS:
+        if rows <= bucket:
+            return bucket
+    return rows
+
+
+def replay_tail(layer, forward, base, update=None, gates=None, *, slots=None, state_pages=(), bucketed=False):
     # Each entry is private to a generation stream. The following decoder layer
     # consumes the captured output before this layer reuses its static buffers.
+    # When bucketed=True, pad intermediate batch sizes up to a small bucket set to
+    # avoid multi-second cold graph captures on staggered concurrent requests.
+    actual = base.size(0)
+    bucket = _graph_bucket(actual) if bucketed else actual
+    has_update = update is not None
+    update_width = update.size(-1) if has_update else 0
+    multi_slots = isinstance(slots, tuple)
+    slot_list = slots if multi_slots else (() if slots is None else (slots, ))
+    num_slots = len(slot_list)
+    slot_dtype = None if not num_slots else slot_list[0].dtype
     caller = torch.npu.current_stream(base.device)
-    key = (caller.stream_id, base.size(0), None if slots is None else slots.dtype,
+    key = (forward, caller.stream_id, bucket, update_width, slot_dtype, num_slots,
            tuple(p.data_ptr() for p in state_pages))
     entries = getattr(layer, "pyasc_decode_graphs", None)
     if entries is None:
         entries = layer.pyasc_decode_graphs = {}
     entry = entries.get(key)
-    inputs = (base, update, gates)
+    inputs = (base, update, gates) if has_update else (base, )
     if entry is None:
-        static = tuple(torch.empty_like(t, memory_format=torch.contiguous_format) for t in inputs)
-        if slots is not None:
-            static += (slots.new_empty(len(slots)), )
+        static = tuple(t.new_empty((bucket, *t.shape[1:])) for t in inputs)
+        if multi_slots:
+            static += (slot_list[0].new_empty((num_slots, bucket)), )
+        elif num_slots == 1:
+            static += (slot_list[0].new_empty(bucket), )
     else:
         static = entry[1]
-    src, dst = (gates, static[2]) if slots is None else (slots, static[3])
-    launch(_stage,
-           base.size(0) * 4, (*inputs, *static[:3], src, dst), (0 if slots is None else slots.element_size(), ),
-           dimensions=(src.stride(0), ))
+    static_slots = None if not num_slots else static[-1]
+    stage_in = (base, update, gates) if has_update else (base, base, base)
+    stage_st = static[:3] if has_update else (static[0], static[0], static[0])
+    s0 = stage_in[2] if num_slots == 0 else slot_list[0]
+    s1 = s0 if num_slots < 2 else slot_list[1]
+    s2 = s0 if num_slots < 3 else slot_list[2]
+    dst = stage_st[2] if not num_slots else static_slots
+    launch(_stage, bucket * 4, (*stage_in, *stage_st, s0, s1, s2, dst),
+           (update_width, 0 if not num_slots else slot_list[0].element_size(), num_slots),
+           dimensions=(actual, s0.stride(0), s1.stride(0), s2.stride(0)))
     if entry is None:
         with _capture_lock:
             stream = _capture_stream(base.device)
             # The first warmup writes recurrent pages. Preserve the live requests'
             # state across capture so the following replay advances them exactly once.
-            saved = [copy_state_pages(page, static[3]) for page in state_pages]
+            if multi_slots:
+                pages_per = max(1, len(state_pages) // num_slots)
+                saved = [(page, static_slots[i // pages_per, :actual],
+                          copy_state_pages(page, static_slots[i // pages_per, :actual]))
+                         for i, page in enumerate(state_pages)]
+            else:
+                live_slots = None if not num_slots else static_slots[:actual]
+                saved = [(page, live_slots, copy_state_pages(page, live_slots)) for page in state_pages]
             stream.wait_stream(caller)
             try:
                 with torch.npu.stream(stream):
@@ -235,8 +325,13 @@ def replay_tail(layer, forward, base, update, gates, *, slots=None, state_pages=
                     result = forward(layer, *static)
             finally:
                 caller.wait_stream(stream)
-                for page, original in zip(state_pages, saved, strict=True):
-                    copy_state_pages(page, static[3], original)
+                for page, live_s, original in saved:
+                    copy_state_pages(page, live_s, original)
             entry = entries[key] = (graph, static, result, buffers)
     entry[0].replay()
-    return entry[2]
+    result = entry[2]
+    if actual == bucket:
+        return result
+    if isinstance(result, tuple):
+        return tuple(t[:actual] for t in result)
+    return result[:actual]

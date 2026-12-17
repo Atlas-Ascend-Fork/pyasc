@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -14,7 +14,8 @@ import torch
 from asc.runtime import config
 from qwen4_35b_a3b.model.hyper_connection import pack_gate_weights
 from qwen4_35b_a3b.kernels.layers.embedding import token_embedding
-from qwen4_35b_a3b.kernels.layers.hyper_connection import activate_gates, inject_streams, mix_streams, project_gates
+from qwen4_35b_a3b.kernels.layers.hyper_connection import (activate_gates, fused_mix_up, inject_streams, mix_streams,
+                                                           project_gates)
 from qwen4_35b_a3b.kernels.linear.split_projection import k_partitions
 from qwen4_35b_a3b.kernels.layers.group_norm import group_norm, inject_norm
 
@@ -74,6 +75,22 @@ def test_packed_gate_projection(rows):
     torch.testing.assert_close(actual, expected, rtol=0, atol=0)
 
 
+@pytest.mark.parametrize("rows", [1, 4, 8, 16, 32, 48, 64])
+def test_packed_gate_projection_split8(rows):
+    torch.manual_seed(612 + rows)
+    connection = torch.nn.Module()
+    args = dict(bias=False, dtype=torch.bfloat16, device="npu")
+    connection.input_mix_weight_down = torch.nn.Linear(8192, 256, **args)
+    connection.block_inject_weight = torch.nn.Linear(8192, 4, **args)
+    x = torch.randn((rows, 8192), dtype=torch.bfloat16, device="npu")
+    with torch.inference_mode():
+        expected = (torch.nn.functional.silu(connection.input_mix_weight_down(x) / 4),
+                    2 * torch.sigmoid(connection.block_inject_weight(x) / 4))
+        pack_gate_weights(connection)
+        actual = project_gates(connection, x, 8)
+    torch.testing.assert_close(actual, expected, rtol=1e-2, atol=1e-2)
+
+
 @pytest.mark.parametrize("tokens", [1, 4, 17, 235, 1024, 4096])
 def test_per_layer_embedding_gate_and_residual(tokens):
     from qwen4_35b_a3b.kernels.layers.ple_gate import add_residual, gate_table, gate_values
@@ -93,3 +110,16 @@ def test_per_layer_embedding_gate_and_residual(tokens):
         expected = (gate, normalized) if pad is None else (gate * pad[:, None], normalized * pad[:, None])
         torch.testing.assert_close((a, b), expected, atol=0, rtol=0)
     torch.testing.assert_close(add_residual(q, gate, k), q + (gate + k), atol=0, rtol=0)
+
+
+@pytest.mark.parametrize("rows", [256, 257, 300, 1025, 3073])
+def test_fused_mix_up_matches_separate(rows):
+    from qwen4_35b_a3b.kernels.linear.cube_tile import prefill_projection
+
+    torch.manual_seed(773 + rows)
+    low = torch.randn((rows, 256), dtype=torch.bfloat16, device="npu") * 0.2
+    normed = torch.randn((rows, 8192), dtype=torch.bfloat16, device="npu") * 0.2
+    weight_up = torch.randn((8192, 256), dtype=torch.bfloat16, device="npu") * 0.1
+    expected = mix_streams(normed, prefill_projection(low, weight_up))
+    actual = fused_mix_up(normed, low, weight_up)
+    torch.testing.assert_close(actual, expected, rtol=0, atol=0)

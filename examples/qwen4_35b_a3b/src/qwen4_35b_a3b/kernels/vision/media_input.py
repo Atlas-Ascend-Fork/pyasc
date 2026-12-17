@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -41,6 +41,7 @@ def _media_rows(ids: asc.GlobalAddress, embeddings: asc.GlobalAddress, table: as
     si.set_global_buffer(sine + row * 64)
     pipe = asc.TPipe()
     buf = asc.TBuf(asc.TPosition.VECCALC)
+    # UB layout (6144 B, +32 B if save_ids): bf16 data(2048 emb)/axes(3x128 MRoPE)/phase(128) + i32 index[1280:] (128).
     pipe.init_buffer(buf, 6176 if save_ids else 6144)
     data = buf.get(asc.bfloat16)
     axes = data[2048:]
@@ -127,6 +128,7 @@ def _media_ranks(mask: asc.GlobalAddress, indices: asc.GlobalAddress, sums: asc.
     counts.set_global_buffer(sums + tile * 8)
     pipe = asc.TPipe()
     buf = asc.TBuf(asc.TPosition.VECCALC)
+    # UB layout (672 B; 128-token mask tile): u8 flags(128 B) + i32 ranks[32:] (128 ranks + 1 total = 544 B).
     pipe.init_buffer(buf, 672)
     flags = buf.get(asc.uint8)
     ranks = buf.get(asc.int32)[32:]
@@ -178,6 +180,7 @@ def _merge_rows(ids: asc.GlobalAddress, weight: asc.GlobalAddress, features: asc
         dst.set_global_buffer(output + row * 2048)
         pipe = asc.TPipe()
         buf = asc.TBuf(asc.TPosition.VECCALC)
+        # UB layout (4096 B): single 2048-bf16 text embedding or visual feature row.
         pipe.init_buffer(buf, 4096)
         vec = buf.get(asc.bfloat16)
         if take_text:

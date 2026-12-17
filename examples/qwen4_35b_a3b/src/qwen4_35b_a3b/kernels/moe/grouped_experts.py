@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -148,6 +148,6 @@ def expert_grouped(x, weights, ends, base_m=128, base_n=128, base_k=64):
             raise RuntimeError(f"no tiling for grouped projection {(n, k, base_m, step_n, step_k)}") from None
         ws = _workspace(x.device, current)
         n_tiles = (n + step_n - 1) // step_n
-        _launch_cube(_grouped_flat_cube, 28, (x, weights, ends, out), tiling, blob, ws, experts, current,
+        _launch_cube(_grouped_flat_cube, 28, (x, weights, ends, out), tiling, blob, ws, experts,
                      dimensions=(base_m, step_n, n, k, n_tiles))
     return out

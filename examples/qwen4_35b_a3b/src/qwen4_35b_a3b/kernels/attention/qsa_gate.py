@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -35,6 +35,7 @@ def _output_gate_one(context: asc.GlobalAddress, gate: asc.GlobalAddress, dest: 
     output.set_global_buffer(dest + row // length * dest_batch + row % length * 4096 + group * 1024)
     pipe = asc.TPipe()
     buf = asc.TBuf(asc.TPosition.VECCALC)
+    # UB layout (12288 B; 4 heads x 256 = 1024 elems): fp32 x/ones (8192 B), bf16 raw/data (4096 B).
     pipe.init_buffer(buf, 12288)
     x = buf.get(asc.float32)
     ones = x[1024:]
@@ -103,6 +104,8 @@ def _output_gate_rows(context: asc.GlobalAddress, gate: asc.GlobalAddress, dest:
     dg.set_global_buffer(dest)
     pipe = asc.TPipe()
     scratch = asc.TBuf(asc.TPosition.VECCALC)
+    # UB scratch (8192 B = 2x1024 fp32); 4-deep queues hold full token (16x256=4096 bf16):
+    # inbox = context+gate (8192 bf16 = 16384 B), outbox = gated context (4096 bf16 = 8192 B).
     pipe.init_buffer(scratch, 8192)
     x = scratch.get(asc.float32)
     inbox = asc.TQue(asc.TPosition.VECIN, 1)

@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -11,7 +11,7 @@ import torch
 
 from asc.runtime import config
 from qwen4_35b_a3b.kernels.linear.routed_projection import project_shared
-from qwen4_35b_a3b.kernels.linear.stream_linear import plan_for, span_for, stream_linear
+from qwen4_35b_a3b.kernels.linear.stream_linear import _column_span, plan_for, stream_linear
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -38,8 +38,6 @@ def check_output(got, ref64, absum, k, label):
     bound = ulp + absum * k * 2**-20 + 1e-30
     over = (err > bound).sum().item()
     assert over == 0, f"{label}: {over} elements above the FP32 accumulation bound"
-    within_1ulp = (err <= ulp + 1e-30).sum().item() / ref64.numel()
-    print(f"  {label}: within-1-ulp fraction {within_1ulp:.7f}")
 
 
 @pytest.mark.parametrize("n,k,m", SHAPES)
@@ -50,10 +48,17 @@ def test_stream_linear_matches_fp64(n, k, m):
     got = stream_linear(x, weight)
     ref64, absum = reference(x, weight)
     check_output(got, ref64, absum, k, f"N={n} K={k} M={m}")
-    old = project_shared(x, weight)
-    identical = (old == got).sum().item() / got.numel()
-    print(f"  N={n} K={k} M={m}: bit-exact vs project_shared fraction {identical:.7f}")
-    assert torch.equal(got, old)
+    assert torch.equal(got, project_shared(x, weight))
+
+
+@pytest.mark.parametrize("rows", [1, 8, 16])
+def test_packed_delta_projection_keeps_last_64_columns(rows):
+    torch.manual_seed(12352 + rows)
+    weight = torch.randn(12352, 2048, device="npu", dtype=torch.bfloat16)
+    x = weight.new_empty((rows, 2048)).normal_()
+    got = stream_linear(x, weight)
+    expected = torch.nn.functional.linear(x, weight)
+    assert torch.equal(got, expected)
 
 
 @pytest.mark.parametrize("m", [1, 16, 32])
@@ -72,16 +77,14 @@ def test_stream_linear_language_model_head(m):
     err = (got.float() - ref).abs()
     bound = ref.abs() * 2**-7 + absum * k * 2**-20 + 1e-30
     assert bool((err <= bound).all())
-    old = project_shared(x, weight)
-    print(f"  N={n} K={k} M={m}: bit-exact vs project_shared fraction {(old == got).sum().item() / got.numel():.7f}")
-    assert torch.equal(got, old)
-    del weight, x, got, ref, absum, err, bound, old
+    assert torch.equal(got, project_shared(x, weight))
+    del weight, x, got, ref, absum, err, bound
     torch.npu.empty_cache()
 
 
 def test_stream_linear_plan_and_limits():
     for n, k in [(12288, 2048), (640, 2048), (248320, 2048), (256, 8192), (8192, 256)]:
-        span = span_for(n)
+        span = _column_span(n)
         assert span % 16 == 0 and -(-n // span) <= 28
         assert len(plan_for(n, k, 1)) == 4
     torch.manual_seed(99)

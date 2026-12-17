@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -19,10 +19,15 @@ from transformers.models.qwen4_moe.modeling_qwen4_moe import (
     eager_attention_forward,
 )
 
-from qwen4_35b_a3b.model.indexer import grouped_attention, install_attention, short_context_indices, unpadded_selection_mask, visible_keys
+from qwen4_35b_a3b.model.indexer import (
+    grouped_attention,
+    install_attention,
+    short_context_indices,
+    unpadded_selection_mask,
+    visible_keys,
+)
 from qwen4_35b_a3b.kernels.attention.rotary import rotate_qk
 from qwen4_35b_a3b.kernels.attention.qsa_gate import gate_output
-from qwen4_35b_a3b.kernels.attention.qsa_mask import group_mask
 from qwen4_35b_a3b.kernels.deltanet.triangular import solve
 
 
@@ -48,21 +53,6 @@ def test_tiled_qsa_softmax_keeps_per_query_mask(keys):
     mask[0, :, 16] = torch.finfo(scores.dtype).min
     expected = masked_softmax(scores, mask, 0.0625)
     torch.testing.assert_close(vision_softmax(scores, 0.0625, mask), expected, rtol=0, atol=0)
-
-
-@pytest.mark.parametrize("length", [2049, 4096, 4097, 8191, 8192])
-def test_pyasc_decode_group_mask(length):
-    config.set_platform(config.Backend.NPU, device_id=0)
-    torch.manual_seed(173)
-    complete = length // 4
-    selected = torch.stack([torch.randperm(complete)[:512] for _ in range(3)])[:, None]
-    counts = torch.arange(length + 1, dtype=torch.int64).expand(3, -1)
-    expected = torch.full((3, 1, (length + 3) // 4), torch.finfo(torch.bfloat16).min, dtype=torch.bfloat16)
-    expected.scatter_(2, selected, 0)
-    if length % 4:
-        expected[..., -1] = 0
-    actual = group_mask(selected.npu(), counts.npu()).cpu()
-    torch.testing.assert_close(actual, expected.repeat_interleave(4, dim=-1)[..., :length], rtol=0, atol=0)
 
 
 @pytest.mark.parametrize("length,queries", [(2049, 1), (2055, 15), (4099, 1), (4096, 512), (8192, 17), (8200, 17),
@@ -91,7 +81,7 @@ def test_qsa_selection_mask_including_tied_scores(length, queries):
         torch.testing.assert_close(actual, expected[:, :split], rtol=0, atol=0)
 
 
-@pytest.mark.parametrize("length,queries", [(65, 65), (2048, 63), (2059, 2059), (4099, 1)])
+@pytest.mark.parametrize("length,queries", [(65, 65), (2048, 63), (2059, 2059), (4099, 1), (32771, 17)])
 def test_left_padded_qsa_masks(length, queries):
     from qwen4_35b_a3b.kernels.attention.qsa_mask import causal_mask, select_mask
 
@@ -399,6 +389,16 @@ def test_prefill_solve_matches_reference_bits(systems):
     rhs = torch.randn(systems, 128, 64, device="npu").transpose(-1, -2)
     expected = torch.linalg.solve_triangular(a, rhs, upper=False, unitriangular=True)
     torch.testing.assert_close(solve(a, rhs), expected, rtol=0, atol=0)
+
+
+def test_paired_prefill_solve_matches_reference_bits():
+    # A single short prompt already has 32 systems. scale_pair returns a transposed view.
+    config.set_platform(config.Backend.NPU, device_id=0)
+    torch.manual_seed(73)
+    a = (torch.randn(1, 32, 1, 64, 64, device="npu") * 0.02).transpose(-1, -2)
+    values, keys = (torch.randn(1, 32, 1, 64, 128, device="npu") for _ in range(2))
+    expected = tuple(torch.linalg.solve_triangular(a, x, upper=False, unitriangular=True) for x in (values, keys))
+    torch.testing.assert_close(solve(a, values, keys), expected, rtol=0, atol=0)
 
 
 @torch.inference_mode()

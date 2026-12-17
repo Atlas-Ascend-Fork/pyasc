@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -171,9 +171,10 @@ def test_direct_cube_routes(fan, n, k):
             torch.testing.assert_close(actual[route], expected, rtol=0, atol=0)
 
 
-@pytest.mark.parametrize("tokens", [1, 2, 3, 4])
+@pytest.mark.parametrize("tokens", range(1, 9))
 def test_joint_decode_experts(tokens):
     from qwen4_35b_a3b.kernels.linear.routed_projection import project_routes, project_shared
+    from qwen4_35b_a3b.kernels.moe.expert_gemv import expert_routes
 
     torch.manual_seed(213)
     ids = torch.randint(0, 12, (tokens, 8), dtype=torch.int64, device="npu")
@@ -183,7 +184,7 @@ def test_joint_decode_experts(tokens):
     weight = torch.randn(12, 2048, 512, dtype=torch.bfloat16, device="npu")
     shared_weight = torch.randn_like(weight[0])
     active = swiglu(gate, up, shared=shared)
-    result = project_routes(active, weight, ids, 1, shared=shared_weight)
+    result = expert_routes(active, weight, ids, 1, shared=shared_weight)
     routed = project_routes(swiglu(gate, up), weight, ids, 1)
     separate = project_shared(swiglu(shared[:, :512], shared[:, 512:1024]), shared_weight)
     torch.testing.assert_close(result[:ids.numel()], routed, rtol=0, atol=0)
@@ -228,3 +229,121 @@ def test_irregular_group_norm(tokens):
     normalized = rows * torch.rsqrt(rows.square().mean(-1, keepdim=True) + 1e-6)
     expected = (normalized.reshape_as(x) * scales).bfloat16()
     torch.testing.assert_close(group_norm(x, scales, 1e-6), expected, rtol=0, atol=0)
+
+
+@pytest.mark.parametrize("n_dim,k_dim", [(1024, 2048), (2048, 512)])
+def test_tiled_gate_up_matches_grouped_cube_for_gate_up_and_down(n_dim, k_dim):
+    from qwen4_35b_a3b.kernels.linear.routed_projection import _grouped_cube, _project
+    from qwen4_35b_a3b.kernels.moe.tiled_gate_up import tiled_gate_up
+
+    torch.manual_seed(401 + n_dim)
+    counts = torch.full((256, ), 16, dtype=torch.int32, device="npu")
+    special = [0, 1, 7, 15, 16, 17, 63, 64, 128, 129, 255, 256, 257, 320]
+    for i, c in enumerate(special):
+        counts[i] = c
+    ends = counts.cumsum(0).int()
+    rows = int(ends[-1].item())
+    x = torch.randn((rows, k_dim), dtype=torch.bfloat16, device="npu") * 0.05
+    w = torch.randn((256, n_dim, k_dim), dtype=torch.bfloat16, device="npu") * 0.05
+    ref = _project(_grouped_cube, x, w, ends, rows, 256, 1, 256)
+    got = tiled_gate_up(x, w, ends)
+    torch.testing.assert_close(got, ref, rtol=0, atol=0)
+
+
+@pytest.mark.parametrize("rows", [256, 257, 1024])
+@pytest.mark.parametrize("n_dim,k_dim", [(64, 2048), (128, 2048), (272, 8192), (1280, 2048), (2048, 512), (9856, 2048)])
+def test_prefill_projection_matches_linear_across_n_tiles(rows, n_dim, k_dim):
+    from qwen4_35b_a3b.kernels.linear.cube_tile import prefill_projection
+
+    torch.manual_seed(509 + rows + n_dim)
+    x = torch.randn((rows, k_dim), dtype=torch.bfloat16, device="npu") * 0.05
+    w = torch.randn((n_dim, k_dim), dtype=torch.bfloat16, device="npu") * 0.05
+    got = prefill_projection(x, w)
+    ref = F.linear(x, w)
+    torch.testing.assert_close(got, ref, rtol=1e-2, atol=2e-3)
+
+
+@pytest.mark.parametrize("rows", [1, 16, 32, 48, 64])
+@pytest.mark.parametrize("n_dim,k_dim", [(1408, 2048), (2048, 2048), (2048, 4096), (8192, 256), (9856, 2048)])
+def test_balanced_decode_projections_match_linear(rows, n_dim, k_dim):
+    from qwen4_35b_a3b.kernels.linear.cube_tile import dense_projection
+
+    torch.manual_seed(613 + rows + n_dim)
+    x = torch.randn((rows, k_dim), dtype=torch.bfloat16, device="npu") * 0.05
+    w = torch.randn((n_dim, k_dim), dtype=torch.bfloat16, device="npu") * 0.05
+    got = dense_projection(x, w)
+    ref = F.linear(x, w)
+    torch.testing.assert_close(got, ref, rtol=1e-2, atol=2e-3)
+
+
+@pytest.mark.parametrize("batch", [48, 64])
+def test_moe_forward_grouped_decode_batch48_64(batch):
+    from qwen4_35b_a3b.kernels.moe.moe_forward import moe_forward
+
+    torch.manual_seed(719 + batch)
+    x = torch.randn((batch, 2048), dtype=torch.bfloat16, device="npu") * 0.1
+    packed = torch.randn((1408, 2048), dtype=torch.bfloat16, device="npu") * 0.05
+    shared_down = torch.randn((2048, 512), dtype=torch.bfloat16, device="npu") * 0.05
+    w13 = torch.randn((256, 1024, 2048), dtype=torch.bfloat16, device="npu") * 0.05
+    w2 = torch.randn((256, 2048, 512), dtype=torch.bfloat16, device="npu") * 0.05
+    got = moe_forward(x, packed, shared_down, w13, w2, True)
+    proj = F.linear(x, packed)
+    probs = F.softmax(proj[:, 1024:1280].float(), dim=-1)
+    vals, ids = torch.topk(probs, 8, dim=-1)
+    vals = (vals / vals.sum(dim=-1, keepdim=True)).to(torch.bfloat16)
+    sh = F.linear(F.silu(proj[:, :512]) * proj[:, 512:1024], shared_down)
+    sh = sh * torch.sigmoid(proj[:, 1280:1281].float()).to(torch.bfloat16)
+    ref = torch.zeros_like(x)
+    for tok in range(batch):
+        acc = torch.zeros(2048, dtype=torch.bfloat16, device="npu")
+        for slot in torch.argsort(ids[tok]):
+            e = int(ids[tok, slot])
+            gu = F.linear(x[tok:tok + 1], w13[e])
+            act = F.silu(gu[:, :512]) * gu[:, 512:]
+            acc = acc + F.linear(act, w2[e])[0] * vals[tok, slot]
+        ref[tok] = acc + sh[tok]
+    torch.testing.assert_close(got, ref, rtol=2e-2, atol=2e-2)
+
+
+@pytest.mark.parametrize("rows", [112, 257, 1025, 3073])
+def test_select_experts_persistent_mixed_row_counts(rows):
+    from qwen4_35b_a3b.kernels.moe.expert_router import _expert_ids, _select, select_experts
+    from qwen4_35b_a3b.kernels.runtime.launch import launch, stream_id
+
+    torch.manual_seed(911 + rows)
+    full = torch.randn((rows, 1408), dtype=torch.bfloat16, device="npu")
+    logits = full[:, 1024:1280]
+    weights, ids = select_experts(logits, True)
+    ref_w = logits.new_empty((rows, 8))
+    ref_i = torch.empty((rows, 8), device="npu", dtype=torch.int64)
+    launch(_select, rows, (logits, _expert_ids(logits.device, stream_id(logits.device)), ref_w, ref_i),
+           (logits.stride(0), True))
+    torch.testing.assert_close(ids, ref_i, rtol=0, atol=0)
+    torch.testing.assert_close(weights, ref_w, rtol=0, atol=0)
+
+
+@pytest.mark.parametrize("batch", [17, 25, 32, 64])
+def test_grouped_decode_skewed_hot_experts(batch):
+    from qwen4_35b_a3b.kernels.moe.decode_experts import grouped_decode
+
+    torch.manual_seed(1031 + batch)
+    x = torch.randn((batch, 2048), dtype=torch.bfloat16, device="npu") * 0.1
+    # All tokens pick the exact same 8 experts so every active expert exceeds the 16-row tile limit.
+    ids = torch.arange(8, dtype=torch.int64, device="npu").unsqueeze(0).expand(batch, 8).contiguous()
+    weights = torch.full((batch, 8), 0.125, dtype=torch.bfloat16, device="npu")
+    w13 = torch.randn((256, 1024, 2048), dtype=torch.bfloat16, device="npu") * 0.05
+    w2 = torch.randn((256, 2048, 512), dtype=torch.bfloat16, device="npu") * 0.05
+    shared_down = torch.randn((2048, 512), dtype=torch.bfloat16, device="npu") * 0.05
+    projected = torch.randn((batch, 1408), dtype=torch.bfloat16, device="npu") * 0.05
+    got = grouped_decode(x, ids, weights, w13, w2, shared_down, projected)
+    sh = F.linear(F.silu(projected[:, :512]) * projected[:, 512:1024], shared_down)
+    sh = sh * torch.sigmoid(projected[:, 1280:1281].float()).to(torch.bfloat16)
+    ref = torch.zeros_like(x)
+    for tok in range(batch):
+        acc = torch.zeros(2048, dtype=torch.bfloat16, device="npu")
+        for e in range(8):
+            gu = F.linear(x[tok:tok + 1], w13[e])
+            act = F.silu(gu[:, :512]) * gu[:, 512:]
+            acc = acc + F.linear(act, w2[e])[0] * weights[tok, e]
+        ref[tok] = acc + sh[tok]
+    torch.testing.assert_close(got, ref, rtol=2e-2, atol=2e-2)

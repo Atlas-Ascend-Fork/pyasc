@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -35,6 +35,22 @@ def one_row(call, *args, **kwargs):
 
 def same(expected, actual):
     assert all(torch.equal(a, b) for a, b in zip(expected, actual))
+
+
+@pytest.mark.parametrize("tokens,masked", [(1, False), (2, False), (4, False), (8, False), (9, False), (4, True)])
+def test_normalized_gate_matches_separate_kernels(tokens, masked):
+    torch.manual_seed(41 + tokens)
+    query = torch.randn(tokens, 8192, device="npu", dtype=torch.bfloat16)
+    key, value = torch.randn(tokens, 10240, device="npu", dtype=torch.bfloat16).split((8192, 2048), dim=-1)
+    qnorm, knorm, conv = [
+        SimpleNamespace(pyasc_scale=torch.randn(8192, device="npu"), eps=eps) for eps in (1e-6, 1e-5, 1e-6)
+    ]
+    table = ple_gate.gate_table(query.device)
+    mask = torch.arange(tokens, device="npu") % 2 == 0 if masked else None
+    q = ple_gate.group_norm(query, qnorm.pyasc_scale, qnorm.eps)
+    k = ple_gate.group_norm(key, knorm.pyasc_scale, knorm.eps)
+    expected = ple_gate.gate_values(q, k, value, table, conv, mask.long() if masked else None)
+    same(expected, ple_gate.normalized_gate_values(query, key, value, table, qnorm, knorm, conv, mask))
 
 
 # One token count per reduction family above the row-kernel threshold, masked on two of them.

@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -212,11 +212,10 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             self.close_connection = True
         tokens, text = [], ""
-        base = {
-            "id": ident, "object":
-            ("chat.completion.chunk" if stream else "chat.completion") if chat else "text_completion", "created":
-            int(time.time()), "model": engine.args.served_model_name
-        }
+        kind = "text_completion"
+        if chat:
+            kind = "chat.completion.chunk" if stream else "chat.completion"
+        base = {"id": ident, "object": kind, "created": int(time.time()), "model": engine.args.served_model_name}
 
         def event(obj):
             self.wfile.write(("data: " + json.dumps(obj, ensure_ascii=False) + "\n\n").encode())
@@ -244,11 +243,12 @@ class Handler(BaseHTTPRequestHandler):
             reason = "stop" if tokens and not req.ignore_eos and tokens[-1] in engine.eos else "length"
             decoded = engine.tokenizer.decode(tokens, skip_special_tokens=True, clean_up_tokenization_spaces=False)
             final = decoded[len(text):] if stream else decoded
-            if chat:
-                piece = {"delta": {"content": final}
-                         } if stream else {"message": {"role": "assistant", "content": final}}
-            else:
+            if not chat:
                 piece = {"text": final}
+            elif stream:
+                piece = {"delta": {"content": final}}
+            else:
+                piece = {"message": {"role": "assistant", "content": final}}
             choice = {"index": 0, **piece, "finish_reason": reason}
             if stream:
                 event({**base, "choices": [choice]})

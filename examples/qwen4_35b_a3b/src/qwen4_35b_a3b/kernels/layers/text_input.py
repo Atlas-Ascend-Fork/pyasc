@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -50,6 +50,7 @@ def _text_rows(
         sin.set_global_buffer(sine + row * 64)
         pipe = asc.TPipe()
         buf = asc.TBuf(asc.TPosition.VECCALC)
+        # UB layout (4352 B): 2048-bf16 token embedding (4096 B) + 128-bf16 RoPE cos/sin pair (256 B).
         pipe.init_buffer(buf, 4352)
         data = buf.get(asc.bfloat16)
         freq = data[2048:]
@@ -88,6 +89,7 @@ def _last_hidden(src: asc.GlobalAddress, dst: asc.GlobalAddress, stride: int):
     out.set_global_buffer(dst + row * 2048)
     pipe = asc.TPipe()
     buf = asc.TBuf(asc.TPosition.VECCALC)
+    # UB layout (4096 B): single 2048-bf16 hidden row for last-token gather.
     pipe.init_buffer(buf, 4096)
     data = buf.get(asc.bfloat16)
     asc.data_copy(data, inp, count=2048)

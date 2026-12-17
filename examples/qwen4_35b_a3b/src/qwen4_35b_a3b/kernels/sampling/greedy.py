@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -27,6 +27,8 @@ def _tile_max(scores: asc.GlobalAddress, candidates: asc.GlobalAddress, width: i
     out.set_global_buffer(candidates + job * 2)
     pipe = asc.TPipe()
     buf = asc.TBuf(asc.TPosition.VECCALC)
+    # UB layout (47104 B; 4096-vocab tile): fp32 data(4096)/other(4096)/tmp(1024)/pair(64),
+    # bf16 raw[18560:] (4096 bf16 = 8192 B), u8 valid[45312:] (512 B = 4096-bit NaN mask).
     pipe.init_buffer(buf, 47104)
     data = buf.get(asc.float32)
     other, tmp, pair = data[4096:], data[8192:], data[9216:]
@@ -60,6 +62,7 @@ def _winner(candidates: asc.GlobalAddress, ids: asc.GlobalAddress, history: asc.
     out.set_global_buffer(ids + row)
     pipe = asc.TPipe()
     buf = asc.TBuf(asc.TPosition.VECCALC)
+    # UB layout (6400 B; up to 512 tile candidates): fp32 pairs(1024)/maxima(256)/tmp(128)/best(64), i64 result[736:].
     pipe.init_buffer(buf, 6400)
     pairs = buf.get(asc.float32)
     maxima, tmp, best = pairs[1024:], pairs[1280:], pairs[1408:]

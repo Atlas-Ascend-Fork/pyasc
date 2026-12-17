@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -26,6 +26,7 @@ def _indices_mask(indices: asc.GlobalAddress, output: asc.GlobalAddress, keys: i
     dst.set_global_buffer(output + row.cast(asc.int64) * keys + col)
     pipe = asc.TPipe()
     buf = asc.TBuf(asc.TPosition.VECCALC)
+    # UB layout (10240 B): bits (4096 i16 = 8192 B; -129 = 0xFF7F = bf16 min) + ids (256 i64/i32 indices = 2048 B).
     pipe.init_buffer(buf, 10240)
     bits = buf.get(asc.int16)
     ids = bits[4096:].reinterpret_cast(src.dtype)
@@ -60,65 +61,6 @@ def indices_mask(indices, keys):
     return out
 
 
-@asc.jit(kernel_type=config.KernelType.AIV_ONLY, omit_ffts_address=True)
-def _mask(index_ptr: asc.GlobalAddress, stop_ptr: asc.GlobalAddress, out_ptr: asc.GlobalAddress,
-          stride: asc.ConstExpr[int], batch: asc.ConstExpr[int], decode: asc.ConstExpr[bool]):
-    row = asc.get_block_idx()
-    indices, ends, output = asc.GlobalTensor(), asc.GlobalTensor(), asc.GlobalTensor()
-    indices.set_global_buffer(index_ptr + row * 512)
-    ends.set_global_buffer(stop_ptr)
-    output.set_global_buffer(out_ptr + row * stride)
-    pipe = asc.TPipe()
-    buf = asc.TBuf(asc.TPosition.VECCALC)
-    pipe.init_buffer(buf, (stride + 16) * 2 + 512 * 16)
-    # A 32-byte prefix absorbs the two scatter writes for each masked (-1) group.
-    raw = buf.get(asc.int64)[(stride + 16) // 4:]
-    loc = buf.get(asc.int32)[(stride + 16) // 2 + 1024:]
-    zeros = buf.get(asc.float32)[(stride + 16) // 2 + 1536:]
-    bits = buf.get(asc.int16)
-    asc.data_copy(raw, indices, count=512)
-    # 0xff7f is the finite BF16 minimum. Reveal each four-token group with two zero words.
-    asc.duplicate(bits, -129, count=stride + 16)
-    asc.duplicate(zeros, 0.0, count=512)
-    asc.set_flag(asc.HardEvent.MTE2_V, 0)
-    asc.wait_flag(asc.HardEvent.MTE2_V, 0)
-    asc.cast(loc, raw, asc.RoundMode.CAST_NONE, count=512)
-    asc.pipe_barrier(asc.PipeID.PIPE_V)
-    asc.muls(loc, loc, 8, count=512)
-    asc.pipe_barrier(asc.PipeID.PIPE_V)
-    asc.adds(loc, loc, 32, count=512)
-    asc.pipe_barrier(asc.PipeID.PIPE_V)
-    asc.scatter(buf.get(asc.float32), zeros, loc.reinterpret_cast(asc.uint32), dst_base=0, count=512)
-    asc.pipe_barrier(asc.PipeID.PIPE_V)
-    asc.adds(loc, loc, 4, count=512)
-    asc.pipe_barrier(asc.PipeID.PIPE_V)
-    asc.scatter(buf.get(asc.float32), zeros, loc.reinterpret_cast(asc.uint32), dst_base=0, count=512)
-    asc.set_flag(asc.HardEvent.V_S, 0)
-    asc.wait_flag(asc.HardEvent.V_S, 0)
-    if decode:
-        stop = ends.get_value(0)
-    else:
-        stop = ends.get_value(row % (asc.get_block_num() // batch))
-    # Only the causal prefix of the last, incomplete group is visible to this query.
-    begin = stop // 4 * 4
-    for pos in range(begin, stop):
-        bits.set_value(16 + pos, 0)
-    asc.set_flag(asc.HardEvent.S_MTE3, 0)
-    asc.wait_flag(asc.HardEvent.S_MTE3, 0)
-    asc.data_copy(output, buf.get(asc.bfloat16)[16:], count=stride)
-
-
-def group_mask(selected, counts):
-    """Expand 512 selected groups per query for an unpadded BF16 QSA request."""
-    batch, queries, _ = selected.shape
-    total = counts.size(-1) - 1
-    stride = 1 << (total - 1).bit_length()
-    out = torch.empty((batch, queries, stride), dtype=torch.bfloat16, device=selected.device)
-    launch(_mask, batch * queries, (selected.contiguous(), counts[0, -queries:], out),
-           (stride, 1 if queries == 1 else batch, queries == 1))
-    return out[..., :total]
-
-
 @lru_cache(maxsize=8)
 def _sort_indices(device, tile):
     labels = torch.arange(tile, dtype=torch.int32)
@@ -133,10 +75,14 @@ _MASKED = float("-inf")
 def _select_mask(scores: asc.GlobalAddress, labels: asc.GlobalAddress, left: asc.GlobalAddress,
                  result: asc.GlobalAddress, queries: int, keys: int, total: int, first: int, query_start: int,
                  rank_pitch: int, tile: asc.ConstExpr[int], padded: asc.ConstExpr[bool], mask_width: asc.ConstExpr[int],
-                 mapped: asc.ConstExpr[bool]):
+                 mapped: asc.ConstExpr[bool], varlen_start: asc.ConstExpr[bool]):
     row = asc.get_block_idx() + first
     stop = query_start + row % queries + 1
     pad = row * 0
+    if varlen_start:
+        starts_g = asc.GlobalTensor()
+        starts_g.set_global_buffer(left)
+        stop = starts_g.get_value(row // queries) + row % queries + 1
     if mapped:
         ranks = asc.GlobalTensor()
         ranks.set_global_buffer(left)
@@ -153,7 +99,9 @@ def _select_mask(scores: asc.GlobalAddress, labels: asc.GlobalAddress, left: asc
     out.set_global_buffer(result + row * total)
     pipe = asc.TPipe()
     buf = asc.TBuf(asc.TPosition.VECCALC)
-    pipe.init_buffer(buf, mask_width * 2 + 40 * tile + 8192)
+    # Eight FP32 tiles up to the sort indices, one index tile, then
+    # 3 x 512 words plus the predicate. Peak at 16K is 184 KiB.
+    pipe.init_buffer(buf, mask_width * 2 + 36 * tile + 8192)
     bits = buf.get(asc.int16)
     data = buf.get(asc.float32)[mask_width // 2:]
     pairs, scratch = data[tile:], data[3 * tile:]
@@ -216,26 +164,30 @@ def _select_mask(scores: asc.GlobalAddress, labels: asc.GlobalAddress, left: asc
 
 def select_mask(scores, total, left_padding=None, query_start=None, layout=None):
     batch, queries, keys = scores.shape
-    query_start = total - queries if query_start is None else query_start
+    varlen_start = isinstance(query_start, torch.Tensor)
+    if varlen_start and (left_padding is not None or layout is not None):
+        raise ValueError("Per-request query_start requires unpadded, unmapped select_mask")
+    q_start_scalar = 0 if varlen_start else (total - queries if query_start is None else query_start)
     if total > 16384:
         from .long_selection import long_selection
-        logical = long_selection(scores, total, query_start, left_padding, layout)
+        logical = long_selection(scores, total, q_start_scalar, left_padding, layout)
         if layout is None:
             return logical
         from .mask_layout import physical_mask
-        return physical_mask(layout, queries, total, query_start, logical)
+        return physical_mask(layout, queries, total, q_start_scalar, logical)
     tile = max(512, 1 << (keys - 1).bit_length())
     output = scores.new_empty((batch, queries, total), dtype=torch.bfloat16)
     indices = _sort_indices(scores.device, tile)
     mask_width = max(8192, 1 << (total - 1).bit_length())
-    aux = (indices if left_padding is None else left_padding) if layout is None else layout.lookup
+    aux = query_start if varlen_start else ((
+        indices if left_padding is None else left_padding) if layout is None else layout.lookup)
     for first in range(0, batch * queries, 65535):
         launch(_select_mask, min(batch * queries - first, 65535), (scores, indices, aux, output),
-               (tile, left_padding is not None, mask_width, layout is not None),
-               dimensions=(queries, keys, total, first, query_start, 0 if layout is None else aux.stride(0)))
+               (tile, left_padding is not None, mask_width, layout is not None, varlen_start),
+               dimensions=(queries, keys, total, first, q_start_scalar, 0 if layout is None else aux.stride(0)))
     if layout is not None:
         from .mask_layout import physical_mask
-        return physical_mask(layout, queries, total, query_start, output)
+        return physical_mask(layout, queries, total, q_start_scalar, output)
     return output
 
 
@@ -253,6 +205,7 @@ def _causal(left: asc.GlobalAddress, result: asc.GlobalAddress, queries: int, ke
     out.set_global_buffer(result + row * keys)
     pipe = asc.TPipe()
     buf = asc.TBuf(asc.TPosition.VECCALC)
+    # UB layout (8192 B = 4096 i16): visible[0..2048) causal mask + prefix[2048..4096) left-pad mask (-129 = bf16 min).
     pipe.init_buffer(buf, 8192)
     visible = buf.get(asc.int16)
     prefix = visible[2048:]

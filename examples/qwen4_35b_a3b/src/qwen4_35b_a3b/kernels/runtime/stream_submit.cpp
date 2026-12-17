@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 The PyAsc Contributors.
+ * Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
  * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -41,7 +41,8 @@ int64_t streamId(int64_t device) { return c10_npu::getCurrentNPUStream(static_ca
 // As with native operators, buffers must be allocated on the launching stream or be
 // registered by their owner with record_stream(); recording here defers every reuse behind an event.
 void submit(
-    uintptr_t function, uint32_t blocks, const std::vector<at::Tensor>& tensors, const std::vector<int32_t>& dimensions)
+    uintptr_t function, uint32_t blocks, const std::vector<at::Tensor>& tensors, const std::vector<int32_t>& dimensions,
+    bool has_tail = false, uintptr_t tail_ptr = 0)
 {
     TORCH_CHECK(function && blocks && blocks <= 65535 && !tensors.empty(), "Invalid PyAsc launch");
     const auto device = tensors.front().device();
@@ -49,12 +50,15 @@ void submit(
     c10::OptionalDeviceGuard guard(device);
     auto stream = c10_npu::getCurrentNPUStream(device.index());
     std::vector<uintptr_t> args;
-    args.reserve(tensors.size() + (dimensions.size() + 1) / 2);
+    args.reserve(tensors.size() + (dimensions.size() + 1) / 2 + (has_tail ? 1 : 0));
     for (const auto& tensor : tensors) {
         TORCH_CHECK(tensor.device() == device, "PyAsc buffers must share a device");
         args.push_back(reinterpret_cast<uintptr_t>(tensor.data_ptr()));
     }
     appendDimensions(args, dimensions);
+    if (has_tail) {
+        args.push_back(tail_ptr);
+    }
     // Flush pending framework submissions to this stream before inserting our launch.
     const auto result = rtKernelLaunch(
         reinterpret_cast<const void*>(function), blocks, args.data(),
@@ -70,7 +74,14 @@ PYBIND11_MODULE(TORCH_EXTENSION_NAME, module)
     module.def("submit", [](uintptr_t function, uint32_t blocks, const std::vector<at::Tensor>& tensors) {
         submit(function, blocks, tensors, {});
     });
-    module.def("submit_with_ints", &submit);
+    module.def(
+        "submit_with_ints",
+        [](uintptr_t function, uint32_t blocks, const std::vector<at::Tensor>& tensors,
+           const std::vector<int32_t>& dimensions) { submit(function, blocks, tensors, dimensions); });
+    module.def(
+        "submit_mix", [](uintptr_t function, uint32_t blocks, const std::vector<at::Tensor>& tensors,
+                         const std::vector<int32_t>& dimensions, bool has_ffts,
+                         uintptr_t ffts_ptr) { submit(function, blocks, tensors, dimensions, has_ffts, ffts_ptr); });
     module.def("stream_id", &streamId);
 }
 #endif

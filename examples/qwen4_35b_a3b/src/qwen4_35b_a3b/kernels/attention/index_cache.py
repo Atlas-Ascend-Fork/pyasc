@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -30,6 +30,7 @@ def _join_index(prefix: asc.GlobalAddress, keys: asc.GlobalAddress, prior: asc.G
     dst.set_global_buffer(joined + row * 128)
     pipe = asc.TPipe()
     buf = asc.TBuf(asc.TPosition.VECCALC)
+    # UB layout (288 B): key (128 bf16 = 256 B) + 3-axis int64 MRoPE coords at i64[32:] (32 B).
     pipe.init_buffer(buf, 288)
     key = buf.get(asc.bfloat16)
     if i < pending:
@@ -93,6 +94,7 @@ def _store(x: asc.GlobalAddress, cos: asc.GlobalAddress, sin: asc.GlobalAddress,
     phase_store.set_global_buffer(phases + (batch * capacity + group) * 128)
     pipe = asc.TPipe()
     buf = asc.TBuf(asc.TPosition.VECCALC)
+    # UB layout (1280 B): 4-token raw key group (4x128 = 512 bf16 = 1024 B) + cos/sin phases (128 bf16 = 256 B).
     pipe.init_buffer(buf, 1280)
     data = buf.get(asc.bfloat16)
     phases_local = data[512:]
@@ -123,6 +125,7 @@ def _clear_bank(bank: asc.GlobalAddress, elements: int):
     dest.set_global_buffer(bank)
     pipe = asc.TPipe()
     buf = asc.TBuf(asc.TPosition.VECCALC)
+    # UB layout (8192 B): 2048-fp32 zero tile reused across strided bank clear.
     pipe.init_buffer(buf, 8192)
     zeros = buf.get(asc.float32)
     asc.duplicate(zeros, 0.0, count=2048)
@@ -198,6 +201,7 @@ def _compact_keys(keys: asc.GlobalAddress, cos: asc.GlobalAddress, sin: asc.Glob
     out.set_global_buffer(dest + job * 256)
     pipe = asc.TPipe()
     buf = asc.TBuf(asc.TPosition.VECCALC)
+    # UB layout (512 B): 128-bf16 key + 64-bf16 cos + 64-bf16 sin = 256 bf16.
     pipe.init_buffer(buf, 512)
     raw = buf.get(asc.bfloat16)
     asc.data_copy(raw, k, count=128)

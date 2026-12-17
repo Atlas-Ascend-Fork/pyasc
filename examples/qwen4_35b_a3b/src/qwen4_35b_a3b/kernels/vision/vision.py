@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -18,7 +18,9 @@ from .vision_gelu import gelu_table, vision_gelu
 from .vision_norm import norm_forward, normalize
 from .vision_position import add_positions, axial_table
 from ..linear.vision_projection import cast_patches, product
-from .vision_rope import merge_visual_heads, pack_visual_heads
+from ..linear.vision_scores import visual_scores
+from .vision_context import pack_value_tiles, visual_context
+from .vision_rope import pack_visual_heads
 from .vision_softmax import vision_softmax
 
 
@@ -38,17 +40,29 @@ def _patch_embed(self, pixels):
 def _attend(packed, cos, sin, segments, length, scaling, output=None):
     # vLLM-Ascend MMEncoderAttention pads 72-wide Qwen heads to 128 and
     # keeps the scaling from the original head size. Each frame attends separately.
-    q, k, v = pack_visual_heads(packed, cos, sin, segments, length)
+    tiled = length >= 1024
+    rotated = pack_visual_heads(packed, cos, sin, segments, length, include_value=not tiled)
+    q, k = rotated[:2]
     _, heads, padded, _ = q.shape
-    q, k, v = (t.view(-1, padded, 128) for t in (q, k, v))
+    q, k = (t.view(-1, padded, 128) for t in (q, k))
+    v = pack_value_tiles(packed, segments, length) if tiled else rotated[2].view(-1, padded, 128)
     if output is None:
         output = packed.new_empty((segments * length, heads * 72))
-    for start in range(0, length, 256):
-        query = q[:, start:min(start + 256, length)]
-        scores = product(query, k).view(segments, heads, query.size(1), padded)
-        prob = vision_softmax(scores, scaling, valid_keys=length).view(segments * heads, query.size(1), padded)
-        context = product(prob, v, transpose_b=False)
-        merge_visual_heads(context, output, length, start)
+    # Four heads by 1024 queries use the same score storage as 16 heads by 256 queries.
+    group, chunk = (4, 1024) if tiled else (len(q), 256)
+    chunk = min(chunk, ((1 << 31) - 1) // (group * ((padded + 255) // 256 * 256)))
+    for first in range(0, len(q), group):
+        active = slice(first, first + group)
+        queries, keys, values = q[active], k[active], v[active]
+        for start in range(0, length, chunk):
+            query = queries[:, start:min(start + chunk, length)]
+            scores = visual_scores(query, keys, channels=72)
+            stride = scores.size(-1)
+            scores = scores.view(-1, len(query) if tiled else heads, query.size(1), stride)
+            prob = vision_softmax(scores, scaling, valid_keys=length, inplace=True)
+            visual_context(prob.view(len(query), query.size(1), stride), values, output, length, start,
+                           first_head=first)
+            del scores, prob
     return output
 
 

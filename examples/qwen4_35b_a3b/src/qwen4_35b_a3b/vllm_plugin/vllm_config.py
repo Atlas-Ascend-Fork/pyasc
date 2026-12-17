@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -20,6 +20,14 @@ class Qwen4CheckpointConfig(Qwen4ExpConfig):
             if isinstance(value, dict):
                 setattr(self, name, {**value, "model_type": model_type})
         super().__post_init__(**kwargs)
+        # AutoConfig needs the released class key, but vLLM rewrites the independently loaded
+        # draft by its instance type, before applying any target hf_overrides.
+        self.model_type = "qwen4_exp_mtp" if self.architectures == ["Qwen4ExpMTP"] else "qwen4_exp"
+
+    def to_dict(self):
+        result = super().to_dict()
+        result["model_type"] = self.model_type
+        return result
 
 
 class Qwen4EngineConfig(Qwen4ExpForConditionalGenerationConfig):

@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -30,6 +30,9 @@ def _vision_gelu(src: asc.GlobalAddress, table: asc.GlobalAddress, dst: asc.Glob
     out.set_global_buffer(dst)
     pipe = asc.TPipe()
     buf = asc.TBuf(asc.TPosition.VECCALC)
+    # UB layout (155648 B = 152 KiB; full 65536-entry BF16 LUT = 131072 B):
+    #   i16 lut[0..65536) + raw(2048) + result(2048); fp32 values[34816:] (2048); i32 offsets[36864:] (2048).
+    # +32768 maps signed int16 [-32768..32767] to LUT index [0..65535]; *2 converts index to 2-byte gather offset.
     pipe.init_buffer(buf, 155648)
     lut = buf.get(asc.int16)
     raw, result = lut[65536:], lut[67584:]

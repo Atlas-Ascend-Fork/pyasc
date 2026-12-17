@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -33,6 +33,7 @@ def _penalty_history(slots: asc.GlobalAddress, tokens: asc.GlobalAddress, prompt
     total = prefill.get_value(0).cast(asc.int32)
     pipe = asc.TPipe()
     buf = asc.TBuf(asc.TPosition.VECCALC)
+    # UB layout (20480 B = 5120 i32): hist(4096 vocab slice counts) + bitmap(128 u32 = 4096b) + ids(512 token chunk).
     pipe.init_buffer(buf, 20480)
     hist = buf.get(asc.int32)
     bitmap, ids = hist[4096:], hist[4224:]

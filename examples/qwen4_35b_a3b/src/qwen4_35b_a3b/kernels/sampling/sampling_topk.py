@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -35,6 +35,7 @@ def _count_equal(scores: asc.GlobalAddress, ranks: asc.GlobalAddress, mapping: a
     cutoff = thresholds.get_value(0)
     pipe = asc.TPipe()
     buf = asc.TBuf(asc.TPosition.VECCALC)
+    # UB layout (16640 B; 1024-vocab tile): fp32 x/bound/zero/total(4x1024 = 16384 B) + u8 flags[16384:] (256 B).
     pipe.init_buffer(buf, 16640)
     x = buf.get(asc.float32)
     bound, zero, total = x[1024:], x[2048:], x[3072:]
@@ -75,6 +76,7 @@ def _compact_nucleus(ranks: asc.GlobalAddress, counts: asc.GlobalAddress, mappin
     out.set_global_buffer(cuts + row * 2)
     pipe = asc.TPipe()
     buf = asc.TBuf(asc.TPosition.VECCALC)
+    # UB layout (8192 B = 2048 fp32): top-32 x(64), weights(64), tie counts numbers(640), scratch(640), result.
     pipe.init_buffer(buf, 8192)
     x = buf.get(asc.float32)
     weights, numbers, scratch, result = x[64:], x[128:], x[768:], x[1408:]

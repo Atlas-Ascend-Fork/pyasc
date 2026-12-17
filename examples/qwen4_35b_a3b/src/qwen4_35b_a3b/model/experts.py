@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -77,6 +77,8 @@ def block_forward(self, hidden_states):
 
 def install_experts(block):
     shared = block.shared_expert
+    # Pack [shared_gate(512), shared_up(512), router_gate(256), shared_expert_gate(1)] = 1281 rows,
+    # zero-padded to 1296 (next multiple of 16 for Cube alignment).
     packed = shared.gate_proj.weight.new_zeros((1296, 2048))
     params = (shared.gate_proj.weight, shared.up_proj.weight, block.gate.weight, block.shared_expert_gate.weight)
     with torch.no_grad():

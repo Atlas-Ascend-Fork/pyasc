@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -17,6 +17,7 @@ from qwen4_35b_a3b.kernels.linear import routed_projection
 from qwen4_35b_a3b.kernels.linear.routed_projection import project_grouped
 from qwen4_35b_a3b.kernels.moe.grouped_experts import expert_grouped
 from qwen4_35b_a3b.kernels.moe.routed_dispatch import dispatch
+from qwen4_35b_a3b.kernels.moe.tiled_gate_up import tiled_gate_up
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -127,3 +128,21 @@ def test_expert_grouped_empty_input():
     ends = torch.zeros(257, dtype=torch.int32).npu()
     out = expert_grouped(x, weights, ends)
     assert out.shape == (0, 256)
+
+
+@pytest.mark.parametrize("rows", [4096, 65536])
+def test_tiled_gate_up_handles_skew_and_single_row_tails(rows):
+    torch.manual_seed(213)
+    counts = torch.zeros(256, dtype=torch.int32)
+    counts[[0, 4, 19, 203]] = torch.tensor([1, 127, 128, 129], dtype=torch.int32)
+    counts[-1] = rows - int(counts.sum())
+    ends = counts.cumsum(0, dtype=torch.int32).npu()
+    x = torch.randn(rows, 128, dtype=torch.bfloat16, device="npu")
+    weights = torch.randn(256, 256, 128, dtype=x.dtype, device=x.device)
+    actual = tiled_gate_up(x, weights, ends)
+    first = 0
+    for expert in (0, 4, 19, 203, 255):
+        stop = first + int(counts[expert])
+        expected = x[first:stop] @ weights[expert].T
+        torch.testing.assert_close(actual[first:stop], expected, atol=0, rtol=0)
+        first = stop

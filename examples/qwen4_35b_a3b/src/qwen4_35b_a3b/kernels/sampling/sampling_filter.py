@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -32,6 +32,7 @@ def _rank_tiles(scores: asc.GlobalAddress, labels: asc.GlobalAddress, sorted_pai
     dst.set_global_buffer(sorted_pairs + job * (32 if compact else 2048))
     pipe = asc.TPipe()
     buf = asc.TBuf(asc.TPosition.VECCALC)
+    # UB layout (40960 B = 10240 words; 1024-vocab sort tile): fp32 x(1024), i32 ids(1024), fp32 pairs(2048)/tmp(6144).
     pipe.init_buffer(buf, 40960)
     x = buf.get(asc.float32)
     ids, pairs, tmp = x[1024:].reinterpret_cast(asc.int32), x[2048:], x[4096:]
@@ -90,6 +91,7 @@ def _merge_ranks(source: asc.GlobalAddress, output: asc.GlobalAddress, tiles: in
     a0, b0 = low, rank - low
     pipe = asc.TPipe()
     buf = asc.TBuf(asc.TPosition.VECCALC)
+    # UB layout (32768 B = 8192 fp32): left run a(1024 pairs=2048), right run b(2048), merged output(4096).
     pipe.init_buffer(buf, 32768)
     a = buf.get(asc.float32)
     b, merged = a[2048:], a[4096:]
@@ -140,6 +142,7 @@ def _rank_mass(pairs: asc.GlobalAddress, mapping: asc.GlobalAddress, ks: asc.Glo
     cut = 0.0 - table.get_value(kth * 2)
     pipe = asc.TPipe()
     buf = asc.TBuf(asc.TPosition.VECCALC)
+    # UB layout (33792 B; 1024-pair tile): fp32 pair(2048)/x/ids/tmp/zero/bound(5x1024)/tot(256), u8 flags[29696:].
     pipe.init_buffer(buf, 33792)
     pair = buf.get(asc.float32)
     x, ids, tmp, zero, bound, tot = pair[2048:], pair[3072:].reinterpret_cast(
@@ -198,6 +201,7 @@ def _cutoff(pairs: asc.GlobalAddress, mapping: asc.GlobalAddress, ks: asc.Global
     dst.set_global_buffer(cuts + row * 2)
     pipe = asc.TPipe()
     buf = asc.TBuf(asc.TPosition.VECCALC)
+    # UB layout (12288 B): fp32 tile sums x(1024) + tmp(1024) + result(1024) for top-p/min-p cutoff search.
     pipe.init_buffer(buf, 12288)
     x = buf.get(asc.float32)
     tmp, result = x[1024:], x[2048:]
@@ -264,6 +268,7 @@ def _mask_logits(scores: asc.GlobalAddress, labels: asc.GlobalAddress, cuts: asc
     threshold.set_global_buffer(cuts + row * 2)
     pipe = asc.TPipe()
     buf = asc.TBuf(asc.TPosition.VECCALC)
+    # UB layout (26048 B; 1024-vocab tile): fp32 x/ids/bound/masked(4x1024)/lim(1024), u8[20800:] bits/equal/after.
     pipe.init_buffer(buf, 26048)
     x = buf.get(asc.float32)
     ids = x[1024:].reinterpret_cast(asc.int32)

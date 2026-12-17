@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -50,14 +50,14 @@ def main():
     install_pyasc(model)
     if args.verify:
         ids, logits = generate_tokens(model, inputs, args.max_new_tokens, output_logits=True)
-        for step, (actual, expected) in enumerate(zip(logits, ref_logits)):
+        if ids.shape != ref_ids.shape or len(logits) != ids.size(1) or len(ref_logits) != ref_ids.size(1):
+            raise AssertionError("Different greedy generation lengths or missing step logits")
+        for step, (actual, expected) in enumerate(zip(logits, ref_logits, strict=True)):
             same = ids[0, step].item() == ref_ids[0, step].item()
             cos = torch.nn.functional.cosine_similarity(actual, expected).item()
             print(f"step={step} top1_match={same} logits_cosine={cos:.6f}", flush=True)
             if not same or not cos >= 0.99:
                 raise AssertionError(f"Greedy parity failed at step {step}")
-        if ids.shape != ref_ids.shape:
-            raise AssertionError("Different greedy generation lengths")
     else:
         ids, _ = generate_tokens(model, inputs, args.max_new_tokens)
     print(tokenizer.decode(ids[0].tolist(), skip_special_tokens=True))

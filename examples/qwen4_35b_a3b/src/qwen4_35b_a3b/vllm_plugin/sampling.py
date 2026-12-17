@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -15,7 +15,12 @@ from vllm.v1.worker.gpu.sample.bad_words import BadWordsState
 from vllm.v1.worker.gpu.sample.logit_bias import LogitBiasState
 from vllm.v1.worker.gpu.sample.penalties import PenaltiesState
 
-from qwen4_35b_a3b.kernels.sampling.constraints import SORT_THRESHOLD, biased_logits, enforce_thinking_budget, mask_bad_words
+from qwen4_35b_a3b.kernels.sampling.constraints import (
+    SORT_THRESHOLD,
+    biased_logits,
+    enforce_thinking_budget,
+    mask_bad_words,
+)
 from qwen4_35b_a3b.kernels.sampling.greedy import greedy_tokens
 from qwen4_35b_a3b.kernels.sampling.penalty_history import initialize_penalty_history
 from qwen4_35b_a3b.kernels.sampling.sampling import categorical_tokens, sampling_logits

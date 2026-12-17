@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -186,6 +186,7 @@ def _supports_cube(q, k, v, mask):
 
 def _update_kv(cache, layer_idx, keys, values, kwargs):
     capacity = getattr(cache, "pyasc_kv_capacity", 0)
+    # DataCopyParams uint16 src_gap <= 65535 blocks (16 bf16/block = 32 B) past the 256-elem row.
     if (capacity and keys.shape == values.shape and keys.size(1) == 2 and keys.size(-1) == 256
             and keys.dtype == values.dtype == torch.bfloat16 and keys.device == values.device and all(
                 t.stride(-1) == 1 and (t.size(2) == 1 or
@@ -213,6 +214,7 @@ def _tiled_sparse_context(indexer, hidden, angles, counts, cache, q, k, v, gate,
     """Keep only one query window of FP32 index scores and BF16 attention weights alive."""
     from qwen4_35b_a3b.kernels.attention.index_score import index_scores
     from qwen4_35b_a3b.kernels.attention.qsa_forward import sparse_window_context
+    from qwen4_35b_a3b.kernels.attention.sparse_cube import compact_qsa, supports_compact_qsa
     from qwen4_35b_a3b.kernels.attention.qsa_gate import gate_output
     from qwen4_35b_a3b.kernels.attention.qsa_mask import select_mask
 
@@ -220,17 +222,24 @@ def _tiled_sparse_context(indexer, hidden, angles, counts, cache, q, k, v, gate,
     total = k.size(2)
     indexed_q, bank = _index_operands(indexer, hidden, angles, counts, cache)
     output = q.new_empty((batch, length, heads * width))
-    window = max(1, min(256, (32 << 20) // (batch * heads * total)))
     unpadded = cache.pyasc_left_padding is None and not hasattr(cache, "pyasc_mask_layout")
+    compact_all = unpadded and supports_compact_qsa(q[:, :, :1], k, v, total - length, scale)
+    # Cap per-window score buffer at 32M elements; align compact QSA window to 56-core multiples [56..224].
+    window = (max(56, min(224, ((32 << 20) // total // 56) *
+                          56)) if compact_all else max(1, min(256, (32 << 20) // (batch * heads * total))))
     for start in range(0, length, window):
         end = min(length, start + window)
         key_end = total - length + end if unpadded else total
         keys = key_end if total > 16384 else total
         scores = index_scores(indexed_q[:, start:end], bank[:, :(keys + 3) // 4])
-        mask = select_mask(scores, keys, cache.pyasc_left_padding, total - length + start,
-                           getattr(cache, "pyasc_mask_layout", None))
-        context = sparse_window_context(q[:, :, start:end], k[:, :, :keys], v[:, :, :keys], mask[:, None], scale,
-                                        key_end)
+        query_start = total - length + start
+        query = q[:, :, start:end]
+        if unpadded and supports_compact_qsa(query, k, v, query_start, scale):
+            context = compact_qsa(query, k, v, scores, query_start)
+        else:
+            mask = select_mask(scores, keys, cache.pyasc_left_padding, query_start,
+                               getattr(cache, "pyasc_mask_layout", None))
+            context = sparse_window_context(query, k[:, :, :keys], v[:, :, :keys], mask[:, None], scale, key_end)
         gate_output(context, gate[:, start:end], output[:, start:end])
     return output
 
@@ -246,6 +255,7 @@ def bounded_attention_forward(self, hidden_states, position_embeddings, attentio
         return type(self).forward(self, hidden_states, position_embeddings, attention_mask, cache=cache, **kwargs)
     shape = (*hidden_states.shape[:-1], -1, self.head_dim)
     packed = getattr(self, "pyasc_qkv", None)
+    # Packed QKV width 9216 = 8192 (Q + gate) + 512 (K) + 512 (V); stay within int32 element offsets.
     if (packed is not None and hidden_states.dtype == packed.dtype
             and hidden_states.numel() // 2048 <= (1 << 31) // 9216):
         from qwen4_35b_a3b.kernels.linear.routed_projection import project_shared

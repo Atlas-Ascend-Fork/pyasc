@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -56,6 +56,8 @@ def _visual_position(
     si.set_global_buffer(sine + row * 72)
     pipe = asc.TPipe()
     buf = asc.TBuf(asc.TPosition.VECCALC)
+    # UB layout (33792 B; 4 bilinear corners x 1152 vision hidden = 4608, axial trig = 144 = 2x72):
+    #   fp32 value(4608)/axis(144)/other(144), bf16 raw[9856:] (4x1152 corners) + patch(1152).
     pipe.init_buffer(buf, 33792)
     value = buf.get(asc.float32)
     axis = value[4608:]

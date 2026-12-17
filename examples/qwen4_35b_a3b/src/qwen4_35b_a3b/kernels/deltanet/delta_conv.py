@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -46,6 +46,8 @@ def _update(
     out.set_global_buffer(output + batch * channels + column)
     pipe = asc.TPipe()
     buf = asc.TBuf(asc.TPosition.VECCALC)
+    # UB layout (128*width + optional 32 B counter): fp32 data(5*w)/advanced(4*w)/factors(4*w)/products(4*w),
+    # u32 index[17*w:] (8*w transpose LUT), bf16[50*w:] raw(5*w)/kernel(4*w)/next_state(4*w)/activated(w).
     pipe.init_buffer(buf, 128 * width + (32 if advance else 0))
     data = buf.get(asc.float32)
     advanced = data[5 * width:]
@@ -149,6 +151,7 @@ def _seed_history(x: asc.GlobalAddress, state: asc.GlobalAddress, count: asc.Glo
     idx.set_global_buffer(permutation)
     pipe = asc.TPipe()
     buf = asc.TBuf(asc.TPosition.VECCALC)
+    # UB layout (8224 B): raw (4x256 = 1024 i16), packed (1024 i16), u32 order[1024:] (1024 u32), +32 B counter slot.
     pipe.init_buffer(buf, 8224)
     raw = buf.get(asc.int16)
     packed = raw[1024:]
@@ -210,7 +213,8 @@ def conv_forward(self, conv1d, hidden_states, cache, layer_idx, activation=None,
         elif cache is not None:
             hidden_states = cache.update_conv_state(hidden_states, layer_idx, state_idx=state_idx,
                                                     conv_kernel_size=conv1d.kernel_size[0])
-        return prefill_conv(hidden_states, conv1d.pyasc_diagonal_taps, length)
+        taps = getattr(conv1d, "pyasc_conv_taps", conv1d.pyasc_diagonal_taps)
+        return prefill_conv(hidden_states, taps, length)
     if (hidden_states.shape[1:] == (8192, 1) and hidden_states.dtype == torch.bfloat16 and hidden_states.stride(1) == 1
             and hidden_states.size(0) <= 32 and cache is not None and activation == "silu" and conv1d.bias is None
             and conv1d.weight.shape == (8192, 1, 4) and not cache.is_recording_past(layer_idx)):

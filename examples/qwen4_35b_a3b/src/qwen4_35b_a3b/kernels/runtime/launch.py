@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -21,8 +21,11 @@ from asc.lib import runtime as rt
 from asc.runtime.kernel_meta import LaunchedKernel
 
 _warmed = {}
+_mix_compiled = {}
+_ffts_storage = {}
 _submit = None
 _submit_with_ints = None
+_submit_mix = None
 _stream_id = None
 
 
@@ -31,7 +34,7 @@ def prepare_submission():
     """Build the optional PyTorch stream adapter in the torch extension cache."""
     import torch_npu
 
-    global _submit, _submit_with_ints, _stream_id
+    global _submit, _submit_with_ints, _submit_mix, _stream_id
     root = os.environ.get("ASCEND_HOME_PATH")
     if not root:
         return
@@ -50,6 +53,7 @@ def prepare_submission():
         return
     _submit = module.submit
     _submit_with_ints = module.submit_with_ints
+    _submit_mix = getattr(module, "submit_mix", None)
     _stream_id = module.stream_id
 
 
@@ -102,3 +106,48 @@ def launch(kernel, blocks, tensors, constants, dimensions=()):
             _warmed[key] = compiled
         return
     submit_pointers(compiled, blocks, tensors, dimensions=dimensions)
+
+
+def _ffts_buf(dev):
+    buf = _ffts_storage.get(dev)
+    if buf is None:
+        try:
+            addr = rt.c2c_ctrl_addr()
+        except RuntimeError:
+            # Ascend 950PR (C310) executes hardware cross-core sync directly; SetSyncBaseAddr is a no-op.
+            addr = 0
+        buf = torch.tensor([addr], dtype=torch.int64, device=dev)
+        _ffts_storage[dev] = buf
+    return buf
+
+
+def launch_mix(kernel, blocks, tensors, constants, dimensions=()):
+    """Launch a MIX_AIC_1_2 kernel on the current PyTorch NPU stream."""
+    dev = tensors[0].device
+    key = (kernel, dev, tuple(t.dtype for t in tensors), constants)
+    entry = _mix_compiled.get(key)
+    if entry is None:
+        args = (*tensors, *dimensions, *constants)
+        prereqs, _ = kernel.create_compile_prereqs(*args)
+        compiled, _ = kernel._compile_and_cache(prereqs)
+        k_handle = rt.register_device_binary_kernel(compiled.binary, rt.magic_elf_value(compiled.meta.core_type))
+        fn_handle = rt.register_function(k_handle, kernel.fn.__name__, mode=0)
+        has_ffts = ir.KernelArgument.FftsAddr in compiled.meta.kernel_args
+        entry = (k_handle, fn_handle, has_ffts)
+        _mix_compiled[key] = entry
+    _, fn_handle, has_ffts = entry
+    # Buffers belong to the launching stream; deferring reuse with record_stream() would pin GBs of activations.
+    if _submit_mix is not None:
+        ffts_ptr = _ffts_buf(dev).data_ptr() if has_ffts else 0
+        _submit_mix(fn_handle.value, blocks, tensors, dimensions, has_ffts, ffts_ptr)
+        return
+    stream = torch.npu.current_stream(dev)
+    raw = [t.data_ptr() for t in tensors]
+    for i in range(0, len(dimensions), 2):
+        word = dimensions[i] & 0xFFFFFFFF
+        if i + 1 < len(dimensions):
+            word |= (dimensions[i + 1] & 0xFFFFFFFF) << 32
+        raw.append(word)
+    if has_ffts:
+        raw.append(_ffts_buf(dev).data_ptr())
+    rt.launch_kernel(fn_handle, blocks, raw, stream_handle=ctypes.c_void_p(stream.npu_stream))

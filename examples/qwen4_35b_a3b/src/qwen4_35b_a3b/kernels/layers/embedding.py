@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -73,6 +73,7 @@ def _ple(ids: asc.GlobalAddress, ctx: asc.GlobalAddress, seq: asc.GlobalAddress,
         older = missing
     pipe = asc.TPipe()
     buf = asc.TBuf(asc.TPosition.VECCALC)
+    # UB layout: 128 bf16 (single head) or 2048 bf16 (16 heads x 128) + optional 32 B slot for saved pair IDs.
     width = 128 if per_head else 2048
     pipe.init_buffer(buf, width * 2 + (32 if save else 0))
     data = buf.get(asc.bfloat16)
@@ -154,6 +155,7 @@ def _ple_rows(ids: asc.GlobalAddress, ctx: asc.GlobalAddress, seq: asc.GlobalAdd
     out.set_global_buffer(dst)
     pipe = asc.TPipe()
     buf = asc.TBuf(asc.TPosition.VECCALC)
+    # UB layout (512 + per*4096 B): 16 i64 sizes + 16 i64 offsets + pair_ids (288 B -> bf16[144..]) + per x 2048 bf16.
     pipe.init_buffer(buf, 512 + per * 4096)
     words = buf.get(asc.int64)
     sizes_ub, offsets_ub, pair_ids = words, words[16:], words[32:]
@@ -265,6 +267,7 @@ def _token_rows(ids: asc.GlobalAddress, table: asc.GlobalAddress, dst: asc.Globa
     out.set_global_buffer(dst + row * streams * 2048)
     pipe = asc.TPipe()
     buf = asc.TBuf(asc.TPosition.VECCALC)
+    # UB layout (4096 B): single 2048-bf16 token embedding broadcast across `streams` HC streams.
     pipe.init_buffer(buf, 4096)
     values = buf.get(asc.bfloat16)
     asc.data_copy(values, src, count=2048)
@@ -314,6 +317,7 @@ def _lexical_history(tokens: asc.GlobalAddress, ends: asc.GlobalAddress, mapping
     output.set_global_buffer(result + first * 2)
     pipe = asc.TPipe()
     buf = asc.TBuf(asc.TPosition.VECCALC)
+    # UB layout (128 B = 32 i32): 16 requests x 2 (older, prev) token IDs for PLE n-gram context.
     pipe.init_buffer(buf, 128)
     ctx = buf.get(asc.int32)
     for i in asc.range(rows):

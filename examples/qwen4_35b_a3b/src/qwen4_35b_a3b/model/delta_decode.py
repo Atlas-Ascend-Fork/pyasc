@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -37,6 +37,8 @@ def install_decode(layer):
     conv1d = layer.conv1d
     if (conv1d.weight.shape == (8192, 1, 4) and conv1d.weight.dtype == torch.bfloat16 and conv1d.groups == 8192
             and conv1d.dilation == (1, ) and conv1d.bias is None):
+        conv1d.register_buffer("pyasc_conv_taps",
+                               conv1d.weight.detach().reshape(8192, 4).T.contiguous(), persistent=False)
         conv1d.register_buffer("pyasc_diagonal_taps", diagonal_taps(conv1d.weight), persistent=False)
     conv = layer._kernel_funcs["causal_conv1d_forward"]
     conv.forward = MethodType(conv_forward, conv)

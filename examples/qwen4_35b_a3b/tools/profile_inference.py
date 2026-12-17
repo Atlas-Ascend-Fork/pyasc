@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -67,9 +67,12 @@ def main():
 
     run()
     torch.npu.synchronize()
-    profiler = profile(activities=[ProfilerActivity.CPU, ProfilerActivity.NPU], record_shapes=True,
-                       schedule=schedule(wait=0, warmup=0, active=1,
-                                         repeat=1), on_trace_ready=tensorboard_trace_handler(str(args.result_dir)))
+    profiler = profile(
+        activities=[ProfilerActivity.CPU, ProfilerActivity.NPU],
+        record_shapes=True,
+        schedule=schedule(wait=0, warmup=0, active=1, repeat=1),
+        on_trace_ready=tensorboard_trace_handler(str(args.result_dir)),
+    )
     started = False
 
     def start_capture(_=None):

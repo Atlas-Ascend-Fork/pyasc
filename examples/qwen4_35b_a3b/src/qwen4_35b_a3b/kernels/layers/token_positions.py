@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -34,6 +34,7 @@ def _positions(left: asc.GlobalAddress, delta: asc.GlobalAddress, counts: asc.Gl
         shift = offsets.get_value(row).cast(asc.int32)
     pipe = asc.TPipe()
     buf = asc.TBuf(asc.TPosition.VECCALC)
+    # UB layout (2048 B): 128 i64 prefix counts [0..1024 B) + 128 i64 shifted positions [1024..2048 B).
     pipe.init_buffer(buf, 2048)
     prefix = buf.get(asc.int64)
     pos = prefix[128:]

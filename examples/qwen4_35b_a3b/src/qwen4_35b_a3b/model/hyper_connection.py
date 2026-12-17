@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -24,6 +24,7 @@ def pack_gate_weights(connection):
             or gate.bias is not None or down.weight.dtype != torch.bfloat16 or gate.weight.dtype != down.weight.dtype
             or gate.weight.device != down.weight.device):
         return
+    # Pack 256 down + 4 gate rows (= 260), zero-padded to 16-row Cube alignment (272).
     packed = down.weight.new_zeros((272, 8192))
     for layer, rows in ((down, packed[:256]), (gate, packed[256:260])):
         rows.copy_(layer.weight)
@@ -60,12 +61,12 @@ def decoder_forward(self, hidden_states, position_embeddings, attention_mask=Non
         if (hasattr(ple, "pyasc_gate_table") and hidden_states.dtype == torch.bfloat16
                 and hidden_states.numel() < 1 << 31
                 and (conv_mask is None or conv_mask.dtype in (torch.bool, torch.int32, torch.int64))):
-            from qwen4_35b_a3b.kernels.layers.ple_gate import add_residual, gate_values
+            from qwen4_35b_a3b.kernels.layers.ple_gate import add_residual, normalized_gate_values
             embeddings = ple.ple_embedding(ple_input_ids, cache, **kwargs)
-            key = ple.norm_key(ple.key_proj(embeddings))
-            query = ple.norm_query(hidden_states)
-            gated, normalized = gate_values(query, key, ple.value_proj(embeddings), ple.pyasc_gate_table, ple.norm_conv,
-                                            conv_mask)
+            key = ple.key_proj(embeddings)
+            gated, normalized = normalized_gate_values(hidden_states, key, ple.value_proj(embeddings),
+                                                       ple.pyasc_gate_table, ple.norm_query, ple.norm_key,
+                                                       ple.norm_conv, conv_mask)
             hidden_states = add_residual(hidden_states, gated, ple._short_conv(normalized, cache, **kwargs))
         else:
             hidden_states = hidden_states + ple(hidden_states, ple_input_ids, cache, conv_mask=conv_mask, **kwargs)

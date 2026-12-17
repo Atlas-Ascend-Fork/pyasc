@@ -1,19 +1,14 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
 # THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
 # INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY OR FITNESS FOR A PARTICULAR PURPOSE.
 # See LICENSE in the root of the software repository for the full text of the License.
-"""Weight-streaming dense GEMV / small-M GEMM for Qwen4 dense projections.
+"""Small-batch BF16 projections for Qwen4.
 
-Decoding streams every cold weight exactly once, so the kernel is bound by HBM
-bandwidth rather than by Cube throughput.  ``stream_linear`` therefore gives each
-of the 28 Cube cores one contiguous span of output columns and lets it walk the
-matching weight rows tile by tile, instead of slicing the whole problem into
-``single_core_n`` tiles the way ``project_shared`` does.  The per-shape tiling
-``(baseN requested, baseK)`` comes from a measured cold-weight sweep and is
-selected per (K, N-bucket) class; ``baseM`` is 16 for up to 16 rows and 32 above.
+Aligned projections use dense_projection. The streaming kernel splits output
+columns across cores for the remaining supported shapes with up to 32 rows.
 """
 
 from functools import lru_cache
@@ -25,6 +20,7 @@ import asc.lib.host as host
 from asc.runtime import config
 
 from ..runtime.launch import stream_id
+from .cube_tile import dense_projection
 
 CORES = 28
 MAX_ROWS = 32
@@ -39,8 +35,6 @@ _runtime = None
 # 1 = N < 16384, 2 = otherwise.  base_m is 16 for rows <= 16 and 32 above.
 _PLANS = {
     (2048, 0): (48, 128),
-    (2048, 1): (64, 256),
-    (2048, 2): (64, 256),
     (256, 1): (128, 128),
     (8192, 0): (16, 128),
 }
@@ -76,16 +70,9 @@ def _stream_cube(x: asc.GlobalAddress, w: asc.GlobalAddress, y: asc.GlobalAddres
 
 
 @lru_cache(maxsize=64)
-def _span_cache(n):
-    # One span per core: never more launches than cores, multiples of 16 so that
-    # every tile width and the B-row offsets stay 32-byte aligned.  The last core
-    # simply gets a shorter span.
+def _column_span(n):
+    # A multiple of 16 keeps BF16 row offsets 32-byte aligned on each core.
     return max(16, ((-(-n // CORES) + 15) // 16) * 16)
-
-
-def span_for(n):
-    """Column span per core: keeps all 28 cores busy, multiples of 16, last core shorter."""
-    return _span_cache(n)
 
 
 @lru_cache(maxsize=256)
@@ -135,6 +122,8 @@ def stream_linear(x, weight):
     n = weight.size(0)
     if rows > MAX_ROWS:
         raise ValueError(f"stream_linear expects at most {MAX_ROWS} rows, got {rows}")
+    if rows and k in (256, 2048, 4096) and n >= 128 and n % 64 == 0:
+        return dense_projection(x, weight)
     out = x.new_empty((rows, n))
     if not rows:
         return out
@@ -146,14 +135,17 @@ def stream_linear(x, weight):
     current = stream_id(x.device)
     base_m, tile, base_k, db = plan_for(n, k, rows)
     tiling, blob = _tiling(n, k, max(16, rows), base_m, tile, base_k, db, x.device, current)
-    span = _span_cache(n)
+    span = _column_span(n)
     _runtime._launch_cube(_stream_cube, -(-n // span), (x, weight, out), tiling, blob,
-                          _runtime._workspace(x.device, current), 0, current, dimensions=(n, k, rows, span, tile))
+                          _runtime._workspace(x.device, current), 0, dimensions=(n, k, rows, span, tile))
     return out
 
 
 def streamed(x, weight):
-    """Return ``stream_linear(x, weight)`` where it is the faster kernel, else ``None`` (use the caller's path)."""
+    """Use the low-level Cube path or weight streaming for small batches when applicable."""
+    if (0 < x.size(0) <= 64 and weight.size(1) in (256, 2048, 4096) and weight.size(0) >= 1280
+            and weight.size(0) % 64 == 0):
+        return dense_projection(x, weight)
     if (0 < x.size(0) <= MAX_ROWS and weight.size(0) >= MIN_COLUMNS
             and weight.numel() * weight.element_size() >= MIN_WEIGHT_BYTES):
         return stream_linear(x, weight)

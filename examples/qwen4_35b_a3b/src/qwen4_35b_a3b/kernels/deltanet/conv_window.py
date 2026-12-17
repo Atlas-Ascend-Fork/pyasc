@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -32,6 +32,8 @@ def _window(x: asc.GlobalAddress, past: asc.GlobalAddress, order: asc.GlobalAddr
     src, state, dst = asc.GlobalTensor(), asc.GlobalTensor(), asc.GlobalTensor()
     pipe = asc.TPipe()
     buf = asc.TBuf(asc.TPosition.VECCALC)
+    # UB layout (12288 B): data (up to halo*256 or 2048 i16 = 4096 B) + optional transpose offsets (1024 u32 = 4096 B).
+    # DMA block gap 496 = (8192 - 256) // 16.
     pipe.init_buffer(buf, 12288)
     data = buf.get(asc.int16)
     dst.set_global_buffer(output + batch * (length + halo) * 8192)

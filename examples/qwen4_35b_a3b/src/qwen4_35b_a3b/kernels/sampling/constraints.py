@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -76,6 +76,7 @@ def _bias(logits: asc.GlobalAddress, mapping: asc.GlobalAddress, positions: asc.
         endings.set_global_buffer(stop_ids + slot * strides[3])
         pipe = asc.TPipe()
         buf = asc.TBuf(asc.TPosition.VECCALC)
+        # UB layout (24832 B; 2048-vocab tile): fp32 x(2048)/original(2048) = 16384 B, bf16 raw[4096:] (4096 B) + aux.
         pipe.init_buffer(buf, 24832)
         x = buf.get(asc.float32)
         original, raw = x[2048:], x[4096:].reinterpret_cast(asc.bfloat16)
@@ -170,6 +171,7 @@ def _bad_words(scores: asc.GlobalAddress, mapping: asc.GlobalAddress, words: asc
     generated = length - prompt.get_value(slot)
     pipe = asc.TPipe()
     buf = asc.TBuf(asc.TPosition.VECCALC)
+    # 32B-aligned scalar buffer holding single fp32 -inf mask value for banned token writes.
     pipe.init_buffer(buf, 32)
     masked = buf.get(asc.float32)
     masked.set_value(0, _MASKED)
@@ -254,6 +256,7 @@ def _thinking(scores: asc.GlobalAddress, mapping: asc.GlobalAddress, budgets: as
                     end = i
         pipe = asc.TPipe()
         buf = asc.TBuf(asc.TPosition.VECCALC)
+        # UB layout (128 B = 4 x 32B-aligned i32 slots): [0]=last_start, [8]=last_end, [16]=next scan cursor.
         pipe.init_buffer(buf, 128)
         state = buf.get(asc.int32)
         state.set_value(0, start)

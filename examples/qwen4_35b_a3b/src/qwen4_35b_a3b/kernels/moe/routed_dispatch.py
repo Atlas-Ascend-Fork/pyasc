@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -29,6 +29,7 @@ def _histogram(
     count_out.set_global_buffer(hist + tile * 256)
     pipe = asc.TPipe()
     buf = asc.TBuf(asc.TPosition.VECCALC)
+    # UB layout (4096 B): 256 i64 selected routes (2048 B) + 256 i32 within-tile ranks + 256 i32 expert counts.
     pipe.init_buffer(buf, 4096)
     selected = buf.get(asc.int64)
     rank = buf.get(asc.int32)[512:]
@@ -66,6 +67,7 @@ def _scan(hist: asc.GlobalAddress, prefix: asc.GlobalAddress, ends: asc.GlobalAd
     counts.set_global_buffer(ends)
     pipe = asc.TPipe()
     buf = asc.TBuf(asc.TPosition.VECCALC)
+    # UB layout (2048 B): 256 i32 running prefix sums (accum) + 256 i32 per-tile histogram (chunk).
     pipe.init_buffer(buf, 2048)
     accum = buf.get(asc.int32)
     chunk = accum[256:]
@@ -124,6 +126,7 @@ def _dispatch_rows(
     inverse.set_global_buffer(order + token * 8)
     pipe = asc.TPipe()
     buf = asc.TBuf(asc.TPosition.VECCALC)
+    # UB layout (width*2 + 128 B): raw bf16 token row (2*w B) + 8 i64 slots + 8 i32 ranks + 8 i32 assigned rows.
     pipe.init_buffer(buf, width * 2 + 128)
     raw = buf.get(asc.bfloat16)
     slots = buf.get(asc.int64)[width // 4:]
@@ -148,6 +151,92 @@ def _dispatch_rows(
     asc.data_copy(inverse, assigned, count=8)
 
 
+@asc.jit(kernel_type=config.KernelType.AIV_ONLY, omit_ffts_address=True)
+def _dispatch_rows_persistent(
+    x: asc.GlobalAddress,
+    ids: asc.GlobalAddress,
+    local: asc.GlobalAddress,
+    prefix: asc.GlobalAddress,
+    desc: asc.GlobalAddress,
+    packed: asc.GlobalAddress,
+    order: asc.GlobalAddress,
+    tokens: int,
+    width: asc.ConstExpr[int],
+):
+    src, selected, rank, base, ends, dst, inverse = (
+        asc.GlobalTensor(),
+        asc.GlobalTensor(),
+        asc.GlobalTensor(),
+        asc.GlobalTensor(),
+        asc.GlobalTensor(),
+        asc.GlobalTensor(),
+        asc.GlobalTensor(),
+    )
+    ends.set_global_buffer(desc)
+    dst.set_global_buffer(packed)
+    pipe = asc.TPipe()
+    buf = asc.TBuf(asc.TPosition.VECCALC)
+    # UB layout (width*4 + 3072 B): ping-pong raw(2*width bf16 = 4*width B), ends_ub(256 i32),
+    # prefix_ub(256 i32), ping-pong slots(16 i64), ping-pong offsets(16 i32) & assigned(16 i32).
+    pipe.init_buffer(buf, width * 4 + 3072)
+    raw = buf.get(asc.bfloat16)
+    ends_ub = buf.get(asc.int32)[width:]
+    prefix_ub = ends_ub[256:]
+    slots = buf.get(asc.int64)[width // 2 + 256:]
+    offsets = buf.get(asc.int32)[width + 512 + 32:]
+    assigned = offsets[16:]
+
+    asc.data_copy(ends_ub, ends, count=256)
+    asc.set_flag(asc.HardEvent.MTE2_S, 2)
+    asc.wait_flag(asc.HardEvent.MTE2_S, 2)
+
+    n_tiles = tokens.ceildiv(32)
+    bid, bnum = asc.get_block_idx(), asc.get_block_num()
+    for tile in asc.range(bid, n_tiles, bnum):
+        base.set_global_buffer(prefix + tile * 256)
+        asc.data_copy(prefix_ub, base, count=256)
+        asc.set_flag(asc.HardEvent.MTE2_S, 3)
+        asc.wait_flag(asc.HardEvent.MTE2_S, 3)
+        t0 = tile * 32
+        t_cnt = (tokens - t0).min(32)
+        for loc in asc.range(t_cnt):
+            token = t0 + loc
+            bank = loc % 2
+            ro = bank * width
+            co = bank * 8
+            src.set_global_buffer(x + token * width)
+            selected.set_global_buffer(ids + token * 8)
+            rank.set_global_buffer(local + token * 8)
+            inverse.set_global_buffer(order + token * 8)
+            if loc >= 2:
+                asc.wait_flag(asc.HardEvent.MTE3_MTE2, bank)
+                asc.wait_flag(asc.HardEvent.S_MTE2, bank)
+                asc.wait_flag(asc.HardEvent.MTE3_S, bank)
+            asc.data_copy(raw[ro:], src, count=width)
+            asc.data_copy(slots[co:], selected, count=8)
+            asc.data_copy(offsets[co:], rank, count=8)
+            asc.set_flag(asc.HardEvent.MTE2_S, bank)
+            asc.wait_flag(asc.HardEvent.MTE2_S, bank)
+            asc.set_flag(asc.HardEvent.MTE2_MTE3, bank)
+            asc.wait_flag(asc.HardEvent.MTE2_MTE3, bank)
+            for i in asc.static_range(8):
+                expert = slots.get_value(co + i).cast(asc.int32)
+                row = prefix_ub.get_value(expert) + offsets.get_value(co + i)
+                if expert > 0:
+                    row = row + ends_ub.get_value(expert - 1)
+                assigned.set_value(co + i, row)
+                asc.data_copy(dst[row * width:], raw[ro:], count=width)
+            if loc + 2 < t_cnt:
+                asc.set_flag(asc.HardEvent.S_MTE2, bank)
+            asc.set_flag(asc.HardEvent.S_MTE3, bank)
+            asc.wait_flag(asc.HardEvent.S_MTE3, bank)
+            asc.data_copy(inverse, assigned[co:], count=8)
+            if loc + 2 < t_cnt:
+                asc.set_flag(asc.HardEvent.MTE3_MTE2, bank)
+                asc.set_flag(asc.HardEvent.MTE3_S, bank)
+        asc.pipe_barrier(asc.PipeID.PIPE_ALL)
+
+
 def dispatch(x, ids):
     routes = ids.numel()
     tiles = (routes + 255) // 256
@@ -160,5 +249,9 @@ def dispatch(x, ids):
     packed = x.new_empty((routes, x.size(-1)))
     launch(_histogram, tiles, (ids, ranks, histogram, ends), (routes % 256, ))
     launch(_scan, 1, (histogram, prefix, ends), ())
-    launch(_dispatch_rows, len(x), (x, ids, ranks, prefix, ends, packed, inverse), (x.size(-1), ))
+    if len(x) >= 112 and x.size(-1) % 16 == 0 and packed.numel() < (1 << 31):
+        launch(_dispatch_rows_persistent, min(56, (len(x) + 31) // 32), (x, ids, ranks, prefix, ends, packed, inverse),
+               (x.size(-1), ), dimensions=(len(x), ))
+    else:
+        launch(_dispatch_rows, len(x), (x, ids, ranks, prefix, ends, packed, inverse), (x.size(-1), ))
     return packed, inverse, ends

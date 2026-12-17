@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -80,6 +80,8 @@ def _vision_norm(src: asc.GlobalAddress, delta: asc.GlobalAddress, weight: asc.G
     out.set_global_buffer(dst + offset)
     pipe = asc.TPipe()
     buf = asc.TBuf(asc.TPosition.VECCALC)
+    # UB layout (24064 B; vision hidden_size=1152 = 16 heads x 72): fp32 values/work/gamma/beta(4x1152=4608),
+    # partials/mean/inv/variance(4608..4864), bf16 raw/other[9728:] (2x1152 = 4608 B).
     pipe.init_buffer(buf, 24064)
     values = buf.get(asc.float32)
     work, gamma, beta = values[1152:], values[2304:], values[3456:]

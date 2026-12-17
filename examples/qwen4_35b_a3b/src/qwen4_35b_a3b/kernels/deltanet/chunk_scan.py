@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -144,6 +144,7 @@ def _correct_values(values: asc.GlobalAddress, products: asc.GlobalAddress, corr
     target.set_global_buffer(corrected + job * 2048)
     pipe = asc.TPipe()
     buf = asc.TBuf(asc.TPosition.VECCALC)
+    # UB layout (16384 B): fp32 x (2048 values stripe) + y (2048 predicted stripe) = 4096 fp32.
     pipe.init_buffer(buf, 16384)
     x = buf.get(asc.float32)
     y = x[2048:]
@@ -186,6 +187,7 @@ def _update_chunk(
     dest.set_global_buffer(output + group * chunks * 8192 + stripe * 2048)
     pipe = asc.TPipe()
     buf = asc.TBuf(asc.TPosition.VECCALC)
+    # UB layout (49152 B): fp32 x/y (2x2048 query/attn outputs) + s/v (2x4096 state/delta quarters) = 12288 fp32.
     pipe.init_buffer(buf, 49152)
     x = buf.get(asc.float32)
     y = x[2048:]
@@ -228,9 +230,227 @@ def gram_products(query, key, weighted_key):
         blob,
         _workspace(query.device, current),
         systems,
-        current,
     )
     return system, attention
+
+
+@asc.jit(matmul_cube_only=True, kernel_type=config.KernelType.AIC_ONLY, omit_ffts_address=True)
+def _pred_step(dk_ptr: asc.GlobalAddress, state_ptr: asc.GlobalAddress, pred_ptr: asc.GlobalAddress,
+               tiling: asc.adv.TCubeTiling, workspace: asc.GlobalAddress, groups: int, chunks: int,
+               n_tile: asc.ConstExpr[int]):
+    n_tiles = 128 // n_tile
+    total = groups * n_tiles
+    a, b, c = asc.GlobalTensor(), asc.GlobalTensor(), asc.GlobalTensor()
+    pipe = asc.TPipe()
+    mm = asc.adv.Matmul(
+        a=asc.adv.MatmulType(asc.TPosition.GM, asc.CubeFormat.ND, asc.float32, False),
+        b=asc.adv.MatmulType(asc.TPosition.GM, asc.CubeFormat.ND, asc.float32, False),
+        c=asc.adv.MatmulType(asc.TPosition.GM, asc.CubeFormat.ND, asc.float32),
+    )
+    asc.adv.register_matmul(pipe, workspace, mm, tiling)
+    mm.set_hf32(False)
+    for job in asc.range(asc.get_block_idx(), total, asc.get_block_num()):
+        g = job // n_tiles
+        col = (job % n_tiles) * n_tile
+        a.set_global_buffer(dk_ptr + g * chunks * 8192)
+        b.set_global_buffer(state_ptr + g * 16384 + col)
+        c.set_global_buffer(pred_ptr + g * 8192 + col)
+        mm.set_org_shape(64, 128, 128, 128, 128)
+        mm.set_tail(64, n_tile, 128)
+        mm.set_tensor_a(a, False)
+        mm.set_tensor_b(b, False)
+        mm.iterate_all(c)
+    mm.end()
+    asc.pipe_barrier(asc.PipeID.PIPE_ALL)
+
+
+@asc.jit(kernel_type=config.KernelType.AIV_ONLY, omit_ffts_address=True)
+def _corr_and_save_state(values: asc.GlobalAddress, pred: asc.GlobalAddress, all_corr: asc.GlobalAddress,
+                         state: asc.GlobalAddress, all_states: asc.GlobalAddress, groups: int, chunks: int):
+    pipe = asc.TPipe()
+    buf = asc.TBuf(asc.TPosition.VECCALC)
+    # UB layout (65536 B = 16384 fp32): half-chunk values x(4096), pred y(4096), half-state s(8192 = 64x128).
+    pipe.init_buffer(buf, 16384 * 4)
+    x = buf.get(asc.float32)
+    y = x[4096:]
+    s = y[4096:]
+    gv, gp, gc, gs, gas = (asc.GlobalTensor(), asc.GlobalTensor(), asc.GlobalTensor(), asc.GlobalTensor(),
+                           asc.GlobalTensor())
+    for job in asc.range(asc.get_block_idx(), groups * 2, asc.get_block_num()):
+        g = job // 2
+        half = job % 2
+        gv.set_global_buffer(values + g * chunks * 8192 + half * 4096)
+        gp.set_global_buffer(pred + g * 8192 + half * 4096)
+        gc.set_global_buffer(all_corr + g * chunks * 8192 + half * 4096)
+        gs.set_global_buffer(state + g * 16384 + half * 8192)
+        gas.set_global_buffer(all_states + g * chunks * 16384 + half * 8192)
+        asc.data_copy(x, gv, count=4096)
+        asc.data_copy(y, gp, count=4096)
+        asc.data_copy(s, gs, count=8192)
+        asc.set_flag(asc.HardEvent.MTE2_V, 0)
+        asc.wait_flag(asc.HardEvent.MTE2_V, 0)
+        asc.set_flag(asc.HardEvent.MTE2_MTE3, 0)
+        asc.wait_flag(asc.HardEvent.MTE2_MTE3, 0)
+        asc.data_copy(gas, s, count=8192)
+        asc.sub(x, x, y, count=4096)
+        asc.set_flag(asc.HardEvent.V_MTE3, 0)
+        asc.wait_flag(asc.HardEvent.V_MTE3, 0)
+        asc.data_copy(gc, x, count=4096)
+        asc.set_flag(asc.HardEvent.MTE3_MTE2, 0)
+        asc.wait_flag(asc.HardEvent.MTE3_MTE2, 0)
+
+
+@asc.jit(matmul_cube_only=True, kernel_type=config.KernelType.AIC_ONLY, omit_ffts_address=True)
+def _state_prod_step(kt_ptr: asc.GlobalAddress, right_ptr: asc.GlobalAddress, dst_ptr: asc.GlobalAddress,
+                     tiling: asc.adv.TCubeTiling, workspace: asc.GlobalAddress, groups: int, chunks: int,
+                     n_tile: asc.ConstExpr[int]):
+    n_tiles = 128 // n_tile
+    total = groups * n_tiles
+    a, b, c = asc.GlobalTensor(), asc.GlobalTensor(), asc.GlobalTensor()
+    pipe = asc.TPipe()
+    mm = asc.adv.Matmul(
+        a=asc.adv.MatmulType(asc.TPosition.GM, asc.CubeFormat.ND, asc.float32, False),
+        b=asc.adv.MatmulType(asc.TPosition.GM, asc.CubeFormat.ND, asc.float32, False),
+        c=asc.adv.MatmulType(asc.TPosition.GM, asc.CubeFormat.ND, asc.float32),
+    )
+    asc.adv.register_matmul(pipe, workspace, mm, tiling)
+    mm.set_hf32(False)
+    for job in asc.range(asc.get_block_idx(), total, asc.get_block_num()):
+        g = job // n_tiles
+        col = (job % n_tiles) * n_tile
+        a.set_global_buffer(kt_ptr + g * chunks * 8192)
+        b.set_global_buffer(right_ptr + g * chunks * 8192 + col)
+        c.set_global_buffer(dst_ptr + g * 16384 + col)
+        mm.set_org_shape(128, 128, 64, 64, 128)
+        mm.set_tail(128, n_tile, 64)
+        mm.set_tensor_a(a, False)
+        mm.set_tensor_b(b, False)
+        mm.iterate_all(c)
+    mm.end()
+    asc.pipe_barrier(asc.PipeID.PIPE_ALL)
+
+
+@asc.jit(kernel_type=config.KernelType.AIV_ONLY, omit_ffts_address=True)
+def _update_state_only(delta: asc.GlobalAddress, decay: asc.GlobalAddress, state: asc.GlobalAddress, groups: int,
+                       chunks: int, fresh: asc.ConstExpr[bool]):
+    pipe = asc.TPipe()
+    buf = asc.TBuf(asc.TPosition.VECCALC)
+    # UB layout (65536 B = 16384 fp32): half-state s(8192) + half-delta v(8192) for 128x128 FP32 state update.
+    pipe.init_buffer(buf, 16384 * 4)
+    s = buf.get(asc.float32)
+    v = s[8192:]
+    gd, gs, rate = asc.GlobalTensor(), asc.GlobalTensor(), asc.GlobalTensor()
+    rate.set_global_buffer(decay)
+    for job in asc.range(asc.get_block_idx(), groups * 2, asc.get_block_num()):
+        g = job // 2
+        half = job % 2
+        r = rate.get_value(g * chunks)
+        gd.set_global_buffer(delta + g * 16384 + half * 8192)
+        gs.set_global_buffer(state + g * 16384 + half * 8192)
+        asc.data_copy(v, gd, count=8192)
+        if fresh:
+            asc.set_flag(asc.HardEvent.MTE2_MTE3, 0)
+            asc.wait_flag(asc.HardEvent.MTE2_MTE3, 0)
+            asc.data_copy(gs, v, count=8192)
+        else:
+            asc.data_copy(s, gs, count=8192)
+            asc.set_flag(asc.HardEvent.MTE2_V, 0)
+            asc.wait_flag(asc.HardEvent.MTE2_V, 0)
+            asc.muls(s, s, r, count=8192)
+            asc.pipe_barrier(asc.PipeID.PIPE_V)
+            asc.add(s, s, v, count=8192)
+            asc.set_flag(asc.HardEvent.V_MTE3, 0)
+            asc.wait_flag(asc.HardEvent.V_MTE3, 0)
+            asc.data_copy(gs, s, count=8192)
+        asc.set_flag(asc.HardEvent.MTE3_MTE2, 0)
+        asc.wait_flag(asc.HardEvent.MTE3_MTE2, 0)
+
+
+@asc.jit(matmul_cube_only=True, kernel_type=config.KernelType.AIC_ONLY, omit_ffts_address=True)
+def _batched_q_state(q_ptr: asc.GlobalAddress, st_ptr: asc.GlobalAddress, dst_ptr: asc.GlobalAddress,
+                     tiling: asc.adv.TCubeTiling, workspace: asc.GlobalAddress, groups: int, chunks: int,
+                     skip_first: asc.ConstExpr[bool]):
+    total = groups * chunks
+    a, b, c = asc.GlobalTensor(), asc.GlobalTensor(), asc.GlobalTensor()
+    pipe = asc.TPipe()
+    mm = asc.adv.Matmul(
+        a=asc.adv.MatmulType(asc.TPosition.GM, asc.CubeFormat.ND, asc.float32, False),
+        b=asc.adv.MatmulType(asc.TPosition.GM, asc.CubeFormat.ND, asc.float32, False),
+        c=asc.adv.MatmulType(asc.TPosition.GM, asc.CubeFormat.ND, asc.float32),
+    )
+    asc.adv.register_matmul(pipe, workspace, mm, tiling)
+    mm.set_hf32(False)
+    for row in asc.range(asc.get_block_idx(), total, asc.get_block_num()):
+        if not (skip_first and (row % chunks == 0)):
+            a.set_global_buffer(q_ptr + row * 8192)
+            b.set_global_buffer(st_ptr + row * 16384)
+            c.set_global_buffer(dst_ptr + row * 8192)
+            mm.set_tensor_a(a, False)
+            mm.set_tensor_b(b, False)
+            mm.iterate_all(c)
+    mm.end()
+    asc.pipe_barrier(asc.PipeID.PIPE_ALL)
+
+
+@asc.jit(matmul_cube_only=True, kernel_type=config.KernelType.AIC_ONLY, omit_ffts_address=True)
+def _batched_attn_corr(a_ptr: asc.GlobalAddress, corr_ptr: asc.GlobalAddress, val_ptr: asc.GlobalAddress,
+                       dst_ptr: asc.GlobalAddress, tiling: asc.adv.TCubeTiling, workspace: asc.GlobalAddress,
+                       groups: int, chunks: int, use_val_first: asc.ConstExpr[bool]):
+    total = groups * chunks
+    a, b, c = asc.GlobalTensor(), asc.GlobalTensor(), asc.GlobalTensor()
+    pipe = asc.TPipe()
+    mm = asc.adv.Matmul(
+        a=asc.adv.MatmulType(asc.TPosition.GM, asc.CubeFormat.ND, asc.float32, False),
+        b=asc.adv.MatmulType(asc.TPosition.GM, asc.CubeFormat.ND, asc.float32, False),
+        c=asc.adv.MatmulType(asc.TPosition.GM, asc.CubeFormat.ND, asc.float32),
+    )
+    asc.adv.register_matmul(pipe, workspace, mm, tiling)
+    mm.set_hf32(False)
+    for row in asc.range(asc.get_block_idx(), total, asc.get_block_num()):
+        a.set_global_buffer(a_ptr + row * 4096)
+        c.set_global_buffer(dst_ptr + row * 8192)
+        mm.set_tensor_a(a, False)
+        if use_val_first and (row % chunks == 0):
+            b.set_global_buffer(val_ptr + row * 8192)
+            mm.set_tensor_b(b, False)
+            mm.iterate_all(c)
+        else:
+            b.set_global_buffer(corr_ptr + row * 8192)
+            mm.set_tensor_b(b, False)
+            mm.iterate_all(c)
+    mm.end()
+    asc.pipe_barrier(asc.PipeID.PIPE_ALL)
+
+
+@asc.jit(kernel_type=config.KernelType.AIV_ONLY, omit_ffts_address=True)
+def _add_outputs(q_out: asc.GlobalAddress, a_out: asc.GlobalAddress, dst: asc.GlobalAddress, total: int, chunks: int,
+                 skip_first: asc.ConstExpr[bool]):
+    pipe = asc.TPipe()
+    buf = asc.TBuf(asc.TPosition.VECCALC)
+    # UB layout (65536 B = 16384 fp32): 64x128 q_out x(8192) + 64x128 a_out y(8192).
+    pipe.init_buffer(buf, 16384 * 4)
+    x = buf.get(asc.float32)
+    y = x[8192:]
+    gq, ga, gd = asc.GlobalTensor(), asc.GlobalTensor(), asc.GlobalTensor()
+    for row in asc.range(asc.get_block_idx(), total, asc.get_block_num()):
+        ga.set_global_buffer(a_out + row * 8192)
+        gd.set_global_buffer(dst + row * 8192)
+        asc.data_copy(y, ga, count=8192)
+        if skip_first and (row % chunks == 0):
+            asc.set_flag(asc.HardEvent.MTE2_MTE3, 0)
+            asc.wait_flag(asc.HardEvent.MTE2_MTE3, 0)
+            asc.data_copy(gd, y, count=8192)
+        else:
+            gq.set_global_buffer(q_out + row * 8192)
+            asc.data_copy(x, gq, count=8192)
+            asc.set_flag(asc.HardEvent.MTE2_V, 0)
+            asc.wait_flag(asc.HardEvent.MTE2_V, 0)
+            asc.add(x, x, y, count=8192)
+            asc.set_flag(asc.HardEvent.V_MTE3, 0)
+            asc.wait_flag(asc.HardEvent.V_MTE3, 0)
+            asc.data_copy(gd, x, count=8192)
+        asc.set_flag(asc.HardEvent.MTE3_MTE2, 0)
+        asc.wait_flag(asc.HardEvent.MTE3_MTE2, 0)
 
 
 def scan(query, key, attention, decayed_keys, values, decay, initial, *, inplace=False):
@@ -245,13 +465,54 @@ def scan(query, key, attention, decayed_keys, values, decay, initial, *, inplace
         state = initial
     else:
         state = initial.to(query, copy=True, memory_format=torch.contiguous_format)
+    current = stream_id(query.device)
+    ws = _workspace(query.device, current)
+    if (chunks >= 8 or (chunks >= 4 and groups >= 64)) and groups * chunks <= 4096:
+        q_c = query.contiguous()
+        a_c = attention.contiguous()
+        dk_c = decayed_keys.contiguous()
+        v_c = values.contiguous()
+        has_init = initial is not None
+        all_states = q_c.new_empty((batch, heads, chunks, 128, 128))
+        all_corr = torch.empty_like(v_c, memory_format=torch.contiguous_format)
+        pred = q_c.new_empty((groups, 8192))
+        delta = q_c.new_empty((groups, 16384))
+        n_tile = 64
+        t_pred, b_pred = _plan(64, n_tile, 128, False, q_c.device, current)
+        t_upd, b_upd = _plan(128, n_tile, 64, False, q_c.device, current)
+        t_qs, b_qs = _plan(64, 128, 128, False, q_c.device, current)
+        t_ac, b_ac = _plan(64, 128, 64, False, q_c.device, current)
+        blocks_c = min(28, groups * (128 // n_tile))
+        blocks_v = min(56, groups * 2)
+        for i in range(chunks):
+            fresh = (not has_init) and (i == 0)
+            if fresh:
+                right = v_c.select(2, 0)
+            else:
+                _launch_cube(_pred_step, blocks_c, (dk_c.select(2, i), state, pred), t_pred, b_pred, ws, n_tile,
+                             dimensions=(groups, chunks))
+                launch(_corr_and_save_state, blocks_v,
+                       (v_c.select(2, i), pred, all_corr.select(2, i), state, all_states.select(2, i)), (),
+                       dimensions=(groups, chunks))
+                right = all_corr.select(2, i)
+            _launch_cube(_state_prod_step, blocks_c, (keys_t.select(2, i), right, delta), t_upd, b_upd, ws, n_tile,
+                         dimensions=(groups, chunks))
+            launch(_update_state_only, blocks_v, (delta, decay.select(2, i), state), (fresh, ),
+                   dimensions=(groups, chunks))
+        out_q = torch.empty_like(v_c, memory_format=torch.contiguous_format)
+        out_a = torch.empty_like(v_c, memory_format=torch.contiguous_format)
+        _launch_cube(_batched_q_state, min(28, groups * chunks), (q_c, all_states, out_q), t_qs, b_qs, ws, not has_init,
+                     dimensions=(groups, chunks))
+        _launch_cube(_batched_attn_corr, min(28, groups * chunks), (a_c, all_corr, v_c, out_a), t_ac, b_ac, ws,
+                     not has_init, dimensions=(groups, chunks))
+        launch(_add_outputs, min(56, groups * chunks), (out_q, out_a, out_q), (not has_init, ),
+               dimensions=(groups * chunks, chunks))
+        return out_q, state
     output = torch.empty_like(values, memory_format=torch.contiguous_format)
     # Per head: two 64×128 products, then one 64×128 and one 128×128 product.
     first = query.new_empty((groups, 16384))
     second = query.new_empty((groups, 24576))
     correction = query.new_empty((groups, 8192))
-    current = stream_id(query.device)
-    ws = _workspace(query.device, current)
     state_tile, state_blob = _plan(64, 128, 128, False, query.device, current)
     update_tile, update_blob = _plan(128, 128, 64, False, query.device, current)
     for i in range(chunks):
@@ -267,7 +528,6 @@ def scan(query, key, attention, decayed_keys, values, decay, initial, *, inplace
                 state_blob,
                 ws,
                 (chunks, 1, 16384),
-                current,
             )
             launch(_correct_values, 4 * groups, (values.select(2, i), first, correction), (chunks, ))
             right, right_stride = correction, 8192
@@ -279,7 +539,6 @@ def scan(query, key, attention, decayed_keys, values, decay, initial, *, inplace
             update_blob,
             ws,
             (chunks, 2, right_stride),
-            current,
         )
         launch(_update_chunk, 4 * groups, (first, second, decay.select(2, i), state, output.select(2, i)),
                (chunks, fresh))

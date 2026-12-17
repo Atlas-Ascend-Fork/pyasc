@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -104,6 +104,7 @@ def _norm(src: asc.GlobalAddress, scale: asc.GlobalAddress, dst: asc.GlobalAddre
     out.set_global_buffer(dst + row * width)
     pipe = asc.TPipe()
     buf = asc.TBuf(asc.TPosition.VECCALC)
+    # UB layout (width*18 B): fp32 x/w (2*w), bf16 raw at [4*w..] (w), plus fp32 work/sums at x[3*w/4*w].
     pipe.init_buffer(buf, width * 18)
     x = buf.get(asc.float32)
     w = x[width:]
@@ -164,8 +165,7 @@ def _row_partial(work, sums, family: asc.ConstExpr[int], span: asc.ConstExpr[int
 
 
 @asc.jit
-def _reduce_total(sums, family: asc.ConstExpr[int], span: asc.ConstExpr[int], tile: asc.ConstExpr[int],
-                  levels: asc.ConstExpr[int]):
+def _reduce_total(sums, family: asc.ConstExpr[int], span: asc.ConstExpr[int], tile: asc.ConstExpr[int]):
     """The scalar stage of `_row_sum`, on one row's sums slot (same combination order)."""
     total = sums.get_value(0)
     partials = (span + tile - 1) // tile
@@ -208,6 +208,7 @@ def _norm_rows(src: asc.GlobalAddress, scale: asc.GlobalAddress, dst: asc.Global
     weight.set_global_buffer(scale)
     out.set_global_buffer(dst)
     pipe = asc.TPipe()
+    # 4-deep VECIN/VECOUT queues hold `pack` BF16 rows (width*2*pack B each).
     inbox, outbox = asc.TQue(asc.TPosition.VECIN, 1), asc.TQue(asc.TPosition.VECOUT, 1)
     pipe.init_buffer(que=inbox, num=depth, len=width * 2 * pack)
     pipe.init_buffer(que=outbox, num=depth, len=width * 2 * pack)
@@ -246,7 +247,7 @@ def _norm_rows(src: asc.GlobalAddress, scale: asc.GlobalAddress, dst: asc.Global
         asc.wait_flag(asc.HardEvent.V_S, 0)
         for member in asc.static_range(pack):
             if member < active:
-                total = _reduce_total(sums[member * slot:], family, span, tile, levels)
+                total = _reduce_total(sums[member * slot:], family, span, tile)
                 inverse.set_value(member, total / 2048.0 + eps)
         asc.set_flag(asc.HardEvent.S_V, 0)
         asc.wait_flag(asc.HardEvent.S_V, 0)
@@ -276,7 +277,7 @@ def _rows_per_block(rows, target=448):
     return max(1, -(-rows // target))
 
 
-def group_norm(x, scale, eps):
+def group_norm(x, scale, eps, *, reduction_rows=None):
     if x.device.type != "npu" or x.dtype != torch.bfloat16 or x.shape[-1] != 8192:
         raise ValueError("Expected four 2048-wide BF16 residual streams on NPU")
     if scale.shape != (8192, ) or scale.device != x.device or scale.dtype != torch.float32:
@@ -286,7 +287,7 @@ def group_norm(x, scale, eps):
         rows = rows.contiguous()
     tokens = x.numel() // 8192
     scale = scale.contiguous()
-    constants = (2048, 4, *reduction_plan(tokens), eps)
+    constants = (2048, 4, *reduction_plan(reduction_rows or tokens), eps)
     output = x.new_empty(x.shape)
     stride = rows.stride(0)
     if tokens <= 64:
@@ -334,6 +335,8 @@ def _inject_normalize(base: asc.GlobalAddress, branch: asc.GlobalAddress, gates:
     normalized.set_global_buffer(norm_out + row * 2048)
     pipe = asc.TPipe()
     buf = asc.TBuf(asc.TPosition.VECCALC)
+    # UB layout (40960 B; 2048-dim stream): fp32 x/w/work/sums (7168 fp32 = 28672 B),
+    # bf16[14336..]: raw(2048), term(2048), factor(2048) = 12288 B.
     pipe.init_buffer(buf, 40960)
     x = buf.get(asc.float32)
     w = x[2048:]
@@ -368,144 +371,195 @@ def _inject_normalize(base: asc.GlobalAddress, branch: asc.GlobalAddress, gates:
     asc.data_copy(normalized, term, count=2048)
 
 
+@asc.jit
+def _row_partial_4(work4, sums4, family: asc.ConstExpr[int], span: asc.ConstExpr[int], tile: asc.ConstExpr[int],
+                   levels: asc.ConstExpr[int]):
+    if family == 3:
+        for m in asc.static_range(4):
+            w = work4[m * 2048:]
+            asc.add(w, w, w[512:], count=512)
+            asc.add(w[512:], w[1024:], w[1536:], count=512)
+        asc.pipe_barrier(asc.PipeID.PIPE_V)
+    elif span < 2048:
+        for m in asc.static_range(4):
+            w = work4[m * 2048:]
+            asc.add(w, w, w[span:], count=2048 - span)
+        asc.pipe_barrier(asc.PipeID.PIPE_V)
+    parts = span // tile
+    base = 64 << levels
+    if tile > base:
+        for m in asc.static_range(4):
+            w = work4[m * 2048:]
+            for group in asc.static_range(parts):
+                pos = group * tile
+                asc.add(w[pos:], w[pos:], w[pos + base:], count=tile - base)
+        asc.pipe_barrier(asc.PipeID.PIPE_V)
+    for level in asc.static_range(levels):
+        half = base >> (level + 1)
+        for m in asc.static_range(4):
+            w = work4[m * 2048:]
+            for group in asc.static_range(parts):
+                pos = group * tile
+                asc.add(w[pos:], w[pos:], w[pos + half:], count=half)
+        asc.pipe_barrier(asc.PipeID.PIPE_V)
+    if family == 0:
+        for m in asc.static_range(4):
+            w = work4[m * 2048:]
+            asc.add(w, w, w[1024:], count=64)
+        asc.pipe_barrier(asc.PipeID.PIPE_V)
+        for m in asc.static_range(4):
+            s = sums4[m * 768:]
+            asc.reduce_sum(s, work4[m * 2048:], s[128:], count=64)
+    else:
+        for m in asc.static_range(4):
+            w = work4[m * 2048:]
+            s = sums4[m * 768:]
+            for group in asc.static_range(parts):
+                asc.reduce_sum(s[group * 8:], w[group * tile:], s[128 + group * 32:], count=64)
+            if span % tile:
+                asc.reduce_sum(s[parts * 8:], w[parts * tile:], s[128 + parts * 32:], count=span % tile)
+
+
 @asc.jit(kernel_type=config.KernelType.AIV_ONLY, omit_ffts_address=True)
-def _inject_rows(base: asc.GlobalAddress, branch: asc.GlobalAddress, gates: asc.GlobalAddress, scale: asc.GlobalAddress,
-                 residual_out: asc.GlobalAddress, norm_out: asc.GlobalAddress, rows: int, per_block: int,
-                 family: asc.ConstExpr[int], span: asc.ConstExpr[int], tile: asc.ConstExpr[int],
-                 levels: asc.ConstExpr[int], eps: asc.ConstExpr[float], depth: asc.ConstExpr[int],
-                 out_depth: asc.ConstExpr[int], pack: asc.ConstExpr[int], slot: asc.ConstExpr[int]):
-    """`_inject_normalize` with `per_block` rows per block, `pack` rows per queue element and the scalar
-    RMS stage batched over each group. The per-element arithmetic and its order are those of
-    `_inject_normalize`, so both outputs match bit-exactly. The queue element holds the `pack` rows
-    before, then the `pack` deltas, so the residual rows are one contiguous FP32 conversion."""
-    first = asc.get_block_idx() * per_block
+def _inject_norm_persistent(base: asc.GlobalAddress, branch: asc.GlobalAddress, gates: asc.GlobalAddress,
+                            scale: asc.GlobalAddress, residual_out: asc.GlobalAddress, norm_out: asc.GlobalAddress,
+                            tokens: int, family: asc.ConstExpr[int], span: asc.ConstExpr[int], tile: asc.ConstExpr[int],
+                            levels: asc.ConstExpr[int], eps: asc.ConstExpr[float]):
     before, delta, factors = asc.GlobalTensor(), asc.GlobalTensor(), asc.GlobalTensor()
     scales_g, residual_g, normalized_g = asc.GlobalTensor(), asc.GlobalTensor(), asc.GlobalTensor()
-    before.set_global_buffer(base)
-    delta.set_global_buffer(branch)
-    factors.set_global_buffer(gates)
     scales_g.set_global_buffer(scale)
-    residual_g.set_global_buffer(residual_out)
-    normalized_g.set_global_buffer(norm_out)
+
     pipe = asc.TPipe()
-    inbox, outbox = asc.TQue(asc.TPosition.VECIN, 1), asc.TQue(asc.TPosition.VECOUT, 1)
-    pipe.init_buffer(que=inbox, num=depth, len=pack * 4096 * 2)
-    pipe.init_buffer(que=outbox, num=out_depth, len=pack * 2048 * 2)
     buf = asc.TBuf(asc.TPosition.VECCALC)
-    # BF16 tail: the group's residual rows, then the duplicated gate of the current row. The residual
-    # rows leave through plain MTE3 copies (one pipe barrier per group orders them against the reuse
-    # of the region); only the normalized rows go through the outbox queue.
-    pipe.init_buffer(buf, (pack + 5) * 2048 * 4 + pack * slot * 4 + 32 + 2 * 4096 + pack * 2048 * 2)
+    # UB layout (229376 B = 224 KiB; 4 streams x 2048 = 8192 elems/token):
+    #   [0..110656 B) fp32 (27664 elems): scales(8192), x(8192), work4(8192), sums(4x768=3072), inv(16)
+    #   bf16[55328..]: term(2048), factor(2048), ping-pong raw_in(2x10256=20512), res_out(2x8192), nrm_out(2x8192).
+    pipe.init_buffer(buf, 229376)
     scales = buf.get(asc.float32)
-    x = scales[4 * 2048:]
-    work = x[pack * 2048:]
-    sums = work[2048:]
-    inverse = sums[pack * slot:]
-    residual_ub = buf.get(asc.bfloat16)[(4 + pack) * 2048 * 2 + 2048 * 2 + pack * slot * 2 + 16:]
-    term = buf.get(asc.bfloat16)[(4 + pack) * 2048 * 2 + 2048 * 2 + pack * slot * 2 + 16 + pack * 2048:]
-    factor = buf.get(asc.bfloat16)[(4 + pack) * 2048 * 2 + 2048 * 2 + pack * slot * 2 + 16 + pack * 2048 + 2048:]
-    asc.data_copy(scales, scales_g, count=4 * 2048)
-    for member in asc.static_range(pack):
-        inverse.set_value(member, 1.0)
-    asc.set_flag(asc.HardEvent.MTE2_V, 0)
-    asc.wait_flag(asc.HardEvent.MTE2_V, 0)
-    for head in asc.range(0, per_block, pack):
-        # The inbox element only receives MTE copies: vector results go to the VECCALC region, whose
-        # reuse is ordered by the MTE3 barrier below (a V write into the VECIN tensor would race the
-        # deque, whose flag only tracks the MTE2 copies).
-        asc.pipe_barrier(asc.PipeID.PIPE_MTE3)
-        raw = inbox.alloc_tensor(asc.bfloat16)
-        for member in asc.static_range(pack):
-            row = first + head + member
-            if row < rows:
-                asc.data_copy(raw[member * 2048:], before[row * 2048:], count=2048)
-                asc.data_copy(raw[(pack + member) * 2048:], delta[(row // 4) * 2048:], count=2048)
-        inbox.enque(raw)
-        data = inbox.deque(asc.bfloat16)
-        for member in asc.static_range(pack):
-            row = first + head + member
-            if row < rows:
-                asc.duplicate(factor.reinterpret_cast(asc.int16), factors.get_value(row), count=2048)
-                asc.pipe_barrier(asc.PipeID.PIPE_V)
-                asc.mul(term, data[(pack + member) * 2048:], factor, count=2048)
-                asc.pipe_barrier(asc.PipeID.PIPE_V)
-                asc.add(residual_ub[member * 2048:], data[member * 2048:], term, count=2048)
-                asc.pipe_barrier(asc.PipeID.PIPE_V)
-        asc.set_flag(asc.HardEvent.V_MTE3, 0)
-        asc.wait_flag(asc.HardEvent.V_MTE3, 0)
-        for member in asc.static_range(pack):
-            row = first + head + member
-            if row < rows:
-                asc.data_copy(residual_g[row * 2048:], residual_ub[member * 2048:], count=2048)
-        asc.cast(x, residual_ub, asc.RoundMode.CAST_NONE, count=pack * 2048)
+    x = scales[8192:]
+    work4 = x[8192:]
+    sums = work4[8192:]
+    inv = sums[3072:]
+    term = buf.get(asc.bfloat16)[55328:]
+    factor = term[2048:]
+    raw_in = factor[2048:]
+    res_out = raw_in[20512:]
+    nrm_out = res_out[16384:]
+
+    asc.data_copy(scales, scales_g, count=8192)
+    asc.set_flag(asc.HardEvent.MTE2_V, 2)
+    asc.wait_flag(asc.HardEvent.MTE2_V, 2)
+
+    bid, bnum = asc.get_block_idx(), asc.get_block_num()
+    per = tokens // bnum
+    rem = tokens % bnum
+    tok0 = bid * per + bid.min(rem)
+    n_it = per + (1 if bid < rem else 0)
+
+    if n_it > 0:
+        before.set_global_buffer(base + tok0 * 8192)
+        delta.set_global_buffer(branch + tok0 * 2048)
+        factors.set_global_buffer(gates + tok0 * 4)
+        asc.data_copy(raw_in, before, count=8192)
+        asc.data_copy(raw_in[8192:], delta, count=2048)
+        asc.data_copy_pad(raw_in[10240:].reinterpret_cast(asc.int16), factors, asc.DataCopyExtParams(1, 8, 0, 0, 0),
+                          asc.DataCopyPadExtParams(dtype=asc.int16))
+        asc.set_flag(asc.HardEvent.MTE2_V, 0)
+        asc.set_flag(asc.HardEvent.MTE2_S, 0)
+
+    for it in asc.range(n_it):
+        tok = tok0 + it
+        bank = it % 2
+        in_o = bank * 10256
+        out_o = bank * 8192
+        residual_g.set_global_buffer(residual_out + tok * 8192)
+        normalized_g.set_global_buffer(norm_out + tok * 8192)
+
+        asc.wait_flag(asc.HardEvent.MTE2_V, bank)
+        asc.wait_flag(asc.HardEvent.MTE2_S, bank)
+
+        # Prefetch the next token into the alternate input bank before scalar V_S syncs block issue.
+        if it + 1 < n_it:
+            nb = 1 - bank
+            n_in_o = nb * 10256
+            ntok = tok + 1
+            if it >= 1:
+                asc.wait_flag(asc.HardEvent.V_MTE2, nb)
+                asc.wait_flag(asc.HardEvent.S_MTE2, nb)
+            before.set_global_buffer(base + ntok * 8192)
+            delta.set_global_buffer(branch + ntok * 2048)
+            factors.set_global_buffer(gates + ntok * 4)
+            asc.data_copy(raw_in[n_in_o:], before, count=8192)
+            asc.data_copy(raw_in[n_in_o + 8192:], delta, count=2048)
+            asc.data_copy_pad(raw_in[n_in_o + 10240:].reinterpret_cast(asc.int16), factors,
+                              asc.DataCopyExtParams(1, 8, 0, 0, 0), asc.DataCopyPadExtParams(dtype=asc.int16))
+            asc.set_flag(asc.HardEvent.MTE2_V, nb)
+            asc.set_flag(asc.HardEvent.MTE2_S, nb)
+
+        if it >= 2:
+            asc.wait_flag(asc.HardEvent.MTE3_V, bank)
+        g_ub = raw_in[in_o + 10240:].reinterpret_cast(asc.int16)
+        for member in asc.static_range(4):
+            asc.duplicate(factor.reinterpret_cast(asc.int16), g_ub.get_value(member), count=2048)
+            asc.pipe_barrier(asc.PipeID.PIPE_V)
+            asc.mul(term, raw_in[in_o + 8192:], factor, count=2048)
+            asc.pipe_barrier(asc.PipeID.PIPE_V)
+            asc.add(res_out[out_o + member * 2048:], raw_in[in_o + member * 2048:], term, count=2048)
+            asc.pipe_barrier(asc.PipeID.PIPE_V)
+        if it + 2 < n_it:
+            asc.set_flag(asc.HardEvent.V_MTE2, bank)
+            asc.set_flag(asc.HardEvent.S_MTE2, bank)
+        asc.set_flag(asc.HardEvent.V_MTE3, bank)
+        asc.wait_flag(asc.HardEvent.V_MTE3, bank)
+        asc.data_copy(residual_g, res_out[out_o:], count=8192)
+
+        asc.cast(x, res_out[out_o:], asc.RoundMode.CAST_NONE, count=8192)
         asc.pipe_barrier(asc.PipeID.PIPE_V)
-        for member in asc.static_range(pack):
-            row = first + head + member
-            if row < rows:
-                asc.mul(work, x[member * 2048:], x[member * 2048:], count=2048)
-                asc.pipe_barrier(asc.PipeID.PIPE_V)
-                _row_partial(work, sums[member * slot:], family, span, tile, levels)
+        asc.mul(work4, x, x, count=8192)
+        asc.pipe_barrier(asc.PipeID.PIPE_V)
+        _row_partial_4(work4, sums, family, span, tile, levels)
         asc.set_flag(asc.HardEvent.V_S, 0)
         asc.wait_flag(asc.HardEvent.V_S, 0)
-        for member in asc.static_range(pack):
-            row = first + head + member
-            if row < rows:
-                total = _reduce_total(sums[member * slot:], family, span, tile, levels)
-                inverse.set_value(member, total / 2048.0 + eps)
+        for m2 in asc.static_range(4):
+            total = _reduce_total(sums[m2 * 768:], family, span, tile)
+            inv.set_value(m2, total / 2048.0 + eps)
         asc.set_flag(asc.HardEvent.S_V, 0)
         asc.wait_flag(asc.HardEvent.S_V, 0)
-        asc.sqrt(inverse, inverse, count=pack)
+        asc.sqrt(inv, inv, count=4)
         asc.set_flag(asc.HardEvent.V_S, 0)
         asc.wait_flag(asc.HardEvent.V_S, 0)
-        for member in asc.static_range(pack):
-            row = first + head + member
-            if row < rows:
-                asc.muls(x[member * 2048:], x[member * 2048:], 1.0 / inverse.get_value(member), count=2048)
-                asc.pipe_barrier(asc.PipeID.PIPE_V)
-                asc.mul(x[member * 2048:], x[member * 2048:], scales[(row % 4) * 2048:], count=2048)
+        for m3 in asc.static_range(4):
+            asc.muls(x[m3 * 2048:], x[m3 * 2048:], 1.0 / inv.get_value(m3), count=2048)
         asc.pipe_barrier(asc.PipeID.PIPE_V)
-        normed = outbox.alloc_tensor(asc.bfloat16)
-        asc.cast(normed, x, asc.RoundMode.CAST_RINT, count=pack * 2048)
-        outbox.enque(normed)
-        inbox.free_tensor(data)
-        finished = outbox.deque(asc.bfloat16)
-        for member in asc.static_range(pack):
-            row = first + head + member
-            if row < rows:
-                asc.data_copy(normalized_g[row * 2048:], finished[member * 2048:], count=2048)
-        outbox.free_tensor(finished)
+        asc.mul(x, x, scales, count=8192)
+        asc.pipe_barrier(asc.PipeID.PIPE_V)
+        asc.cast(nrm_out[out_o:], x, asc.RoundMode.CAST_RINT, count=8192)
+        asc.set_flag(asc.HardEvent.V_MTE3, bank)
+        asc.wait_flag(asc.HardEvent.V_MTE3, bank)
+        asc.data_copy(normalized_g, nrm_out[out_o:], count=8192)
+        if it + 2 < n_it:
+            asc.set_flag(asc.HardEvent.MTE3_V, bank)
+    asc.pipe_barrier(asc.PipeID.PIPE_ALL)
 
 
-def inject_norm(base, branch, gates, norm):
+def inject_norm(base, branch, gates, norm, *, reduction_rows=None):
     """Compute the residual and the next sublayer's normalized input in one launch."""
     base, branch = base.contiguous(), branch.contiguous()
     factors = gates.contiguous().view(torch.int16)
     residual, normalized = torch.empty_like(base), torch.empty_like(base)
     tokens = base.numel() // 8192
-    constants = (*reduction_plan(tokens), norm.eps)
-    if tokens <= 64:
-        # Decode-sized inputs are latency-bound: the one-row kernel is not slower there.
-        if 0 < tokens <= 16383:
+    constants = (*reduction_plan(reduction_rows or tokens), norm.eps)
+    if tokens <= 16:
+        # Small decode inputs are latency-bound: the one-row kernel is not slower there.
+        if tokens:
             launch(_inject_normalize, tokens * 4, (base, branch, factors, norm.pyasc_scale, residual, normalized),
                    constants)
-        elif tokens:
-            base, branch, factors = base.view(-1, 8192), branch.view(-1, 2048), factors.view(-1, 4)
-            raw, out = residual.view(-1, 8192), normalized.view(-1, 8192)
-            for start in range(0, tokens, 16383):
-                part = base[start:start + 16383]
-                launch(_inject_normalize,
-                       len(part) * 4,
-                       (part, branch[start:], factors[start:], norm.pyasc_scale, raw[start:], out[start:]), constants)
         return residual, normalized
-    depth, out_depth, pack, slot = 2, 4, 4, 768
 
     def run(part_base, part_branch, part_factors, part_residual, part_normalized, count):
-        rows = count * 4
-        per = max(pack, min(24, _rows_per_block(rows, 224)))
-        per = -(-per // pack) * pack
-        launch(_inject_rows, -(-rows // per),
-               (part_base, part_branch, part_factors, norm.pyasc_scale, part_residual, part_normalized),
-               (*constants, depth, out_depth, pack, slot), dimensions=(rows, per))
+        launch(_inject_norm_persistent, min(56, count),
+               (part_base, part_branch, part_factors, norm.pyasc_scale, part_residual, part_normalized), constants,
+               dimensions=(count, ))
 
     if tokens <= 16383:
         run(base, branch, factors, residual, normalized, tokens)

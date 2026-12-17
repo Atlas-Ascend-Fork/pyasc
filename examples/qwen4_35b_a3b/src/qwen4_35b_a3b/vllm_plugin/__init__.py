@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -6,6 +6,12 @@
 # INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
 # See LICENSE in the root of the software repository for the full text of the License.
 """Register the released checkpoint lazily in each vLLM driver and worker."""
+
+
+def register_mtp():
+    from vllm import ModelRegistry
+
+    ModelRegistry.register_model("Qwen4ExpMTP", "qwen4_35b_a3b.vllm_plugin.mtp:PyAscQwen4ExpMTP")
 
 
 def register():
@@ -28,3 +34,4 @@ def register():
     arch = "Qwen4MoeForConditionalGeneration"
     MODELS_CONFIG_MAP[arch] = Qwen4EngineConfig
     ModelRegistry.register_model(arch, "qwen4_35b_a3b.vllm_plugin.model:PyAscQwen4ForConditionalGeneration")
+    register_mtp()

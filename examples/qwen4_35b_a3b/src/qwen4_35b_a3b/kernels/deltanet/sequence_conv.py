@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -43,6 +43,9 @@ def _conv_rows(
     dst.set_global_buffer(output + (batch * kept + row) * 8192 + col)
     pipe = asc.TPipe()
     buf = asc.TBuf(asc.TPosition.VECCALC)
+    # UB layout (110592 B = 108 KiB; 32 output rows + up to 9 halo = 41..42 rows x 128 = 5376 elems):
+    #   fp32 val(5376)/w(4x128=512)/acc(32x128=4096)/den(4096); bf16[28672:] raw(5376)/wx(512)/out(4096).
+    # DMA block gap 504 = (8192 - 128) // 16.
     pipe.init_buffer(buf, 110592)
     val = buf.get(asc.float32)
     w = val[5376:]
@@ -166,6 +169,8 @@ def _conv_rows_g(
     dst.set_global_buffer(output)
     pipe = asc.TPipe()
     rows = (32 + 3 * dilation) * 128
+    # Queues: inbox holds (32 + 3*dilation)x128 bf16 + 4x128 taps (1024 B); outbox holds 32x128 bf16 (8192 B);
+    # VECCALC buf (56320 B) holds fp32 val(5376)/w(512)/acc(4096)/den(4096) = 14080 fp32.
     inbox, outbox = asc.TQue(asc.TPosition.VECIN, 1), asc.TQue(asc.TPosition.VECOUT, 1)
     pipe.init_buffer(que=inbox, num=depth, len=rows * 2 + 1024)
     pipe.init_buffer(que=outbox, num=depth, len=8192)
@@ -246,6 +251,7 @@ def _ple_window(x: asc.GlobalAddress, history: asc.GlobalAddress, output: asc.Gl
     dst.set_global_buffer(output + batch * width * 8192 + col)
     pipe = asc.TPipe()
     buf = asc.TBuf(asc.TPosition.VECCALC)
+    # UB layout (2560 B = 10 rows x 128 bf16): [0..1152) 9 cached history rows, [1152..1280) new token; gap 504 blocks.
     pipe.init_buffer(buf, 2560)
     raw = buf.get(asc.bfloat16)
     if cached:

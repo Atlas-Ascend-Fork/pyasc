@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -100,6 +100,7 @@ def _sum_splits(src: asc.GlobalAddress, dst: asc.GlobalAddress, elements: int, r
     out.set_global_buffer(dst)
     pipe = asc.TPipe()
     buf = asc.TBuf(asc.TPosition.VECCALC)
+    # UB layout (20480 B; 2048-elem reduction tile): fp32 total/next_part (2x2048 = 16384 B), bf16 raw[8192:] (4096 B).
     pipe.init_buffer(buf, 20480)
     total = buf.get(asc.float32)
     next_part = total[2048:]
@@ -170,8 +171,7 @@ def project_partials(x, weight, bias, parts):
     nt = (columns + tile.single_core_n - 1) // tile.single_core_n
     tmp = torch.empty((parts, rows, columns), dtype=torch.float32, device=x.device)
     _launch_cube(_split_projection, min(28, mt * nt * parts), (x, weight, x if bias is None else bias, tmp), tile, blob,
-                 _workspace(x.device, current), (depth, step, parts, rows if rows < 16 else 0, bias is not None),
-                 current)
+                 _workspace(x.device, current), (depth, step, parts, rows if rows < 16 else 0, bias is not None))
     return tmp
 
 

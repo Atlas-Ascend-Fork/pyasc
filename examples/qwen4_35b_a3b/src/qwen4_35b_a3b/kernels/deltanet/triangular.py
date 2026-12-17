@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -6,6 +6,8 @@
 # INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
 # See LICENSE in the root of the software repository for the full text of the License.
 """FP32 forward substitution for the 64-token DeltaNet prefill chunk."""
+
+from functools import lru_cache
 
 import asc
 from asc.runtime import config
@@ -30,25 +32,30 @@ def _accumulate(dst, source, coefficients, rows, width: asc.ConstExpr[int]):
 
 
 @asc.jit
-def _subtract_panel(a, x, acc, wide, row_start, row_end, col_start, col_end, width: asc.ConstExpr[int]):
+def _subtract_panel(a, x, acc, wide, row_start, row_end, col_start: asc.ConstExpr[int], col_end: asc.ConstExpr[int],
+                    width: asc.ConstExpr[int]):
     rows = row_end - row_start
     asc.duplicate(acc, 0.0, count=rows * width)
     asc.pipe_barrier(asc.PipeID.PIPE_V)
-    for col in range(col_start, col_end):
-        asc.brcb(wide, a[col * 64:], repeat_times=8, repeat_params=asc.BrcbRepeatParams(1, 8))
+    for first in asc.static_range(col_start, col_end, 16):
+        cols = min(16, col_end - first)
+        asc.brcb(wide, a[first * 64:], repeat_times=8 * cols, repeat_params=asc.BrcbRepeatParams(1, 8))
         asc.pipe_barrier(asc.PipeID.PIPE_V)
-        _accumulate(acc, x[col * width:], wide[row_start * 8:], rows, width)
-        asc.pipe_barrier(asc.PipeID.PIPE_V)
+        for offset in asc.static_range(cols):
+            _accumulate(acc, x[(first + offset) * width:], wide[offset * 512 + row_start * 8:], rows, width)
+            asc.pipe_barrier(asc.PipeID.PIPE_V)
     asc.sub(x[row_start * width:], x[row_start * width:], acc, count=rows * width)
     asc.pipe_barrier(asc.PipeID.PIPE_V)
 
 
 @asc.jit
-def _diagonal_panel(negative_a, x, wide, start, end, width: asc.ConstExpr[int]):
-    for col in range(start, end - 1):
-        asc.brcb(wide, negative_a[col * 64:], repeat_times=8, repeat_params=asc.BrcbRepeatParams(1, 8))
-        asc.pipe_barrier(asc.PipeID.PIPE_V)
-        _accumulate(x[(col + 1) * width:], x[col * width:], wide[(col + 1) * 8:], end - col - 1, width)
+def _diagonal_panel(negative_a, x, wide, start: asc.ConstExpr[int], end: asc.ConstExpr[int], width: asc.ConstExpr[int]):
+    asc.brcb(wide, negative_a[start * 64:], repeat_times=8 * (end - start - 1),
+             repeat_params=asc.BrcbRepeatParams(1, 8))
+    asc.pipe_barrier(asc.PipeID.PIPE_V)
+    for col in asc.static_range(start, end - 1):
+        _accumulate(x[(col + 1) * width:], x[col * width:], wide[(col - start) * 512 + (col + 1) * 8:], end - col - 1,
+                    width)
         asc.pipe_barrier(asc.PipeID.PIPE_V)
 
 
@@ -68,7 +75,8 @@ def _solve(
     og.set_global_buffer(out_ptr + batch * 8192)
     pipe = asc.TPipe()
     buf = asc.TBuf(asc.TPosition.VECCALC)
-    pipe.init_buffer(buf, (8704 + 88 * width) * 4)
+    # Sixteen columns of coefficients, each broadcast into eight FP32 lanes per row.
+    pipe.init_buffer(buf, (16384 + 88 * width) * 4)
     a = buf.get(asc.float32)
     x = a[4096:]
     acc = x[64 * width:]
@@ -113,6 +121,11 @@ def _solve(
         asc.data_copy(og, x, count=8192)
 
 
+@lru_cache(maxsize=8)
+def _eye64(device, current):
+    return torch.eye(64, dtype=torch.float32, device=device).contiguous()
+
+
 def solve(a, rhs, keys=None):
     matrices = a.transpose(-1, -2).contiguous().view(-1, 64, 64)
     rows = rhs.contiguous().view(-1, 64, 128)
@@ -120,6 +133,7 @@ def solve(a, rhs, keys=None):
     paired = keys is not None
     key_rows = keys.contiguous().view_as(rows) if paired else rows
     key_out = torch.empty_like(rows) if paired else out
+    # Multiplying by an explicit inverse changes FP32 rounding even for a single 32-head prompt.
     for start in range(0, len(rows), 65535):
         block = rows[start:start + 65535]
         launch(

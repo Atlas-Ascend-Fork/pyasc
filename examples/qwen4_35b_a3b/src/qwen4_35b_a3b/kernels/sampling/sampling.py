@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -33,6 +33,7 @@ def _sampling_logits(logits: asc.GlobalAddress, mapping: asc.GlobalAddress, temp
     slot = slots.get_value(row).cast(asc.int32)
     pipe = asc.TPipe()
     buf = asc.TBuf(asc.TPosition.VECCALC)
+    # UB layout (51200 B w/ penalties, else 16384 B; 2048-vocab tile): fp32 x(2048) + bf16 raw + penalty UB.
     pipe.init_buffer(buf, 51200 if penalties else 16384)
     x = buf.get(asc.float32)
     raw = buf.get(asc.bfloat16)[4096:]
@@ -127,6 +128,8 @@ def sampling_logits(logits, mapping, temperatures, penalties=None):
 
 @asc.jit
 def _philox(seed, offset):
+    # Standard Philox4x32-10 PRNG constants (Salmon et al. 2011):
+    # multipliers 0xD2511F53 / 0xCD9E8D57, Weyl increments 0x9E3779B9 / 0xBB67AE85, 32-bit mask 0xFFFFFFFF.
     a, b = offset.cast(asc.int64) & 0xFFFFFFFF, offset.cast(asc.int64) * 0
     c, d = b, b
     lo = seed.cast(asc.int64) & 0xFFFFFFFF
@@ -151,6 +154,7 @@ def _token_mass(scores: asc.GlobalAddress, stats: asc.GlobalAddress, width: int,
     dst.set_global_buffer(stats + job * 4)
     pipe = asc.TPipe()
     buf = asc.TBuf(asc.TPosition.VECCALC)
+    # UB layout (12288 B; 1024-vocab tile): fp32 x(1024) + tmp(1024) + best(64) + mass(64).
     pipe.init_buffer(buf, 12288)
     x = buf.get(asc.float32)
     tmp, best, mass = x[1024:], x[2048:], x[2112:]
@@ -194,6 +198,7 @@ def _categorical(scores: asc.GlobalAddress, stats: asc.GlobalAddress, mapping: a
     slot = slots.get_value(row).cast(asc.int32)
     pipe = asc.TPipe()
     buf = asc.TBuf(asc.TPosition.VECCALC)
+    # UB layout (32768 B; up to 512 tiles x 4 fp32 stats): data(2048), highs(1024), masses(1024), work(2048), result.
     pipe.init_buffer(buf, 32768)
     data = buf.get(asc.float32)
     highs, masses, work, result = data[2048:], data[3072:], data[4096:], data[6144:]

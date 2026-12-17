@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -65,6 +65,7 @@ def _pack_qk(query: asc.GlobalAddress, key: asc.GlobalAddress, out_q: asc.Global
         asc.data_copy(raw[4096:], k, asc.DataCopyParams(rows.cast(asc.uint16), 8, (k_stride - 128) // 16, 0))
         asc.set_flag(asc.HardEvent.MTE2_V, 0)
         asc.wait_flag(asc.HardEvent.MTE2_V, 0)
+        # Scale Q by 1 / sqrt(128) = 0.08838834764831845 (head_dim=128); K uses scale 1.0.
         _write_heads(raw, data, scratch, reduction, temp, q0, q1, rows, normalize, 0.08838834764831845)
         _write_heads(raw[4096:], data, scratch, reduction, temp, k0, k1, rows, normalize, 1.0)
     pad = (padded - start).min(32) - rows
@@ -88,102 +89,115 @@ def _source(x):
     return x.contiguous().view(batch * length, 2048).view(batch, length, 16, 128)
 
 
-@asc.jit
-def _pack_tile(raw, out, scratch, temp, reductions, rows, normalize: asc.ConstExpr[bool], scale):
-    """The per-tile arithmetic of `_write_heads` with the per-row scalar round trips batched: all
-    reductions and square roots run first (pure vector ops), then one `V_S` sync serves all
-    `get_value` reads. Same operations, same order per row - only the sync points move."""
-    asc.cast(out, raw, asc.RoundMode.CAST_NONE, count=rows * 128)
-    asc.pipe_barrier(asc.PipeID.PIPE_V)
-    if normalize:
-        for row in asc.range(rows):
-            v = out[row * 128:]
-            asc.mul(scratch, v, v, count=128)
-            asc.pipe_barrier(asc.PipeID.PIPE_V)
-            asc.reduce_sum(reductions[row * 8:], scratch, temp, count=128)
-            asc.pipe_barrier(asc.PipeID.PIPE_V)
-            asc.adds(reductions[row * 8:], reductions[row * 8:], 1.0e-6, count=1)
-            asc.pipe_barrier(asc.PipeID.PIPE_V)
-            asc.sqrt(reductions[row * 8:], reductions[row * 8:], count=1)
-            asc.pipe_barrier(asc.PipeID.PIPE_V)
-        asc.set_flag(asc.HardEvent.V_S, 0)
-        asc.wait_flag(asc.HardEvent.V_S, 0)
-        for row in asc.range(rows):
-            asc.muls(out[row * 128:], out[row * 128:], 1.0 / reductions.get_value(row * 8), count=128)
-            asc.pipe_barrier(asc.PipeID.PIPE_V)
-    if scale != 1.0:
-        asc.muls(out, out, scale, count=rows * 128)
-
-
 @asc.jit(kernel_type=config.KernelType.AIV_ONLY, omit_ffts_address=True)
-def _pack_qk_multi(query: asc.GlobalAddress, key: asc.GlobalAddress, out_q: asc.GlobalAddress, out_k: asc.GlobalAddress,
-                   length: int, padded: int, first: int, tiles: int, per: int, per_buf: asc.ConstExpr[int],
-                   spec: asc.ConstExpr[tuple]):
-    """`_pack_qk` with `per` tiles per block and TQue double buffered copies."""
+def _pack_qk_persistent(query: asc.GlobalAddress, key: asc.GlobalAddress, out_q: asc.GlobalAddress,
+                        out_k: asc.GlobalAddress, length: int, padded: int, tiles: int, spec: asc.ConstExpr[tuple]):
+    """Persistent 56-core double-buffered Q/K packer with vectorized per-row L2 norm."""
     q_stride, k_stride, normalize = spec
-    base = (first + asc.get_block_idx()) * per
-    count = per
-    if base + per > tiles:
-        count = tiles - base
     qin, kin, qout, kout = asc.GlobalTensor(), asc.GlobalTensor(), asc.GlobalTensor(), asc.GlobalTensor()
     qin.set_global_buffer(query)
     kin.set_global_buffer(key)
     qout.set_global_buffer(out_q)
     kout.set_global_buffer(out_k)
     pipe = asc.TPipe()
-    inbox, outbox = asc.TQue(asc.TPosition.VECIN, 1), asc.TQue(asc.TPosition.VECOUT, 1)
-    pipe.init_buffer(que=inbox, num=2, len=16384)
-    pipe.init_buffer(que=outbox, num=2, len=49152)
     buf = asc.TBuf(asc.TPosition.VECCALC)
-    pipe.init_buffer(buf, 18944)
-    data = buf.get(asc.float32)
-    scratch, temp, reductions = data[4096:], data[4352:], data[4480:]
-    for index in asc.range(count):
-        tile = base + index
-        tiles_per_head = padded.ceildiv(32)
+    # UB layout (126976 B = 124 KiB; 32-token tiles x 128 head_dim = 4096 elems):
+    #   [0..90112 B)     fp32 (22528 elems): res(2 ping-pong banks x Q+K = 16384), scratch(4096),
+    #                                        temp(1024), red(512 = 2x32x8), brc(512)
+    #   [90112..122880 B) bf16[45056..]: raw (2 ping-pong banks x Q+K = 16384 bf16).
+    pipe.init_buffer(buf, 126976)
+    res = buf.get(asc.float32)
+    scratch = res[16384:]
+    temp = scratch[4096:]
+    red = temp[1024:]
+    brc = red[512:]
+    raw = buf.get(asc.bfloat16)[45056:]
+
+    tiles_per_head = padded.ceildiv(32)
+    bid, bnum = asc.get_block_idx(), asc.get_block_num()
+    n_it = (tiles - bid).ceildiv(bnum) if tiles > bid else bid * 0
+    for it in asc.range(n_it):
+        tile = bid + it * bnum
+        bank = it % 2
+        in_o = bank * 8192
+        out_o = bank * 8192
         group = tile // tiles_per_head
-        start = tile % tiles_per_head * 32
+        start = (tile % tiles_per_head) * 32
         rows = (length - start).max(0).min(32)
-        token = group // 16 * length + start
-        column = group % 16 * 128
-        offset = (group * 2 * padded + start) * 128
         pad = (padded - start).min(32) - rows
-        if rows:
-            rawin = inbox.alloc_tensor(asc.bfloat16)
-            asc.data_copy(rawin, qin[token * q_stride + column],
+        token = (group // 16) * length + start
+        column = (group % 16) * 128
+        offset = (group * 2 * padded + start) * 128
+
+        if it >= 2:
+            asc.wait_flag(asc.HardEvent.V_MTE2, bank)
+        if rows > 0:
+            asc.data_copy(raw[in_o:], qin[token * q_stride + column],
                           asc.DataCopyParams(rows.cast(asc.uint16), 8, (q_stride - 128) // 16, 0))
-            asc.data_copy(rawin[4096:], kin[token * k_stride + column],
+            asc.data_copy(raw[in_o + 4096:], kin[token * k_stride + column],
                           asc.DataCopyParams(rows.cast(asc.uint16), 8, (k_stride - 128) // 16, 0))
-            inbox.enque(rawin)
-            raw = inbox.deque(asc.bfloat16)
-            res = outbox.alloc_tensor(asc.float32)
-            _pack_tile(raw, res, scratch, temp, reductions, rows, normalize, 0.08838834764831845)
-            _pack_tile(raw[4096:], res[4096:], scratch, temp, reductions, rows, normalize, 1.0)
-            if pad:
-                asc.duplicate(res[8192:], 0.0, count=pad * 128)
-            outbox.enque(res)
-            inbox.free_tensor(raw)
-            result = outbox.deque(asc.float32)
-            asc.data_copy(qout[offset:], result, count=rows * 128)
-            asc.data_copy(qout[offset + padded * 128:], result, count=rows * 128)
-            asc.data_copy(kout[offset:], result[4096:], count=rows * 128)
-            asc.data_copy(kout[offset + padded * 128:], result[4096:], count=rows * 128)
-            if pad:
-                asc.data_copy(qout[offset + rows * 128:], result[8192:], count=pad * 128)
-                asc.data_copy(qout[offset + padded * 128 + rows * 128:], result[8192:], count=pad * 128)
-                asc.data_copy(kout[offset + rows * 128:], result[8192:], count=pad * 128)
-                asc.data_copy(kout[offset + padded * 128 + rows * 128:], result[8192:], count=pad * 128)
-            outbox.free_tensor(result)
-        elif pad:
-            res = outbox.alloc_tensor(asc.float32)
-            asc.duplicate(res, 0.0, count=pad * 128)
-            outbox.enque(res)
-            result = outbox.deque(asc.float32)
-            asc.data_copy(qout[offset:], result, count=pad * 128)
-            asc.data_copy(qout[offset + padded * 128:], result, count=pad * 128)
-            asc.data_copy(kout[offset:], result, count=pad * 128)
-            asc.data_copy(kout[offset + padded * 128:], result, count=pad * 128)
-            outbox.free_tensor(result)
+        asc.set_flag(asc.HardEvent.MTE2_V, bank)
+        asc.wait_flag(asc.HardEvent.MTE2_V, bank)
+
+        if it >= 2:
+            asc.wait_flag(asc.HardEvent.MTE3_V, bank)
+        q_dst = res[out_o:]
+        k_dst = res[out_o + 4096:]
+        if rows > 0:
+            asc.cast(q_dst, raw[in_o:], asc.RoundMode.CAST_NONE, count=rows * 128)
+            asc.cast(k_dst, raw[in_o + 4096:], asc.RoundMode.CAST_NONE, count=rows * 128)
+        if it + 2 < n_it:
+            asc.set_flag(asc.HardEvent.V_MTE2, bank)
+        if rows > 0:
+            asc.pipe_barrier(asc.PipeID.PIPE_V)
+            if normalize:
+                asc.duplicate(red, 1.0, count=512)
+                asc.mul(scratch, q_dst, q_dst, count=rows * 128)
+                asc.pipe_barrier(asc.PipeID.PIPE_V)
+                for row in asc.range(rows):
+                    asc.reduce_sum(red[row * 8:], scratch[row * 128:], temp[row * 32:], count=128)
+                asc.pipe_barrier(asc.PipeID.PIPE_V)
+                asc.mul(scratch, k_dst, k_dst, count=rows * 128)
+                asc.pipe_barrier(asc.PipeID.PIPE_V)
+                for row in asc.range(rows):
+                    asc.reduce_sum(red[256 + row * 8:], scratch[row * 128:], temp[row * 32:], count=128)
+                asc.pipe_barrier(asc.PipeID.PIPE_V)
+                asc.adds(red, red, 1.0e-6, count=512)
+                asc.pipe_barrier(asc.PipeID.PIPE_V)
+                asc.sqrt(red, red, count=512)
+                asc.set_flag(asc.HardEvent.V_S, 0)
+                asc.wait_flag(asc.HardEvent.V_S, 0)
+                for row in asc.static_range(32):
+                    temp.set_value(row, 1.0 / red.get_value(row * 8))
+                    temp.set_value(32 + row, 1.0 / red.get_value(256 + row * 8))
+                asc.set_flag(asc.HardEvent.S_V, 0)
+                asc.wait_flag(asc.HardEvent.S_V, 0)
+                asc.brcb(brc, temp, repeat_times=8, repeat_params=asc.BrcbRepeatParams(1, 8))
+                asc.pipe_barrier(asc.PipeID.PIPE_V)
+                asc.mul(q_dst, q_dst, brc, mask=64, repeat_times=rows,
+                        repeat_params=asc.BinaryRepeatParams(1, 1, 0, 16, 16, 1))
+                asc.mul(q_dst[64:], q_dst[64:], brc, mask=64, repeat_times=rows,
+                        repeat_params=asc.BinaryRepeatParams(1, 1, 0, 16, 16, 1))
+                asc.mul(k_dst, k_dst, brc[256:], mask=64, repeat_times=rows,
+                        repeat_params=asc.BinaryRepeatParams(1, 1, 0, 16, 16, 1))
+                asc.mul(k_dst[64:], k_dst[64:], brc[256:], mask=64, repeat_times=rows,
+                        repeat_params=asc.BinaryRepeatParams(1, 1, 0, 16, 16, 1))
+                asc.pipe_barrier(asc.PipeID.PIPE_V)
+            # Scale Q by 1 / sqrt(128) = 0.08838834764831845 (head_dim=128).
+            asc.muls(q_dst, q_dst, 0.08838834764831845, count=rows * 128)
+        if pad > 0:
+            asc.duplicate(q_dst[rows * 128:], 0.0, count=pad * 128)
+            asc.duplicate(k_dst[rows * 128:], 0.0, count=pad * 128)
+        asc.set_flag(asc.HardEvent.V_MTE3, bank)
+        asc.wait_flag(asc.HardEvent.V_MTE3, bank)
+        total_cnt = (rows + pad) * 128
+        asc.data_copy(qout[offset:], q_dst, count=total_cnt)
+        asc.data_copy(qout[offset + padded * 128:], q_dst, count=total_cnt)
+        asc.data_copy(kout[offset:], k_dst, count=total_cnt)
+        asc.data_copy(kout[offset + padded * 128:], k_dst, count=total_cnt)
+        if it + 2 < n_it:
+            asc.set_flag(asc.HardEvent.MTE3_V, bank)
+    asc.pipe_barrier(asc.PipeID.PIPE_ALL)
 
 
 def pack_qk(query, key, normalize, *, pad_to_chunk=False):
@@ -195,11 +209,9 @@ def pack_qk(query, key, normalize, *, pad_to_chunk=False):
     blocks = batch * 16 * ((padded + 31) // 32)
     # Singleton dimensions may have arbitrary strides, even in contiguous tensors.
     strides = (2048, 2048) if batch * length == 1 else (q.stride(1), k.stride(1))
-    if blocks >= 448:
-        per = max(1, -(-blocks // 256))
-        for first in range(0, -(-blocks // per), 65535):
-            launch(_pack_qk_multi, min(65535, -(-blocks // per) - first), (q, k, out_q, out_k),
-                   (per, (*strides, normalize)), dimensions=(length, padded, first, blocks, per))
+    if blocks >= 64 and out_q.numel() < (1 << 31):
+        launch(_pack_qk_persistent, min(56, blocks), (q, k, out_q, out_k), ((*strides, normalize), ),
+               dimensions=(length, padded, blocks))
         return out_q, out_k
     for first in range(0, blocks, 65535):
         launch(_pack_qk, min(blocks - first, 65535), (q, k, out_q, out_k), ((*strides, normalize), ),

@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -22,6 +22,8 @@ def _normalize_pixels(src: asc.GlobalAddress, dst: asc.GlobalAddress, size: int,
     out.set_global_buffer(dst)
     pipe = asc.TPipe()
     buf = asc.TBuf(asc.TPosition.VECCALC)
+    # UB layout (28672 B; 2048-elem tile): fp32 val/divisor (16384 B), fp16 half[8192:] (4096 B),
+    # u8 raw[20480:] (2048 B), bf16 bf[11264:] (4096 B).
     pipe.init_buffer(buf, 28672)
     val = buf.get(asc.float32)
     divisor = val[2048:]
@@ -82,6 +84,7 @@ def _cast_patches(src: asc.GlobalAddress, dst: asc.GlobalAddress, elements: int)
     out.set_global_buffer(dst)
     pipe = asc.TPipe()
     buf = asc.TBuf(asc.TPosition.VECCALC)
+    # UB layout (6144*6 = 36864 B): fp32 pixels(6144 = 24576 B) + bf16 packed[12288:] (6144 = 12288 B).
     pipe.init_buffer(buf, 6144 * 6)
     pixels = buf.get(asc.float32)
     packed = buf.get(asc.bfloat16)[12288:]
@@ -169,5 +172,5 @@ def product(x, weight, bias=None, *, transpose_b=True):
     _launch_cube(_vision_product, min(28, groups * mt * nt),
                  (x, weight.contiguous(), bias if bias is not None else x, result), tile, blob,
                  _workspace(x.device, current),
-                 (groups, rows if rows < 16 else 0, bias is not None, transpose_b, strided_queries), current)
+                 (groups, rows if rows < 16 else 0, bias is not None, transpose_b, strided_queries))
     return result

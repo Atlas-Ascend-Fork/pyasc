@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -13,7 +13,7 @@ import asc
 import torch
 from asc.runtime import config
 
-from .group_norm import _normalize, _row_sum
+from .group_norm import _normalize, _row_sum, group_norm
 from ..runtime.launch import launch
 from .norm_tiling import reduction_plan
 
@@ -46,6 +46,8 @@ def _gate(query: asc.GlobalAddress, key: asc.GlobalAddress, value: asc.GlobalAdd
     norm.set_global_buffer(normed + row * 2048)
     pipe = asc.TPipe()
     buf = asc.TBuf(asc.TPosition.VECCALC)
+    # UB layout (57344 B; 2048-dim stream): fp32 data/work/learned/sums (4x2048 = 32768 B),
+    # bf16[16384..]: raw(Q)/raw_key(K)/raw_val(V)/normalized (4x2048 = 16384 B).
     pipe.init_buffer(buf, 57344)
     data = buf.get(asc.float32)
     work, learned, sums = data[2048:], data[4096:], data[6144:]
@@ -83,7 +85,7 @@ def _gate(query: asc.GlobalAddress, key: asc.GlobalAddress, value: asc.GlobalAdd
     if masked:
         keep = asc.GlobalTensor()
         keep.set_global_buffer(mask)
-        if keep.get_value(row // 4) == 0:
+        if keep.get_value(row // 4).cast(asc.int64) == 0:
             asc.duplicate(raw.reinterpret_cast(asc.int32), 0, count=1024)
             asc.pipe_barrier(asc.PipeID.PIPE_V)
             asc.mul(raw_val, raw_val, raw, count=2048)
@@ -143,6 +145,7 @@ def _gate_rows(query: asc.GlobalAddress, key: asc.GlobalAddress, value: asc.Glob
     out.set_global_buffer(gated)
     norm.set_global_buffer(normed)
     pipe = asc.TPipe()
+    # Queues: inbox = Q/K/V (3x2048 bf16 = 12288 B), outbox = gated/normed (2x2048 bf16 = 8192 B, padded to 16384 B).
     inbox, outbox = asc.TQue(asc.TPosition.VECIN, 1), asc.TQue(asc.TPosition.VECOUT, 1)
     pipe.init_buffer(que=inbox, num=depth, len=12288)
     pipe.init_buffer(que=outbox, num=depth, len=16384)
@@ -172,7 +175,7 @@ def _gate_rows(query: asc.GlobalAddress, key: asc.GlobalAddress, value: asc.Glob
             if masked:
                 keep = asc.GlobalTensor()
                 keep.set_global_buffer(mask)
-                if keep.get_value(row // 4) == 0:
+                if keep.get_value(row // 4).cast(asc.int64) == 0:
                     asc.duplicate(zeros.reinterpret_cast(asc.int32), 0, count=1024)
                     asc.pipe_barrier(asc.PipeID.PIPE_V)
                     asc.mul(result, result, zeros, count=2048)
@@ -185,14 +188,92 @@ def _gate_rows(query: asc.GlobalAddress, key: asc.GlobalAddress, value: asc.Glob
             outbox.free_tensor(done)
 
 
-def gate_values(query, key, value, table, norm, mask=None):
+@asc.jit(kernel_type=config.KernelType.AIV_ONLY, omit_ffts_address=True)
+def _normalized_gate(query: asc.GlobalAddress, key: asc.GlobalAddress, value: asc.GlobalAddress,
+                     qscale: asc.GlobalAddress, kscale: asc.GlobalAddress, scale: asc.GlobalAddress,
+                     table: asc.GlobalAddress, gated: asc.GlobalAddress, normed: asc.GlobalAddress, q_pitch: int,
+                     k_pitch: int, v_pitch: int, family: asc.ConstExpr[int], span: asc.ConstExpr[int],
+                     tile: asc.ConstExpr[int], levels: asc.ConstExpr[int], q_eps: asc.ConstExpr[float],
+                     k_eps: asc.ConstExpr[float], eps: asc.ConstExpr[float]):
+    row = asc.get_block_idx()
+    token, offset = row // 4, row % 4 * 2048
+    q, k, v = asc.GlobalTensor(), asc.GlobalTensor(), asc.GlobalTensor()
+    qs, ks, weight = asc.GlobalTensor(), asc.GlobalTensor(), asc.GlobalTensor()
+    out, norm = asc.GlobalTensor(), asc.GlobalTensor()
+    q.set_global_buffer(query + token * q_pitch + offset)
+    k.set_global_buffer(key + token * k_pitch + offset)
+    v.set_global_buffer(value + token * v_pitch)
+    qs.set_global_buffer(qscale + offset)
+    ks.set_global_buffer(kscale + offset)
+    weight.set_global_buffer(scale + offset)
+    out.set_global_buffer(gated + row * 2048)
+    norm.set_global_buffer(normed + row * 2048)
+    pipe = asc.TPipe()
+    buf = asc.TBuf(asc.TPosition.VECCALC)
+    # UB layout (73728 B = 72 KiB; 2048-dim hidden per HC stream):
+    #   [0..49152 B) fp32 (12288 elems): fp/work/sums/qw/kw/cw (6x2048)
+    #   bf16[24576..]: raw(3x2048 for Q/K/V), product(2048), result(2x2048 for gated/normed).
+    pipe.init_buffer(buf, 73728)
+    fp = buf.get(asc.float32)
+    work, sums = fp[2048:], fp[4096:]
+    qw, kw, cw = fp[6144:], fp[8192:], fp[10240:]
+    raw = buf.get(asc.bfloat16)[24576:]
+    product, result = raw[6144:], raw[8192:]
+    asc.data_copy(raw, q, count=2048)
+    asc.data_copy(raw[2048:], k, count=2048)
+    asc.data_copy(raw[4096:], v, count=2048)
+    asc.data_copy(qw, qs, count=2048)
+    asc.data_copy(kw, ks, count=2048)
+    asc.data_copy(cw, weight, count=2048)
+    asc.set_flag(asc.HardEvent.MTE2_V, 0)
+    asc.wait_flag(asc.HardEvent.MTE2_V, 0)
+    # Round each normalized operand to BF16 before the gate's dot product.
+    for side in asc.static_range(2):
+        asc.cast(fp, raw[side * 2048:], asc.RoundMode.CAST_NONE, count=2048)
+        asc.pipe_barrier(asc.PipeID.PIPE_V)
+        _normalize(fp, work, sums, family, span, tile, levels, q_eps if side == 0 else k_eps)
+        asc.pipe_barrier(asc.PipeID.PIPE_V)
+        if side == 0:
+            asc.mul(fp, fp, qw, count=2048)
+        else:
+            asc.mul(fp, fp, kw, count=2048)
+        asc.pipe_barrier(asc.PipeID.PIPE_V)
+        asc.cast(raw[side * 2048:], fp, asc.RoundMode.CAST_RINT, count=2048)
+        asc.pipe_barrier(asc.PipeID.PIPE_V)
+    _gate_row(raw, cw, fp, work, sums, product, result, result[2048:], table, family, span, tile, levels, eps)
+    asc.set_flag(asc.HardEvent.V_MTE3, 0)
+    asc.wait_flag(asc.HardEvent.V_MTE3, 0)
+    asc.data_copy(out, result, count=2048)
+    asc.data_copy(norm, result[2048:], count=2048)
+
+
+def normalized_gate_values(query, key, value, table, query_norm, key_norm, conv_norm, mask=None, *,
+                           reduction_rows=None):
+    tokens = query.numel() // 8192
+    if (0 < tokens <= 64 and mask is None and query.stride(-1) == key.stride(-1) == value.stride(-1) == 1):
+        q, k, v = query.reshape(-1, 8192), key.reshape(-1, 8192), value.reshape(-1, 2048)
+        output, normalized = query.new_empty(query.shape), query.new_empty(query.shape)
+        launch(
+            _normalized_gate, tokens * 4,
+            (q, k, v, query_norm.pyasc_scale, key_norm.pyasc_scale, conv_norm.pyasc_scale, table, output, normalized),
+            (*reduction_plan(reduction_rows or tokens), query_norm.eps, key_norm.eps, conv_norm.eps),
+            dimensions=(q.stride(0), k.stride(0), v.stride(0)))
+        return output, normalized
+    q = group_norm(query, query_norm.pyasc_scale, query_norm.eps, reduction_rows=reduction_rows)
+    k = group_norm(key, key_norm.pyasc_scale, key_norm.eps, reduction_rows=reduction_rows)
+    return gate_values(q, k, value, table, conv_norm, mask, reduction_rows=reduction_rows)
+
+
+def gate_values(query, key, value, table, norm, mask=None, *, reduction_rows=None):
     tokens = query.numel() // 8192
     value = value.reshape(-1, 2048)
     if value.stride(-1) != 1:
         value = value.contiguous()
     output, normalized = torch.empty_like(query), torch.empty_like(query)
     padding = query if mask is None else mask.contiguous()
-    constants = (mask is not None, *reduction_plan(tokens), norm.eps)
+    if padding.dtype == torch.bool:
+        padding = padding.view(torch.uint8)
+    constants = (mask is not None, *reduction_plan(reduction_rows or tokens), norm.eps)
     rows = tokens * 4
     if rows <= _ROW_KERNEL_MAX_ROWS:
         if rows:
@@ -220,6 +301,7 @@ def _residual(base: asc.GlobalAddress, value: asc.GlobalAddress, conv: asc.Globa
     out.set_global_buffer(output + row * 2048)
     pipe = asc.TPipe()
     buf = asc.TBuf(asc.TPosition.VECCALC)
+    # UB layout (12288 B): x(2048) + value(2048) + conv(2048) = 6144 bf16 for 3-way residual sum.
     pipe.init_buffer(buf, 12288)
     raw = buf.get(asc.bfloat16)
     asc.data_copy(raw, x, count=2048)
@@ -246,6 +328,7 @@ def _residual_rows(base: asc.GlobalAddress, value: asc.GlobalAddress, conv: asc.
     c.set_global_buffer(conv)
     out.set_global_buffer(output)
     pipe = asc.TPipe()
+    # Queues: inbox = x/value/conv (3x2048 bf16 = 12288 B), outbox = summed stream (2048 bf16 = 4096 B).
     inbox, outbox = asc.TQue(asc.TPosition.VECIN, 1), asc.TQue(asc.TPosition.VECOUT, 1)
     pipe.init_buffer(que=inbox, num=depth, len=12288)
     pipe.init_buffer(que=outbox, num=depth, len=4096)

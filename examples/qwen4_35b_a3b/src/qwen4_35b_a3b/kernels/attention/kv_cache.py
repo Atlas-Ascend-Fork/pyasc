@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -31,6 +31,7 @@ def _append(keys: asc.GlobalAddress, values: asc.GlobalAddress, key_buffer: asc.
     cv.set_global_buffer(value_buffer + dest)
     pipe = asc.TPipe()
     buf = asc.TBuf(asc.TPosition.VECCALC)
+    # UB layout (16384 B): 16-token x 256-dim K [0..4096) + V [4096..8192) in BF16 (2 KV heads/req).
     pipe.init_buffer(buf, 16384)
     raw = buf.get(asc.bfloat16)
     asc.data_copy(raw, k, asc.DataCopyParams(rows.cast(asc.uint16), 16, ((key_token - 256) // 16).cast(asc.uint16), 0))

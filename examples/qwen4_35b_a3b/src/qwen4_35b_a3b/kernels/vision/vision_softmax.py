@@ -1,18 +1,18 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
 # THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
 # INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
 # See LICENSE in the root of the software repository for the full text of the License.
-"""Multi-row BF16 score scaling and FP32 softmax for short visual segments."""
+"""Multi-row BF16 score scaling and FP32 softmax for visual attention."""
 
 import asc
 import torch
 from asc.runtime import config
 
 from ..runtime.launch import launch
-from ..attention.qsa_softmax import masked_softmax
+from ..attention.qsa_softmax import masked_softmax, normalize_row, scale_scores, softmax_row
 
 _BF16_NEG_INF_PAIR = -8323200  # Two 0xff80 BF16 values in one int32.
 
@@ -30,6 +30,7 @@ def _vision_softmax(src: asc.GlobalAddress, dst: asc.GlobalAddress, mask: asc.Gl
     output.set_global_buffer(dst + begin)
     pipe = asc.TPipe()
     buf = asc.TBuf(asc.TPosition.VECCALC)
+    # UB layout (elements*10 + 2048 B): fp32 values/work(8*elems B) + bf16 raw[4*elems:] (2*elems B) + 2048 B partials.
     pipe.init_buffer(buf, elements * 10 + 2048)
     values = buf.get(asc.float32)
     work = values[elements:]
@@ -135,15 +136,91 @@ def _vision_softmax(src: asc.GlobalAddress, dst: asc.GlobalAddress, mask: asc.Gl
         asc.data_copy(output, raw.reinterpret_cast(asc.int16), count=elements)
 
 
-def vision_softmax(scores, scale, mask=None, valid_keys=None):
+@asc.jit(kernel_type=config.KernelType.AIV_ONLY, omit_ffts_address=True)
+def _vision_softmax_rows(src: asc.GlobalAddress, dst: asc.GlobalAddress, keys: int, pitch: int, rows: int,
+                         tile: asc.ConstExpr[int], scale: asc.ConstExpr[float], padded: asc.ConstExpr[bool]):
+    pipe = asc.TPipe()
+    buf = asc.TBuf(asc.TPosition.VECCALC)
+    # UB layout (tile*10 + 2048 B): fp32 val/tmp (8*tile B), bf16 raw at [4*tile..] (2*tile B), 2048 B stat scratch.
+    pipe.init_buffer(buf, tile * 10 + 2048)
+    values = buf.get(asc.float32)
+    raw = buf.get(asc.bfloat16)[4 * tile:]
+    x, out = asc.GlobalTensor(), asc.GlobalTensor()
+    for row in asc.range(asc.get_block_idx(), rows, asc.get_block_num()):
+        x.set_global_buffer(src + row * pitch)
+        out.set_global_buffer(dst + row * pitch)
+        softmax_row(x, x, out, values, raw, keys, pitch, tile, False, scale, padded, False)
+        asc.set_flag(asc.HardEvent.MTE3_MTE2, 1)
+        asc.wait_flag(asc.HardEvent.MTE3_MTE2, 1)
+
+
+@asc.jit(kernel_type=config.KernelType.AIV_ONLY, omit_ffts_address=True)
+def _pipelined_rows(src: asc.GlobalAddress, dst: asc.GlobalAddress, keys: int, pitch: int, rows: int,
+                    tile: asc.ConstExpr[int], capacity: asc.ConstExpr[int], scale: asc.ConstExpr[float],
+                    padded: asc.ConstExpr[bool]):
+    pipe = asc.TPipe()
+    buf = asc.TBuf(asc.TPosition.VECCALC)
+    # UB layout (8*tile + 4*capacity + 2048 B): fp32 values/work(8*tile B) + sums(2048 B) + ping-pong raw(2*cap bf16).
+    pipe.init_buffer(buf, 8 * tile + 4 * capacity + 2048)
+    values = buf.get(asc.float32)
+    work, sums = values[tile:], values[2 * tile:]
+    raw = buf.get(asc.bfloat16)[4 * tile + 1024:]
+    x, out = asc.GlobalTensor(), asc.GlobalTensor()
+    x.set_global_buffer(src)
+    out.set_global_buffer(dst)
+    first, stride = asc.get_block_idx(), asc.get_block_num()
+    count = (rows - first).ceildiv(stride)
+    asc.data_copy(raw.reinterpret_cast(asc.int16), x[first * pitch:], count=pitch)
+    asc.set_flag(asc.HardEvent.MTE2_V, 0)
+    for i in asc.range(count):
+        bank = i % 2
+        row = first + i * stride
+        # MTE2 may refill a BF16 bank only after MTE3 has drained its previous output.
+        if i + 1 < count:
+            other = (i + 1) % 2
+            if i:
+                asc.wait_flag(asc.HardEvent.MTE3_MTE2, other)
+            asc.data_copy(raw[other * capacity:].reinterpret_cast(asc.int16), x[(row + stride) * pitch:], count=pitch)
+            asc.set_flag(asc.HardEvent.MTE2_V, other)
+        asc.wait_flag(asc.HardEvent.MTE2_V, bank)
+        data = raw[bank * capacity:]
+        scale_scores(values, data, keys, scale)
+        asc.cast(values, data, asc.RoundMode.CAST_NONE, count=keys)
+        asc.pipe_barrier(asc.PipeID.PIPE_V)
+        normalize_row(values, data, work, sums, keys, pitch, tile, padded)
+        asc.set_flag(asc.HardEvent.V_MTE3, bank)
+        asc.wait_flag(asc.HardEvent.V_MTE3, bank)
+        asc.data_copy(out[row * pitch:], data.reinterpret_cast(asc.int16), count=pitch)
+        if i + 2 < count:
+            asc.set_flag(asc.HardEvent.MTE3_MTE2, bank)
+    asc.pipe_barrier(asc.PipeID.PIPE_ALL)
+
+
+def vision_softmax(scores, scale, mask=None, valid_keys=None, *, inplace=False):
+    """Reuse private score storage when the caller only needs probabilities."""
     _, heads, queries, pitch = scores.shape
     rows = scores.numel() // pitch
     keys = pitch if valid_keys is None else valid_keys
+    if mask is None and 1024 < keys <= 16384:
+        tile = 1 << (keys - 1).bit_length()
+        flat = scores.view(-1, pitch)
+        output = flat if inplace else torch.empty_like(flat)
+        capacity = (pitch + 2047) // 2048 * 2048
+        pipeline = pitch % 16 == 0 and 8 * tile + 4 * capacity + 2048 <= 192 * 1024
+        for first in range(0, rows, 65535):
+            part = flat[first:first + 65535]
+            if pipeline:
+                launch(_pipelined_rows, min(56, len(part)), (part.view(torch.int16), output[first:].view(torch.int16)),
+                       (tile, capacity, scale, pitch != keys), dimensions=(keys, pitch, len(part)))
+            else:
+                launch(_vision_softmax_rows, min(56, len(part)), (part, output[first:]), (tile, scale, pitch != keys),
+                       dimensions=(keys, pitch, len(part)))
+        return output.view_as(scores)
     if keys > 1024 or rows % 16 or (mask is not None and queries % 16):
-        return masked_softmax(scores, mask, scale, valid_keys)
+        return masked_softmax(scores, mask, scale, valid_keys, inplace=inplace)
     tile = max(64, 1 << (keys - 1).bit_length())
     x = scores.reshape(-1, 16, pitch)
-    output = x.new_empty(x.shape)
+    output = x if inplace else x.new_empty(x.shape)
     bias = x.view(torch.int16) if mask is None else mask.contiguous().view(torch.int16)
     for start in range(0, len(x), 65535):
         part = x[start:start + 65535]

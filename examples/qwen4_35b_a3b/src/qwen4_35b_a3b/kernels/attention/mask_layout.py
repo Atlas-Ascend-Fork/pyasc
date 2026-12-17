@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -50,6 +50,7 @@ def _positions(ranks: asc.GlobalAddress, tile_counts: asc.GlobalAddress, shift: 
         delta = offsets.get_value(row).cast(asc.int32)
     pipe = asc.TPipe()
     buf = asc.TBuf(asc.TPosition.VECCALC)
+    # UB layout (2560 B): 128 i64 prefix [0..1024 B), 128 i64 pos [1024..2048 B), 128 i32 lookup [2048..2560 B).
     pipe.init_buffer(buf, 2560)
     prefix = buf.get(asc.int64)
     pos = prefix[128:]
@@ -99,6 +100,8 @@ def _map_window(logical: asc.GlobalAddress, ranks: asc.GlobalAddress, counts: as
     out.set_global_buffer(output + row * total + begin)
     pipe = asc.TPipe()
     buf = asc.TBuf(asc.TPosition.VECCALC)
+    # UB layout (8320 B; 1024-key window): bits (16 masked sentinel -129=0xFF7F + 1024 i16), part (1024 i16),
+    # offsets at i32[1040:] (1024 i32 byte-gather indices).
     pipe.init_buffer(buf, 8320)
     bits = buf.get(asc.int16)
     part = bits[1040:]
@@ -131,6 +134,8 @@ def _physical_mask(logical: asc.GlobalAddress, ranks: asc.GlobalAddress, output:
     out.set_global_buffer(output + job * total)
     pipe = asc.TPipe()
     buf = asc.TBuf(asc.TPosition.VECCALC)
+    # UB layout ((width+16)*2 + 6144 B): bits (16 sentinel -129=0xFF7F + width i16), offsets (1024 u32 = 4096 B),
+    # part (1024 i16 = 2048 B gathered physical mask window).
     pipe.init_buffer(buf, (width + 16) * 2 + 6144)
     bits = buf.get(asc.int16)
     offsets = buf.get(asc.uint32)[(width + 16) // 2:]
