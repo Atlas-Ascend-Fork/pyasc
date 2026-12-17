@@ -30,6 +30,7 @@ int32_t SetALayout(int32_t b, int32_t s, int32_t n, int32_t g, int32_t d)
 **调用示例**
 
 ```python
+import asc
 import asc.lib.host as host
 ascendc_platform = host.get_ascendc_platform()
 tiling = host.MultiCoreMatmulTiling(ascendc_platform)
@@ -37,13 +38,13 @@ m = 32
 n = 256
 k = 64
 tiling.set_dim(1)
-tiling.set_a_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16)
-tiling.set_b_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16)
+tiling.set_a_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16, False)
+tiling.set_b_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16, False)
 tiling.set_c_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT)
 tiling.set_bias_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT)
 tiling.set_shape(m, n, k)
 tiling.set_org_shape(m, n, k)
-tiling.set_bias(True)
+tiling.enable_bias(True)
 tiling.set_buffer_space(-1, -1, -1)
 a_bnum = 2
 a_snum = 32
@@ -63,6 +64,6 @@ tiling.set_b_layout(b_bnum, b_snum, 1, b_gnum, b_dnum)
 tiling.set_c_layout(c_bnum, c_snum, 1, c_gnum, c_dnum)
 tiling.set_batch_num(batch_num)
 tiling.set_buffer_space(-1, -1, -1);
-tiling_data = host.TCubeTiling()
+tiling_data = asc.adv.TCubeTiling()
 ret = tiling.get_tiling(tiling_data)
 ```

@@ -24,7 +24,7 @@ Ascend C 运行时配置接口，实现位于 `python/asc/runtime/config.py`。�
 
 - backend：执行后端，取 [`Backend`](#backend) 枚举或字符串 `"Model"` / `"NPU"`。
 - soc_version：目标 SOC。取 [`Platform`](#platform) 枚举或同名字符串。Model 后端未指定时默认为 `Platform.Ascend910B1`；NPU 后端必须与真实硬件一致。
-- device_id：设备 ID。未指定时使用 0 号设备。
+- device_id：设备 ID。未指定时沿用当前已选设备；尚未选定设备时默认使用 0 号设备。
 - check：为 True 时校验运行时库是否可用。Model 后端不可用时，错误信息会提示设置 `LD_LIBRARY_PATH` 指向对应 simulator。
 
 **约束说明**

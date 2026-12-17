@@ -63,18 +63,19 @@ void pyasc_init_matmul_api_tiling(py::module& m)
           
           .. code-block:: python
 
+              import asc
               import asc.lib.host as host
               ascendc_platform = host.get_ascendc_platform()
               tiling = host.MatmulApiTiling(ascendc_platform)
-              tiling.set_a_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16)
-              tiling.set_b_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16)
+              tiling.set_a_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16, False)
+              tiling.set_b_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16, False)
               tiling.set_c_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT)
               tiling.set_bias_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT)
               tiling.set_shape(1024, 1024, 1024)
               tiling.set_org_shape(1024, 1024, 1024)
               tiling.enable_bias(True)
               tiling.set_buffer_space(-1, -1, -1)
-              tiling_data = host.TCubeTiling()
+              tiling_data = asc.adv.TCubeTiling()
               ret = tiling.get_tiling(tiling_data)
           )doc")
         // Get methods
@@ -101,18 +102,19 @@ void pyasc_init_matmul_api_tiling(py::module& m)
           
           .. code-block:: python
           
+              import asc
               import asc.lib.host as host
               ascendc_platform = host.get_ascendc_platform()
               tiling = host.MatmulApiTiling(ascendc_platform)
-              tiling.set_a_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16)
-              tiling.set_b_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16)
+              tiling.set_a_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16, False)
+              tiling.set_b_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16, False)
               tiling.set_c_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT)
               tiling.set_bias_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT)
               tiling.set_shape(1024, 1024, 1024)
               tiling.set_org_shape(1024, 1024, 1024)
-              tiling.set_bias(True)
+              tiling.enable_bias(True)
               tiling.set_buffer_space(-1, -1, -1)
-              tiling_data = host.TCubeTiling()
+              tiling_data = asc.adv.TCubeTiling()
               ret = tiling.get_tiling(tiling_data)
               bask_k = tiling.get_base_k()
           )doc")
@@ -139,18 +141,19 @@ void pyasc_init_matmul_api_tiling(py::module& m)
           
           .. code-block:: python
           
+              import asc
               import asc.lib.host as host
               ascendc_platform = host.get_ascendc_platform()
               tiling = host.MatmulApiTiling(ascendc_platform)
-              tiling.set_a_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16)
-              tiling.set_b_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16)
+              tiling.set_a_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16, False)
+              tiling.set_b_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16, False)
               tiling.set_c_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT)
               tiling.set_bias_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT)
               tiling.set_shape(1024, 1024, 1024)
               tiling.set_org_shape(1024, 1024, 1024)
-              tiling.set_bias(True)
+              tiling.enable_bias(True)
               tiling.set_buffer_space(-1, -1, -1)
-              tiling_data = host.TCubeTiling()
+              tiling_data = asc.adv.TCubeTiling()
               ret = tiling.get_tiling(tiling_data)
               bask_m = tiling.get_base_m()
           )doc")
@@ -177,20 +180,21 @@ void pyasc_init_matmul_api_tiling(py::module& m)
           
           .. code-block:: python
           
+              import asc
               import asc.lib.host as host
               ascendc_platform = host.get_ascendc_platform()
               tiling = host.MatmulApiTiling(ascendc_platform)
-              tiling.set_a_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16)
-              tiling.set_b_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16)
+              tiling.set_a_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16, False)
+              tiling.set_b_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16, False)
               tiling.set_c_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT)
               tiling.set_bias_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT)
               tiling.set_shape(1024, 1024, 1024)
               tiling.set_org_shape(1024, 1024, 1024)
-              tiling.set_bias(True)
+              tiling.enable_bias(True)
               tiling.set_buffer_space(-1, -1, -1)
-              tiling_data = host.TCubeTiling()
+              tiling_data = asc.adv.TCubeTiling()
               ret = tiling.get_tiling(tiling_data)
-              bask_n = tiling.get_bask_n()
+              base_n = tiling.get_base_n()
           )doc")
         .def(
             "get_tiling",
@@ -228,18 +232,19 @@ void pyasc_init_matmul_api_tiling(py::module& m)
           
           .. code-block:: python
           
+              import asc
               import asc.lib.host as host
               ascendc_platform = host.get_ascendc_platform()
               tiling = host.MatmulApiTiling(ascendc_platform)
-              tiling.set_a_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16)
-              tiling.set_b_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16)
+              tiling.set_a_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16, False)
+              tiling.set_b_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16, False)
               tiling.set_c_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT)
               tiling.set_bias_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT)
               tiling.set_shape(1024, 1024, 1024)
               tiling.set_org_shape(1024, 1024, 1024)
-              tiling.set_bias(True)
+              tiling.enable_bias(True)
               tiling.set_buffer_space(-1, -1, -1)
-              tiling_data = host.TCubeTiling()
+              tiling_data = asc.adv.TCubeTiling()
               ret = tiling.get_tiling(tiling_data)
           )doc")
         // Set methods
@@ -279,6 +284,7 @@ void pyasc_init_matmul_api_tiling(py::module& m)
           
           .. code-block:: python
           
+              import asc
               import asc.lib.host as host
               ascendc_platform = host.get_ascendc_platform()
               tiling = host.MultiCoreMatmulTiling(ascendc_platform)
@@ -286,13 +292,13 @@ void pyasc_init_matmul_api_tiling(py::module& m)
               n = 256
               k = 64
               tiling.set_dim(1)
-              tiling.set_a_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16)
-              tiling.set_b_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16)
+              tiling.set_a_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16, False)
+              tiling.set_b_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16, False)
               tiling.set_c_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT)
               tiling.set_bias_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT)
               tiling.set_shape(m, n, k)
               tiling.set_org_shape(m, n, k)
-              tiling.set_bias(True)
+              tiling.enable_bias(True)
               tiling.set_buffer_space(-1, -1, -1)
               a_bnum = 2
               a_snum = 32
@@ -312,7 +318,7 @@ void pyasc_init_matmul_api_tiling(py::module& m)
               tiling.set_c_layout(c_bnum, c_snum, 1, c_gnum, c_dnum)
               tiling.set_batch_num(batch_num)
               tiling.set_buffer_space(-1, -1, -1);
-              tiling_data = host.TCubeTiling()
+              tiling_data = asc.adv.TCubeTiling()
               ret = tiling.get_tiling(tiling_data)
           )doc")
         .def(
@@ -345,19 +351,20 @@ void pyasc_init_matmul_api_tiling(py::module& m)
           
           .. code-block:: python
           
+              import asc
               import asc.lib.host as host
               ascendc_platform = host.get_ascendc_platform()
               tiling = host.MatmulApiTiling(ascendc_platform)
               # 设置A矩阵，buffer位置为GM，数据格式为ND，数据类型为bfloat16，默认不转置
-              tiling.set_a_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16)
-              tiling.set_b_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16)
+              tiling.set_a_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16, False)
+              tiling.set_b_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16, False)
               tiling.set_c_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT)
               tiling.set_bias_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT)
               tiling.set_shape(1024, 1024, 1024)
               tiling.set_org_shape(1024, 1024, 1024)
-              tiling.set_bias(True)
+              tiling.enable_bias(True)
               tiling.set_buffer_space(-1, -1, -1)
-              tiling_data = host.TCubeTiling()
+              tiling_data = asc.adv.TCubeTiling()
               ret = tiling.get_tiling(tiling_data)
           )doc")
         .def(
@@ -396,6 +403,7 @@ void pyasc_init_matmul_api_tiling(py::module& m)
           
           .. code-block:: python
           
+              import asc
               import asc.lib.host as host
               ascendc_platform = host.get_ascendc_platform()
               tiling = host.MultiCoreMatmulTiling(ascendc_platform)
@@ -403,13 +411,13 @@ void pyasc_init_matmul_api_tiling(py::module& m)
               n = 256
               k = 64
               tiling.set_dim(1)
-              tiling.set_a_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16)
-              tiling.set_b_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16)
+              tiling.set_a_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16, False)
+              tiling.set_b_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16, False)
               tiling.set_c_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT)
               tiling.set_bias_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT)
               tiling.set_shape(m, n, k)
               tiling.set_org_shape(m, n, k)
-              tiling.set_bias(True)
+              tiling.enable_bias(True)
               tiling.set_buffer_space(-1, -1, -1)
               a_bnum = 2
               a_snum = 32
@@ -429,7 +437,7 @@ void pyasc_init_matmul_api_tiling(py::module& m)
               tiling.set_c_layout(c_bnum, c_snum, 1, c_gnum, c_dnum)
               tiling.set_batch_num(batch_num)
               tiling.set_buffer_space(-1, -1, -1);
-              tiling_data = host.TCubeTiling()
+              tiling_data = asc.adv.TCubeTiling()
               ret = tiling.get_tiling(tiling_data)
           )doc")
         .def(
@@ -462,19 +470,20 @@ void pyasc_init_matmul_api_tiling(py::module& m)
           
           .. code-block:: python
           
+              import asc
               import asc.lib.host as host
               ascendc_platform = host.get_ascendc_platform()
               tiling = host.MatmulApiTiling(ascendc_platform)
-              tiling.set_a_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16)
+              tiling.set_a_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16, False)
               # 设置B矩阵，buffer位置为GM，数据格式为ND，数据类型为bfloat16，默认不转置
-              tiling.set_b_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16)
+              tiling.set_b_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16, False)
               tiling.set_c_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT)
               tiling.set_bias_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT)
               tiling.set_shape(1024, 1024, 1024)
               tiling.set_org_shape(1024, 1024, 1024)
-              tiling.set_bias(True)
+              tiling.enable_bias(True)
               tiling.set_buffer_space(-1, -1, -1)
-              tiling_data = host.TCubeTiling()
+              tiling_data = asc.adv.TCubeTiling()
               ret = tiling.get_tiling(tiling_data)
           )doc")
         .def(
@@ -513,6 +522,7 @@ void pyasc_init_matmul_api_tiling(py::module& m)
           
           .. code-block:: python
           
+              import asc
               import asc.lib.host as host
               ascendc_platform = host.get_ascendc_platform()
               tiling = host.MultiCoreMatmulTiling(ascendc_platform)
@@ -520,18 +530,18 @@ void pyasc_init_matmul_api_tiling(py::module& m)
               n = 256
               k = 64
               tiling.set_dim(1)
-              tiling.set_a_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16)
-              tiling.set_b_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16)
+              tiling.set_a_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16, False)
+              tiling.set_b_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16, False)
               tiling.set_c_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT)
               tiling.set_bias_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT)
               tiling.set_shape(m, n, k)
               tiling.set_org_shape(m, n, k)
-              tiling.set_bias(True)
+              tiling.enable_bias(True)
               tiling.set_buffer_space(-1, -1, -1)
               batch_num = 3
               tiling.set_batch_info_for_normal(batch_num, batch_num, m, n, k)
               tiling.set_buffer_space(-1, -1, -1);
-              tiling_data = host.TCubeTiling()
+              tiling_data = asc.adv.TCubeTiling()
               ret = tiling.get_tiling(tiling_data)
           )doc")
         .def(
@@ -563,6 +573,7 @@ void pyasc_init_matmul_api_tiling(py::module& m)
           
           .. code-block:: python
           
+              import asc
               import asc.lib.host as host
               ascendc_platform = host.get_ascendc_platform()
               tiling = host.MultiCoreMatmulTiling(ascendc_platform)
@@ -570,13 +581,13 @@ void pyasc_init_matmul_api_tiling(py::module& m)
               n = 256
               k = 64
               tiling.set_dim(1)
-              tiling.set_a_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16)
-              tiling.set_b_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16)
+              tiling.set_a_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16, False)
+              tiling.set_b_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16, False)
               tiling.set_c_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT)
               tiling.set_bias_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT)
               tiling.set_shape(m, n, k)
               tiling.set_org_shape(m, n, k)
-              tiling.set_bias(True)
+              tiling.enable_bias(True)
               tiling.set_buffer_space(-1, -1, -1)
               a_bnum = 2
               a_snum = 32
@@ -596,7 +607,7 @@ void pyasc_init_matmul_api_tiling(py::module& m)
               tiling.set_c_layout(c_bnum, c_snum, 1, c_gnum, c_dnum)
               tiling.set_batch_num(batch_num)   # 设置Batch数
               tiling.set_buffer_space(-1, -1, -1);
-              tiling_data = host.TCubeTiling()
+              tiling_data = asc.adv.TCubeTiling()
               ret = tiling.get_tiling(tiling_data)
           )doc")
         .def(
@@ -628,18 +639,19 @@ void pyasc_init_matmul_api_tiling(py::module& m)
           
           .. code-block:: python
           
+              import asc
               import asc.lib.host as host
               ascendc_platform = host.get_ascendc_platform()
               tiling = host.MatmulApiTiling(ascendc_platform)
-              tiling.set_a_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16)
-              tiling.set_b_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16)
+              tiling.set_a_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16, False)
+              tiling.set_b_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16, False)
               tiling.set_c_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT)
               tiling.set_bias_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT)
               tiling.set_shape(1024, 1024, 1024)
               tiling.set_org_shape(1024, 1024, 1024)
-              tiling.set_bias(True)
+              tiling.enable_bias(True)
               tiling.set_buffer_space(-1, -1, -1)
-              tiling_data = host.TCubeTiling()
+              tiling_data = asc.adv.TCubeTiling()
               ret = tiling.get_tiling(tiling_data)
           )doc")
         .def(
@@ -672,19 +684,20 @@ void pyasc_init_matmul_api_tiling(py::module& m)
           
           .. code-block:: python
           
+              import asc
               import asc.lib.host as host
               ascendc_platform = host.get_ascendc_platform()
               tiling = host.MatmulApiTiling(ascendc_platform)
-              tiling.set_a_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16)
+              tiling.set_a_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16, False)
               # 设置B矩阵，buffer位置为GM，数据格式为ND，数据类型为bfloat16，默认不转置
-              tiling.set_b_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16)
+              tiling.set_b_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16, False)
               tiling.set_c_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT)
               tiling.set_bias_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT)
               tiling.set_shape(1024, 1024, 1024)
               tiling.set_org_shape(1024, 1024, 1024)
-              tiling.set_bias(True)
+              tiling.enable_bias(True)
               tiling.set_buffer_space(-1, -1, -1, -1)   # 设置计算时可用的L1/L0C/UB/BT空间大小
-              tiling_data = host.TCubeTiling()
+              tiling_data = asc.adv.TCubeTiling()
               ret = tiling.get_tiling(tiling_data)
           )doc")
         .def(
@@ -723,6 +736,7 @@ void pyasc_init_matmul_api_tiling(py::module& m)
           
           .. code-block:: python
           
+              import asc
               import asc.lib.host as host
               ascendc_platform = host.get_ascendc_platform()
               tiling = host.MultiCoreMatmulTiling(ascendc_platform)
@@ -730,13 +744,13 @@ void pyasc_init_matmul_api_tiling(py::module& m)
               n = 256
               k = 64
               tiling.set_dim(1)
-              tiling.set_a_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16)
-              tiling.set_b_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16)
+              tiling.set_a_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16, False)
+              tiling.set_b_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16, False)
               tiling.set_c_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT)
               tiling.set_bias_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT)
               tiling.set_shape(m, n, k)
               tiling.set_org_shape(m, n, k)
-              tiling.set_bias(True)
+              tiling.enable_bias(True)
               tiling.set_buffer_space(-1, -1, -1)
               a_bnum = 2
               a_snum = 32
@@ -756,7 +770,7 @@ void pyasc_init_matmul_api_tiling(py::module& m)
               tiling.set_c_layout(c_bnum, c_snum, 1, c_gnum, c_dnum) # 设置C矩阵排布
               tiling.set_batch_num(batch_num)
               tiling.set_buffer_space(-1, -1, -1);
-              tiling_data = host.TCubeTiling()
+              tiling_data = asc.adv.TCubeTiling()
               ret = tiling.get_tiling(tiling_data)
           )doc")
         .def(
@@ -789,19 +803,20 @@ void pyasc_init_matmul_api_tiling(py::module& m)
           
           .. code-block:: python
           
+              import asc
               import asc.lib.host as host
               ascendc_platform = host.get_ascendc_platform()
               tiling = host.MatmulApiTiling(ascendc_platform)
-              tiling.set_a_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16)
-              tiling.set_b_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16)
+              tiling.set_a_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16, False)
+              tiling.set_b_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16, False)
               # 设置C矩阵，buffer位置为GM，数据格式为ND，数据类型为float，默认不转置
               tiling.set_c_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT)
               tiling.set_bias_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT)
               tiling.set_shape(1024, 1024, 1024)
               tiling.set_org_shape(1024, 1024, 1024)
-              tiling.set_bias(True)
+              tiling.enable_bias(True)
               tiling.set_buffer_space(-1, -1, -1)
-              tiling_data = host.TCubeTiling()
+              tiling_data = asc.adv.TCubeTiling()
               ret = tiling.get_tiling(tiling_data)
           )doc")
         .def(
@@ -833,11 +848,12 @@ void pyasc_init_matmul_api_tiling(py::module& m)
           
           .. code-block:: python
           
+              import asc
               import asc.lib.host as host
               ascendc_platform = host.get_ascendc_platform()
               tiling = host.MatmulApiTiling(ascendc_platform)
-              tiling.set_a_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16)
-              tiling.set_b_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16)
+              tiling.set_a_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16, False)
+              tiling.set_b_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16, False)
               tiling.set_c_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT)
               tiling.set_bias_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT)
               tiling.set_shape(1024, 1024, 1024)
@@ -846,7 +862,7 @@ void pyasc_init_matmul_api_tiling(py::module& m)
               tiling.set_dequant_type(host.DequantType.SCALAR)  # 设置同一系数的量化/反量化模式
               # tiling.set_dequant_type(host.DequantType.TENSOR)  # 设置向量的量化/反量化模式
               tiling.set_buffer_space(-1, -1, -1)
-              tiling_data = host.TCubeTiling()
+              tiling_data = asc.adv.TCubeTiling()
               ret = tiling.get_tiling(tiling_data)
           )doc")
         .def(
@@ -906,19 +922,20 @@ void pyasc_init_matmul_api_tiling(py::module& m)
           
           .. code-block:: python
           
+              import asc
               import asc.lib.host as host
               ascendc_platform = host.get_ascendc_platform()
               tiling = host.MatmulApiTiling(ascendc_platform)
-              tiling.set_a_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16)
-              tiling.set_b_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16)
+              tiling.set_a_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16, False)
+              tiling.set_b_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16, False)
               tiling.set_c_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT)
               tiling.set_bias_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT)
               tiling.set_shape(1024, 1024, 1024)
               tiling.set_org_shape(1024, 1024, 1024)
-              tiling.set_bias(True)
+              tiling.enable_bias(True)
               tiling.set_fix_split(16, 16, -1)  # 设置固定的base_m, bakse_n
               tiling.set_buffer_space(-1, -1, -1)
-              tiling_data = host.TCubeTiling()
+              tiling_data = asc.adv.TCubeTiling()
               ret = tiling.get_tiling(tiling_data)
           )doc")
         .def(
@@ -984,19 +1001,20 @@ void pyasc_init_matmul_api_tiling(py::module& m)
           
           .. code-block:: python
           
+              import asc
               import asc.lib.host as host
               ascendc_platform = host.get_ascendc_platform()
               tiling = host.MatmulApiTiling(ascendc_platform)
-              tiling.set_a_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16)
-              tiling.set_b_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16)
+              tiling.set_a_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16, False)
+              tiling.set_b_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16, False)
               tiling.set_c_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT)
               tiling.set_bias_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT)
               tiling.set_shape(1024, 1024, 1024)
               tiling.set_org_shape(1024, 1024, 1024)
-              tiling.set_bias(True)
+              tiling.enable_bias(True)
               tiling.set_buffer_space(-1, -1, -1)
               tiling.set_matmul_config_params(0)    # 额外设置
-              tiling_data = host.TCubeTiling()
+              tiling_data = asc.adv.TCubeTiling()
               ret = tiling.get_tiling(tiling_data)
           )doc")
         .def(
@@ -1041,18 +1059,19 @@ void pyasc_init_matmul_api_tiling(py::module& m)
           
           .. code-block:: python
           
+              import asc
               import asc.lib.host as host
               ascendc_platform = host.get_ascendc_platform()
               tiling = host.MatmulApiTiling(ascendc_platform)
-              tiling.set_a_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16)
-              tiling.set_b_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16)
+              tiling.set_a_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16, False)
+              tiling.set_b_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16, False)
               tiling.set_c_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT)
               tiling.set_bias_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT)
               tiling.set_shape(1024, 1024, 1024)
               tiling.set_org_shape(1024, 1024, 1024)
-              tiling.set_bias(True)
+              tiling.enable_bias(True)
               tiling.set_buffer_space(-1, -1, -1)
-              tiling_data = host.TCubeTiling()
+              tiling_data = asc.adv.TCubeTiling()
               ret = tiling.get_tiling(tiling_data)
           )doc")
         .def(
@@ -1088,18 +1107,19 @@ void pyasc_init_matmul_api_tiling(py::module& m)
           
           .. code-block:: python
           
+              import asc
               import asc.lib.host as host
               ascendc_platform = host.get_ascendc_platform()
               tiling = host.MatmulApiTiling(ascendc_platform)
-              tiling.set_a_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16)
-              tiling.set_b_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16)
+              tiling.set_a_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16, False)
+              tiling.set_b_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16, False)
               tiling.set_c_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT)
               tiling.set_bias_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT)
               tiling.set_shape(1024, 1024, 1024)
               tiling.set_org_shape(1024, 1024, 1024)
-              tiling.set_bias(True)
+              tiling.enable_bias(True)
               tiling.set_buffer_space(-1, -1, -1)
-              tiling_data = host.TCubeTiling()
+              tiling_data = asc.adv.TCubeTiling()
               ret = tiling.get_tiling(tiling_data)
           )doc")
         .def(
@@ -1130,19 +1150,20 @@ void pyasc_init_matmul_api_tiling(py::module& m)
           
           .. code-block:: python
           
+              import asc
               import asc.lib.host as host
               ascendc_platform = host.get_ascendc_platform()
               tiling = host.MatmulApiTiling(ascendc_platform)
-              tiling.set_a_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16)
-              tiling.set_b_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16)
+              tiling.set_a_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16, False)
+              tiling.set_b_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16, False)
               tiling.set_c_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT)
               tiling.set_bias_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT)
               tiling.set_sparse(True)
               tiling.set_shape(1024, 1024, 1024)
               tiling.set_org_shape(1024, 1024, 1024)
-              tiling.set_bias(True)
+              tiling.enable_bias(True)
               tiling.set_buffer_space(-1, -1, -1)
-              tiling_data = host.TCubeTiling()
+              tiling_data = asc.adv.TCubeTiling()
               ret = tiling.get_tiling(tiling_data)
           )doc")
         .def(
@@ -1169,19 +1190,20 @@ void pyasc_init_matmul_api_tiling(py::module& m)
           
           .. code-block:: python
           
+              import asc
               import asc.lib.host as host
               ascendc_platform = host.get_ascendc_platform()
               tiling = host.MatmulApiTiling(ascendc_platform)
-              tiling.set_a_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16)
-              tiling.set_b_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16)
+              tiling.set_a_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16, False)
+              tiling.set_b_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16, False)
               tiling.set_c_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT)
               tiling.set_bias_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT)
               tiling.set_shape(1024, 1024, 1024)
               tiling.set_org_shape(1024, 1024, 1024)
-              tiling.set_bias(True)
+              tiling.enable_bias(True)
               tiling.set_traverse(host.MatrixTraverse.FIRSTM)
               tiling.set_buffer_space(-1, -1, -1)
-              tiling_data = host.TCubeTiling()
+              tiling_data = asc.adv.TCubeTiling()
               ret = tiling.get_tiling(tiling_data)
           )doc")
         .def(
@@ -1244,25 +1266,27 @@ void pyasc_init_matmul_api_tiling(py::module& m)
 
             .. code-block:: python
             
-                import asc.lib.host as host
+                import asc
+              import asc.lib.host as host
                 # 单核Tiling
                 tiling = host.MatmulApiTiling()
-                tiling.set_a_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16)
+                tiling.set_a_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16, False)
                 ...
-                tiling_data = host.TCubeTiling()
+                tiling_data = asc.adv.TCubeTiling()
                 ret = tiling.get_tiling(tiling_data)
 
           - 带参构造函数
 
             .. code-block:: python
 
-                import asc.lib.host as host
+                import asc
+              import asc.lib.host as host
                 # 单核Tiling
                 ascendc_platform = host.get_ascendc_platform()
                 tiling = host.MatmulApiTiling(ascendc_platform)
-                tiling.set_a_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16)
+                tiling.set_a_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16, False)
                 ...
-                tiling_data = host.TCubeTiling()
+                tiling_data = asc.adv.TCubeTiling()
                 ret = tiling.get_tiling(tiling_data)
           )doc");
 
@@ -1290,25 +1314,27 @@ void pyasc_init_matmul_api_tiling(py::module& m)
 
             .. code-block:: python
             
-                import asc.lib.host as host
+                import asc
+              import asc.lib.host as host
                 # 多核Tiling
                 tiling = host.MultiCoreMatmulTiling()
-                tiling.set_a_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16)
+                tiling.set_a_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16, False)
                 ...
-                tiling_data = host.TCubeTiling()
+                tiling_data = asc.adv.TCubeTiling()
                 ret = tiling.get_tiling(tiling_data)
 
           - 带参构造函数
 
             .. code-block:: python
 
-                import asc.lib.host as host
+                import asc
+              import asc.lib.host as host
                 # 多核Tiling
                 ascendc_platform = host.get_ascendc_platform()
                 tiling = host.MultiCoreMatmulTiling(ascendc_platform)
-                tiling.set_a_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16)
+                tiling.set_a_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16, False)
                 ...
-                tiling_data = host.TCubeTiling()
+                tiling_data = asc.adv.TCubeTiling()
                 ret = tiling.get_tiling(tiling_data)
           )doc")
         // Enable methods
@@ -1337,20 +1363,21 @@ void pyasc_init_matmul_api_tiling(py::module& m)
           
           .. code-block:: python
           
+              import asc
               import asc.lib.host as host
               ascendc_platform = host.get_ascendc_platform()
               tiling = host.MultiCoreMatmulTiling(ascendc_platform)
               tiling.set_dim(use_core_nums)
-              tiling.set_a_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16)
-              tiling.set_b_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16)
+              tiling.set_a_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16, False)
+              tiling.set_b_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16, False)
               tiling.set_c_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT)
               tiling.set_bias_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT)
               tiling.set_shape(1024, 1024, 1024)
               tiling.set_org_shape(1024, 1024, 1024)
-              tiling.set_bias(True)
+              tiling.enable_bias(True)
               tiling.set_buffer_space(-1, -1, -1)
               tiling.enable_multi_core_split_k(True)  # 使能切K轴
-              tiling_data = host.TCubeTiling()
+              tiling_data = asc.adv.TCubeTiling()
               ret = tiling.get_tiling(tiling_data)
 
           )doc")
@@ -1387,20 +1414,21 @@ void pyasc_init_matmul_api_tiling(py::module& m)
           
           .. code-block:: python
           
+              import asc
               import asc.lib.host as host
               ascendc_platform = host.get_ascendc_platform()
               tiling = host.MultiCoreMatmulTiling(ascendc_platform)
               tiling.set_dim(use_core_nums)
-              tiling.set_a_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16)
-              tiling.set_b_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16)
+              tiling.set_a_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16, False)
+              tiling.set_b_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16, False)
               tiling.set_c_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT)
               tiling.set_bias_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT)
               tiling.set_shape(1024, 1024, 1024)
               tiling.set_single_shape(1024, 1024, 1024)
               tiling.set_org_shape(1024, 1024, 1024)
-              tiling.set_bias(True)
+              tiling.enable_bias(True)
               tiling.set_buffer_space(-1, -1, -1)
-              tiling_data = host.TCubeTiling()
+              tiling_data = asc.adv.TCubeTiling()
               ret = tiling.get_tiling(tiling_data)
               # 获得多核切分后，使用的BlockNum
               dim, m_dim, n_dim = 0
@@ -1442,20 +1470,21 @@ void pyasc_init_matmul_api_tiling(py::module& m)
           
           .. code-block:: python
           
+              import asc
               import asc.lib.host as host
               ascendc_platform = host.get_ascendc_platform()
               tiling = host.MultiCoreMatmulTiling(ascendc_platform)
               tiling.set_dim(use_core_nums)
-              tiling.set_a_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16)
-              tiling.set_b_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16)
+              tiling.set_a_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16, False)
+              tiling.set_b_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16, False)
               tiling.set_c_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT)
               tiling.set_bias_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT)
               tiling.set_shape(1024, 1024, 1024)
               tiling.set_single_shape(1024, 1024, 1024)
               tiling.set_org_shape(1024, 1024, 1024)
-              tiling.set_bias(True)
+              tiling.enable_bias(True)
               tiling.set_buffer_space(-1, -1, -1)
-              tiling_data = host.TCubeTiling()
+              tiling_data = asc.adv.TCubeTiling()
               ret = tiling.get_tiling(tiling_data)
               # 获取计算后的singleCoreM/singleCoreN/singleCoreK
               single_m, single_n, single_k = 0
@@ -1492,20 +1521,21 @@ void pyasc_init_matmul_api_tiling(py::module& m)
           
           .. code-block:: python
           
+              import asc
               import asc.lib.host as host
               ascendc_platform = host.get_ascendc_platform()
               tiling = host.MultiCoreMatmulTiling(ascendc_platform)
               tiling.set_dim(use_core_nums)
-              tiling.set_a_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16)
-              tiling.set_b_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16)
+              tiling.set_a_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16, False)
+              tiling.set_b_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16, False)
               tiling.set_c_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT)
               tiling.set_bias_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT)
               tiling.set_shape(1024, 1024, 1024)
               tiling.set_align_split(-1, 64, -1);  # 设置single_core_m/single_core_n/single_core_k的对齐值
               tiling.set_org_shape(1024, 1024, 1024)
-              tiling.set_bias(True)
+              tiling.enable_bias(True)
               tiling.set_buffer_space(-1, -1, -1)
-              tiling_data = host.TCubeTiling()
+              tiling_data = asc.adv.TCubeTiling()
               ret1 = tiling.get_tiling(tiling_data)
           )doc")
         .def(
@@ -1531,20 +1561,21 @@ void pyasc_init_matmul_api_tiling(py::module& m)
           
           .. code-block:: python
           
+              import asc
               import asc.lib.host as host
               ascendc_platform = host.get_ascendc_platform()
               tiling = host.MultiCoreMatmulTiling(ascendc_platform)
               tiling.set_dim(use_core_nums) # 设置参与运算的核数
-              tiling.set_a_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16)
-              tiling.set_b_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16)
+              tiling.set_a_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16, False)
+              tiling.set_b_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16, False)
               tiling.set_c_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT)
               tiling.set_bias_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT)
               tiling.set_shape(1024, 1024, 1024)
               tiling.set_single_shape(1024, 1024, 1024)
               tiling.set_org_shape(1024, 1024, 1024)
-              tiling.set_bias(True)
+              tiling.enable_bias(True)
               tiling.set_buffer_space(-1, -1, -1)
-              tiling_data = host.TCubeTiling()
+              tiling_data = asc.adv.TCubeTiling()
               ret = tiling.get_tiling(tiling_data)
           )doc")
         .def(
@@ -1576,20 +1607,21 @@ void pyasc_init_matmul_api_tiling(py::module& m)
           
           .. code-block:: python
           
+              import asc
               import asc.lib.host as host
               ascendc_platform = host.get_ascendc_platform()
               tiling = host.MultiCoreMatmulTiling(ascendc_platform)
               tiling.set_dim(use_core_nums)
-              tiling.set_a_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16)
-              tiling.set_b_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16)
+              tiling.set_a_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16, False)
+              tiling.set_b_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16, False)
               tiling.set_c_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT)
               tiling.set_bias_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT)
               tiling.set_shape(1024, 1024, 1024)    # 设置Matmul单次计算的形状
               tiling.set_single_shape(1024, 1024, 1024) # 设置单核计算的形状
               tiling.set_org_shape(1024, 1024, 1024)
-              tiling.set_bias(True)
+              tiling.enable_bias(True)
               tiling.set_buffer_space(-1, -1, -1)
-              tiling_data = host.TCubeTiling()
+              tiling_data = asc.adv.TCubeTiling()
               ret = tiling.get_tiling(tiling_data)
           )doc")
         .def(
@@ -1623,20 +1655,21 @@ void pyasc_init_matmul_api_tiling(py::module& m)
           
           .. code-block:: python
           
+              import asc
               import asc.lib.host as host
               ascendc_platform = host.get_ascendc_platform()
               tiling = host.MultiCoreMatmulTiling(ascendc_platform)
               tiling.set_dim(use_core_nums)
-              tiling.set_a_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16)
-              tiling.set_b_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16)
+              tiling.set_a_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16, False)
+              tiling.set_b_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16, False)
               tiling.set_c_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT)
               tiling.set_bias_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT)
               tiling.set_shape(1024, 1024, 1024)
               tiling.set_single_range(1024, 1024, 1024, 1024, 1024, 1024) # 设置single_core_m/single_core_n/single_core_k的最大值与最小值
               tiling.set_org_shape(1024, 1024, 1024)
-              tiling.set_bias(True)
+              tiling.enable_bias(True)
               tiling.set_buffer_space(-1, -1, -1)
-              tiling_data = host.TCubeTiling()
+              tiling_data = asc.adv.TCubeTiling()
               ret = tiling.get_tiling(tiling_data)
           )doc");
 
@@ -1664,25 +1697,27 @@ void pyasc_init_matmul_api_tiling(py::module& m)
 
             .. code-block:: python
             
-                import asc.lib.host as host
+                import asc
+              import asc.lib.host as host
                 # BatchMatmul Tiling
                 tiling = host.BatchMatmulTiling()
-                tiling.set_a_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16)
+                tiling.set_a_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16, False)
                 ...
-                tiling_data = host.TCubeTiling()
+                tiling_data = asc.adv.TCubeTiling()
                 ret = tiling.get_tiling(tiling_data)
 
           - 带参构造函数
 
             .. code-block:: python
 
-                import asc.lib.host as host
+                import asc
+              import asc.lib.host as host
                 # BatchMatmul Tiling
                 ascendc_platform = host.get_ascendc_platform()
                 tiling = host.BatchMatmulTiling(ascendc_platform)
-                tiling.set_a_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16)
+                tiling.set_a_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16, False)
                 ...
-                tiling_data = host.TCubeTiling()
+                tiling_data = asc.adv.TCubeTiling()
                 ret = tiling.get_tiling(tiling_data)
           )doc")
         // Get methods
@@ -1718,20 +1753,21 @@ void pyasc_init_matmul_api_tiling(py::module& m)
           
           .. code-block:: python
           
+              import asc
               import asc.lib.host as host
               ascendc_platform = host.get_ascendc_platform()
               tiling = host.MultiCoreMatmulTiling(ascendc_platform)
               tiling.set_dim(use_core_nums)
-              tiling.set_a_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16)
-              tiling.set_b_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16)
+              tiling.set_a_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16, False)
+              tiling.set_b_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16, False)
               tiling.set_c_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT)
               tiling.set_bias_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT)
               tiling.set_shape(1024, 1024, 1024)
               tiling.set_single_shape(1024, 1024, 1024)
               tiling.set_org_shape(1024, 1024, 1024)
-              tiling.set_bias(True)
+              tiling.enable_bias(True)
               tiling.set_buffer_space(-1, -1, -1)
-              tiling_data = host.TCubeTiling()
+              tiling_data = asc.adv.TCubeTiling()
               ret = tiling.get_tiling(tiling_data)
               # 获得多核切分后，使用的BlockNum
               dim, m_dim, n_dim = 0

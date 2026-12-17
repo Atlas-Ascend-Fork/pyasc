@@ -30,6 +30,7 @@ Layout类型为NORMAL的场景，调用iterate_batch或者iterate_n_batch接口�
 **调用示例**
 
 ```python
+import asc
 import asc.lib.host as host
 ascendc_platform = host.get_ascendc_platform()
 tiling = host.MultiCoreMatmulTiling(ascendc_platform)
@@ -37,17 +38,17 @@ m = 32
 n = 256
 k = 64
 tiling.set_dim(1)
-tiling.set_a_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16)
-tiling.set_b_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16)
+tiling.set_a_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16, False)
+tiling.set_b_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16, False)
 tiling.set_c_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT)
 tiling.set_bias_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT)
 tiling.set_shape(m, n, k)
 tiling.set_org_shape(m, n, k)
-tiling.set_bias(True)
+tiling.enable_bias(True)
 tiling.set_buffer_space(-1, -1, -1)
 batch_num = 3
 tiling.set_batch_info_for_normal(batch_num, batch_num, m, n, k)
 tiling.set_buffer_space(-1, -1, -1);
-tiling_data = host.TCubeTiling()
+tiling_data = asc.adv.TCubeTiling()
 ret = tiling.get_tiling(tiling_data)
 ```

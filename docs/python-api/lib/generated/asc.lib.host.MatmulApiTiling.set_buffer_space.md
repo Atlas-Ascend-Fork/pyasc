@@ -24,18 +24,19 @@ int32_t SetBufferSpace(int32_t l1Size = -1, int32_t l0CSize = -1, int32_t ubSize
 **调用示例**
 
 ```python
+import asc
 import asc.lib.host as host
 ascendc_platform = host.get_ascendc_platform()
 tiling = host.MatmulApiTiling(ascendc_platform)
-tiling.set_a_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16)
+tiling.set_a_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16, False)
 # 设置B矩阵，buffer位置为GM，数据格式为ND，数据类型为bfloat16，默认不转置
-tiling.set_b_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16)
+tiling.set_b_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16, False)
 tiling.set_c_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT)
 tiling.set_bias_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT)
 tiling.set_shape(1024, 1024, 1024)
 tiling.set_org_shape(1024, 1024, 1024)
-tiling.set_bias(True)
+tiling.enable_bias(True)
 tiling.set_buffer_space(-1, -1, -1, -1)   # 设置计算时可用的L1/L0C/UB/BT空间大小
-tiling_data = host.TCubeTiling()
+tiling_data = asc.adv.TCubeTiling()
 ret = tiling.get_tiling(tiling_data)
 ```

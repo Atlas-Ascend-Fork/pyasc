@@ -28,18 +28,19 @@ int32_t SetFixSplit(int32_t baseMIn = -1, int32_t baseNIn = -1, int32_t baseKIn 
 **调用示例**
 
 ```python
+import asc
 import asc.lib.host as host
 ascendc_platform = host.get_ascendc_platform()
 tiling = host.MatmulApiTiling(ascendc_platform)
-tiling.set_a_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16)
-tiling.set_b_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16)
+tiling.set_a_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16, False)
+tiling.set_b_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT16, False)
 tiling.set_c_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT)
 tiling.set_bias_type(host.TPosition.GM, host.CubeFormat.ND, host.DataType.DT_FLOAT)
 tiling.set_shape(1024, 1024, 1024)
 tiling.set_org_shape(1024, 1024, 1024)
-tiling.set_bias(True)
+tiling.enable_bias(True)
 tiling.set_fix_split(16, 16, -1)  # 设置固定的base_m, bakse_n
 tiling.set_buffer_space(-1, -1, -1)
-tiling_data = host.TCubeTiling()
+tiling_data = asc.adv.TCubeTiling()
 ret = tiling.get_tiling(tiling_data)
 ```

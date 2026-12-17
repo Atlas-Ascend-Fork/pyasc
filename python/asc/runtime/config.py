@@ -112,7 +112,7 @@ def set_platform(
             Required for Model backend; must match actual hardware for NPU backend.
             Defaults to Ascend910B1 for Model backend if not specified.
         device_id: Device ID to use for execution. If specified, sets the device for subsequent kernel executions.
-            Uses 0-th device otherwise.
+            If omitted, the currently selected device is kept; if no device has been selected yet, device 0 is used.
         check: Whether to verify runtime library availability. If True, raises an error if the library is not available.
 
     Raises:
