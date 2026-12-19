@@ -9,6 +9,7 @@
 import atexit
 import ctypes
 import logging
+import os
 import signal
 import sys
 from typing import Optional, Union, Iterable, Any
@@ -178,6 +179,7 @@ def reset_device(device_id: Optional[int] = None) -> None:
     if device_id is None:
         return
     _lazy_init()
+    state.registrations.clear()
     for stream_device_id, stream in state.streams.items():
         destroy_stream(stream)
         state.streams[stream_device_id] = None
@@ -241,6 +243,7 @@ def register_device_binary_kernel(kernel_binary: bytes, core_type_id: int) -> su
         ctypes.c_void_p(ctypes.addressof(handle)),
     )
     state.kernels[handle.value] = kernel_binary
+    state.registrations[handle.value] = object()
     return handle
 
 
@@ -250,6 +253,7 @@ def unregister_device_binary_kernel(kernel_handle: support.Kernel):
         "DevBinaryUnRegisterWrapper",
         kernel_handle,
     )
+    state.registrations.pop(kernel_handle.value, None)
     del state.kernels[kernel_handle.value]
 
 
@@ -269,7 +273,20 @@ def register_function(kernel_handle: support.Kernel, fn_name: str, mode: int) ->
         name_ptr,
         ctypes.c_uint32(mode),
     )
-    return ctypes.cast(name_ptr, ctypes.c_void_p)
+    function = ctypes.cast(name_ptr, ctypes.c_void_p)
+    function._pyasc_registration = (kernel_handle.value, state.registrations.get(kernel_handle.value),
+                                    state.device_id, state.lib, state.soc_verison, os.getpid())
+    return function
+
+
+def is_function_live(function: support.Function, binary: bytes) -> bool:
+    """Check a warmed function without initializing a new runtime after reset."""
+    registration = getattr(function, "_pyasc_registration", None)
+    if registration is None:
+        return False
+    key, token, device, library, soc, pid = registration
+    return (token is not None and state.registrations.get(key) is token and state.kernels.get(key) is binary
+            and state.device_id == device and state.lib is library and state.soc_verison == soc and os.getpid() == pid)
 
 
 def malloc(size: int, memory_type: support.MemoryType = support.MemoryType.RT_MEMORY_DEFAULT,

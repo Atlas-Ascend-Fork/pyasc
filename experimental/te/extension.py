@@ -27,4 +27,4 @@ def get_devtools(cmake_dir: str) -> Mapping[str, str]:
 
 
 def get_package_data(prefix: str) -> dict:
-    return {f"{prefix}.te": ["README.md", "py.typed"]}
+    return {f"{prefix}.te": ["README.md", "py.typed", "runtime/prepared_guard.cpp"]}

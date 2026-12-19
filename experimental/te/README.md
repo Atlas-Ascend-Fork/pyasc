@@ -220,8 +220,71 @@ Development checkout: `asc.experimental` discovers each extension's
 through the repository's core Python package without an extension-specific
 `PYTHONPATH`.
 
+## Prepared eager launches for Torch NPU
+
+Use `asc.experimental.te.runtime.prepare_torch_launch` to reuse a warmed
+specialization in a loop. This experimental API only accepts TE kernels with
+explicit pointer arguments and compile-time constants. Use matching core and TE
+builds. The ordinary indexed API still handles compilation and registration.
+
+For a runnable two-pointer example, see [the NPU test](test/python/npu_prepared.py).
+Given its `copy_tile` kernel and two pairs of 16 by 16 FP16 NPU tensors,
+the calling sequence is
+
+```python
+import ctypes
+import torch
+from asc.experimental.te.runtime import prepare_torch_launch
+from asc.runtime.launcher import torch_npu_launch_batch
+
+stream = ctypes.c_void_p(torch.npu.current_stream().npu_stream)
+copy_tile[1, stream](x, y)
+submit = prepare_torch_launch(copy_tile, 1, x, y)
+with torch_npu_launch_batch():
+    submit(x, y)
+    submit(x2, y2)
+```
+
+Pass all example arguments, including compile-time values, at preparation.
+The returned callable accepts only tensors in runtime declaration order.
+Preparation does not launch work. Both implementations read each address again
+and record stream use on every call. The callable retains metadata, the compiled
+specialization and stream, with no requirement to keep example buffers alive.
+
+- Use plain, nonempty, contiguous, zero-offset Torch NPU tensors. Device,
+  dtype, shape, stride and NPU storage format must match the examples. The
+  caller owns alignment, aliasing, capacity, block count and bounds implied by
+  raw pointer arithmetic. Validate examples against the kernel before warmup.
+- Use the same process, thread, device, specialization and current stream.
+  Prepare again after changing constants or streams. Use a fresh specialization
+  after module unload or device reset. Do not race submission with teardown
+  or tensor mutation. Order cross-stream producers before the batch and
+  consumers after it, especially when using `synchronize=False`.
+- Use ordinary launches for capture, debug, forced recompilation, hidden
+  arguments, mixed scalar and pointer layouts, and dynamic descriptors.
+  Errors propagate to the caller. Never retry a failed submission blindly.
+- The default uses Python checks and the generic Torch stream API when
+  compatible. Pass `native_checks=True` to move stream and tensor validation,
+  address extraction, allocator stream recording and kernel submission into
+  one native call. Each call packs fresh addresses into a local buffer. The
+  extension holds the GIL and calls the already loaded KernelLaunchWrapper
+  directly. It neither synchronizes nor retries. The caller still enters the
+  batch context. No TVM-FFI installation or DLPack hook is needed.
+  This keyword is reserved. Pass a kernel argument of that name positionally.
+  Native checks require Ninja, a C++ compiler and matching CANN, Torch and torch_npu
+  headers and libraries. The first preparation builds a cached extension.
+  Prepare outside latency-sensitive loops and rebuild after toolchain or ABI
+  changes. Build errors propagate. No compiler is needed for the default checks.
+
 ## Tests
 
 Configure with `ASCIR_LLT_TEST=ON` to enable the extension's `check-te` CMake
 target. It runs the dialect and translation fixtures under `test/`; the core
 suite remains available as `check-ascir`.
+
+With PyAsc and TE on the Python path, run the host guard tests with
+`python3 -m pytest -q experimental/te/test/python/test_prepared.py`.
+The extension's `python_ut` CI target runs them too. On a 950DT with one idle
+NPU visible, matching CANN and Torch environments, and the native build
+dependencies above, run `python3 -m pytest -q experimental/te/test/python/npu_prepared.py`
+to exercise both paths with real device buffers.

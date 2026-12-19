@@ -935,7 +935,10 @@ def _tensor_arg_type(value) -> TensorArgType:
     return tensor_arg_type(value)
 
 
+from .prepared import prepare_torch_launch
+
 __all__ = [
+    "prepare_torch_launch",
     "TeCompileOptions",
     "TeCompiler",
     "TeJITFunction",
