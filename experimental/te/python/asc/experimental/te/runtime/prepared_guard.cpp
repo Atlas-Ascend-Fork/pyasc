@@ -38,10 +38,15 @@ struct TensorSpec {
 // Retain value metadata only. A tensor can change shape or storage in place.
 class PreparedLaunch {
 public:
-    PreparedLaunch(py::type tensorType, int device, uintptr_t handle, const py::tuple &examples,
-                   py::object library, py::object function, uint32_t blocks)
-        : tensorType_(std::move(tensorType)), device_(device), handle_(handle), library_(std::move(library)),
-          function_(std::move(function)), blocks_(blocks)
+    PreparedLaunch(
+        py::type tensorType, int device, uintptr_t handle, const py::tuple& examples, py::object library,
+        py::object function, uint32_t blocks)
+        : tensorType_(std::move(tensorType)),
+          device_(device),
+          handle_(handle),
+          library_(std::move(library)),
+          function_(std::move(function)),
+          blocks_(blocks)
     {
         if (examples.empty() || examples.size() > std::numeric_limits<uint32_t>::max() / sizeof(uint64_t)) {
             throw py::value_error("Invalid argument buffer size");
@@ -50,7 +55,7 @@ public:
         auto ctypes = py::module_::import("ctypes");
         auto address = ctypes.attr("cast")(library_.attr("KernelLaunchWrapper"), ctypes.attr("c_void_p"));
         launch_ = reinterpret_cast<decltype(launch_)>(address.attr("value").cast<uintptr_t>());
-        stub_ = reinterpret_cast<const void *>(function_.attr("value").cast<uintptr_t>());
+        stub_ = reinterpret_cast<const void*>(function_.attr("value").cast<uintptr_t>());
         if (!launch_ || !stub_ || !blocks_) {
             throw py::value_error("Invalid kernel binding");
         }
@@ -61,7 +66,7 @@ public:
         }
     }
 
-    void Submit(const py::tuple &args) const
+    void Submit(const py::tuple& args) const
     {
         if (args.size() != specs_.size()) {
             throw py::type_error("Expected one tensor per pointer argument");
@@ -74,16 +79,16 @@ public:
         tensors.reserve(args.size());
         for (size_t i = 0; i < specs_.size(); ++i) {
             auto t = CheckedTensor(args[i]);
-            const auto &spec = specs_[i];
-            if (t.scalar_type() != spec.dtype || !t.sizes().equals(spec.sizes) ||
-                !t.strides().equals(spec.strides) || at_npu::native::get_npu_format(t) != spec.format) {
+            const auto& spec = specs_[i];
+            if (t.scalar_type() != spec.dtype || !t.sizes().equals(spec.sizes) || !t.strides().equals(spec.strides) ||
+                at_npu::native::get_npu_format(t) != spec.format) {
                 throw py::value_error("Tensor metadata changed, prepare the matching specialization");
             }
             addresses.push_back(reinterpret_cast<uintptr_t>(t.data_ptr()));
             tensors.push_back(std::move(t));
         }
         // Do not record any stream use until all arguments have passed.
-        for (const auto &t : tensors) {
+        for (const auto& t : tensors) {
             t.record_stream(stream.unwrap());
         }
         const auto bytes = static_cast<uint32_t>(addresses.size() * sizeof(uint64_t));
@@ -101,8 +106,8 @@ private:
         }
         auto t = item.cast<at::Tensor>();
         if (t.device().type() != c10::DeviceType::PrivateUse1 || t.device().index() != device_ ||
-            t.layout() != at::kStrided || !t.dim() || !t.numel() || !t.is_contiguous() ||
-            t.storage_offset() || t.is_conj() || t.is_neg()) {
+            t.layout() != at::kStrided || !t.dim() || !t.numel() || !t.is_contiguous() || t.storage_offset() ||
+            t.is_conj() || t.is_neg()) {
             throw py::type_error("Expected a dense, nonempty, zero-offset tensor on the bound NPU");
         }
         return t;
@@ -125,14 +130,14 @@ private:
     py::object function_;
     uint32_t blocks_;
     decltype(&rtKernelLaunch) launch_;
-    const void *stub_;
+    const void* stub_;
     std::vector<TensorSpec> specs_;
 };
-}  // namespace
+} // namespace
 
 PYBIND11_MODULE(TORCH_EXTENSION_NAME, m)
 {
     py::class_<PreparedLaunch>(m, "PreparedLaunch", py::module_local())
-        .def(py::init<py::type, int, uintptr_t, const py::tuple &, py::object, py::object, uint32_t>())
+        .def(py::init<py::type, int, uintptr_t, const py::tuple&, py::object, py::object, uint32_t>())
         .def("submit", &PreparedLaunch::Submit);
 }

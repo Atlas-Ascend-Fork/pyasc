@@ -274,8 +274,8 @@ def register_function(kernel_handle: support.Kernel, fn_name: str, mode: int) ->
         ctypes.c_uint32(mode),
     )
     function = ctypes.cast(name_ptr, ctypes.c_void_p)
-    function._pyasc_registration = (kernel_handle.value, state.registrations.get(kernel_handle.value),
-                                    state.device_id, state.lib, state.soc_verison, os.getpid())
+    function._pyasc_registration = (kernel_handle.value, state.registrations.get(kernel_handle.value), state.device_id,
+                                    state.lib, state.soc_verison, os.getpid())
     return function
 
 

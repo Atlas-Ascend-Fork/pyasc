@@ -40,10 +40,9 @@ def _load_guard():
         headers.extend([pkg, pkg / "runtime", pkg / "profiling"])
     else:
         headers.extend([cann / "include/experiment", cann / "include/experiment/msprof"])
-    return load(name="pyasc_te_prepared_guard",
-                sources=[str(Path(__file__).with_name("prepared_guard.cpp"))],
-                extra_include_paths=[str(path) for path in headers],
-                extra_ldflags=[f"-L{npu / 'lib'}", "-ltorch_npu"], extra_cflags=["-O2"], with_cuda=False)
+    return load(name="pyasc_te_prepared_guard", sources=[str(Path(__file__).with_name("prepared_guard.cpp"))],
+                extra_include_paths=[str(path) for path in headers], extra_ldflags=[f"-L{npu / 'lib'}", "-ltorch_npu"],
+                extra_cflags=["-O2"], with_cuda=False)
 
 
 def _current_stream_check(torch, device, stream):
@@ -117,8 +116,8 @@ def prepare_torch_launch(jit, core_num, /, *example_args, native_checks=False, *
     check_mode()
     spec, tensors = jit.create_compile_prereqs(*example_args, **example_kwargs)
     count = len(tensors)
-    if (not count or len(spec.arg_types) != count or
-            any(type(arg) is not PointerArgType for arg in spec.arg_types.values())):
+    if (not count or len(spec.arg_types) != count
+            or any(type(arg) is not PointerArgType for arg in spec.arg_types.values())):
         raise TypeError("Only explicit pointer arguments are supported")
     if spec.compile_options.always_compile:
         raise ValueError("A reusable specialization is required")
@@ -126,7 +125,7 @@ def prepare_torch_launch(jit, core_num, /, *example_args, native_checks=False, *
     live = jit.kernel_cache.get(key)
     if not isinstance(live, LaunchedKernel):
         raise RuntimeError("Warm this specialization on the target device first")
-    if live.meta.enable_debug or tuple(live.meta.kernel_args or ()) != (ir.KernelArgument.Explicit,) * count:
+    if live.meta.enable_debug or tuple(live.meta.kernel_args or ()) != (ir.KernelArgument.Explicit, ) * count:
         raise ValueError("Expected a non-debug explicit pointer ABI")
     if not rt.is_function_live(live.handle, live.binary):
         raise RuntimeError("The warmed function is no longer registered on this device")
@@ -142,9 +141,8 @@ def prepare_torch_launch(jit, core_num, /, *example_args, native_checks=False, *
     if native_checks:
         from asc.lib.runtime import state
 
-        dispatch = _load_guard().PreparedLaunch(
-            torch.Tensor, device.index, handle.value, tensors, state.lib.lib, live.handle, core_num
-        ).submit
+        dispatch = _load_guard().PreparedLaunch(torch.Tensor, device.index, handle.value, tensors, state.lib.lib,
+                                                live.handle, core_num).submit
     else:
         validate = _python_guard(torch, torch_npu, device, stream, tensors)
 

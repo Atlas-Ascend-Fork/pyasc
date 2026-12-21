@@ -31,6 +31,7 @@ from asc.lib import runtime as _rt
 from asc.runtime.config import CompilationArch, KernelType, platform_to_arch
 from asc.runtime.jit import CompilePrereqs, JITFunction
 
+from .prepared import prepare_torch_launch
 from .tensor_args import TensorArgType
 
 
@@ -934,8 +935,6 @@ def _tensor_arg_type(value) -> TensorArgType:
         return TeTensorArgType(value.dtype, layout, layout)
     return tensor_arg_type(value)
 
-
-from .prepared import prepare_torch_launch
 
 __all__ = [
     "prepare_torch_launch",

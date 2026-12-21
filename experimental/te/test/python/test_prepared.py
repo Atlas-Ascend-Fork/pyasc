@@ -83,8 +83,8 @@ def case(monkeypatch):
 
     token = api.launcher._batch_stream.set(stream)
     try:
-        yield SimpleNamespace(jit=jit, live=live, rt=rt, stream=stream, prepare=prepare, args=samples,
-                              npu=npu, send=send, spec=spec)
+        yield SimpleNamespace(jit=jit, live=live, rt=rt, stream=stream, prepare=prepare, args=samples, npu=npu,
+                              send=send, spec=spec)
     finally:
         api.launcher._batch_stream.reset(token)
 
