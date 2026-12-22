@@ -831,12 +831,15 @@ function build_test() {
         fi
         run_selected_extensions
     elif [[ "${TEST}" == "python_ut" ]]; then
-        if [[ "${NEED_PYTHON_TEST}" == "false" ]]; then
+        if [[ "${NEED_PYTHON_TEST}" == "false" ]] && [[ ${#SELECTED_EXTENSION_SCRIPTS[@]} -eq 0 ]]; then
             log "Info: Skip Python UT test - no relevant source changes"
             exit 200
         fi
-        run_core_python_tests
-        log "Info: test run_python_ut completed."
+        if [[ "${NEED_PYTHON_TEST}" == "true" ]]; then
+            run_core_python_tests
+            log "Info: test run_python_ut completed."
+        fi
+        run_selected_extensions
     else
         if [[ "${NEED_CPP_TEST}" == "true" ]]; then
             run_core_cpp_tests
