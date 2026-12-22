@@ -20,8 +20,7 @@ from asc.lib.runtime import interface
 def test_reset_clears_current_device_independent_of_stream_order(monkeypatch, device_ids, requested, has_stream):
     calls = []
     lib = SimpleNamespace(call=lambda name, arg: calls.append((name, arg.value)))
-    state = SimpleNamespace(device_id=0, streams={key: None for key in device_ids}, lib=lib,
-                            registrations={1: object()})
+    state = SimpleNamespace(device_id=0, streams=dict.fromkeys(device_ids), lib=lib, registrations={1: object()})
     if has_stream:
         state.streams[0] = ctypes.c_void_p(123)
     monkeypatch.setattr(interface, "state", state)
