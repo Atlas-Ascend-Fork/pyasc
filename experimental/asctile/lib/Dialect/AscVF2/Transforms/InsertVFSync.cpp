@@ -52,8 +52,9 @@ LogicalResult collectTransferEffects(Operation* operation, TransferEffects& effe
         if (!isa<vector::TransferReadOp, vector::TransferWriteOp>(nested))
             return WalkResult::advance();
 
-        Value source = dyn_cast<vector::TransferReadOp>(nested) ? cast<vector::TransferReadOp>(nested).getSource() :
-                                                                  cast<vector::TransferWriteOp>(nested).getSource();
+        Value source = dyn_cast<vector::TransferReadOp>(nested) ?
+                           ascvf2::getTransferBase(cast<vector::TransferReadOp>(nested)) :
+                           ascvf2::getTransferBase(cast<vector::TransferWriteOp>(nested));
         std::optional<Value> root = ascvf2::resolveTensorAliasRoot(source);
         if (!root) {
             nested->emitOpError("cannot resolve vector transfer source for synchronization");

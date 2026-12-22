@@ -11,6 +11,8 @@
 #include "asctile/Dialect/AscTile/IR/AscTile.h"
 #include "asctile/Dialect/AscTile/Transforms/Passes.h"
 
+#include "ascir/Support/MLIRCompat.h"
+
 #include "mlir/Dialect/Func/IR/FuncOps.h"
 #include "mlir/Dialect/SCF/IR/SCF.h"
 #include "mlir/Dialect/Tensor/IR/Tensor.h"
@@ -104,7 +106,7 @@ std::optional<TL> getSourceLoc(Value value)
     return sourceLoc;
 }
 
-LogicalResult acceptResultLoc(PatternRewriter& rewriter, OpResult result, LocRange allowedLocs = std::nullopt)
+LogicalResult acceptResultLoc(PatternRewriter& rewriter, OpResult result, LocRange allowedLocs = {})
 {
     auto oldType = dyn_cast<LocalTensorType>(result.getType());
     if (!oldType || oldType.getLoc() != TL::Auto)
@@ -118,7 +120,7 @@ LogicalResult acceptResultLoc(PatternRewriter& rewriter, OpResult result, LocRan
     return failure();
 }
 
-LogicalResult acceptOperandLoc(PatternRewriter& rewriter, OpOperand* opnd, LocRange allowedLocs = std::nullopt)
+LogicalResult acceptOperandLoc(PatternRewriter& rewriter, OpOperand* opnd, LocRange allowedLocs = {})
 {
     auto oldType = dyn_cast<LocalTensorType>(opnd->get().getType());
     if (!oldType || oldType.getLoc() != TL::Auto)
@@ -460,11 +462,11 @@ void populateSecondStage(RewritePatternSet& patterns)
     enum : unsigned { LowBenefit = 1, HighBenefit = 10 };
     auto* context = patterns.getContext();
     populateCommon(patterns, LowBenefit);
-    patterns.add<RequireSameLoc<LoadOp>>(context, std::nullopt, TL::UB, LowBenefit)
+    patterns.add<RequireSameLoc<LoadOp>>(context, LocRange{}, TL::UB, LowBenefit)
         .add<RequireSameLoc<StoreOp>>(context, LocRange{TL::UB, TL::L0C}, TL::UB, LowBenefit)
         .add<RequireSameLoc<CastOp, ReluOp>>(context, LocRange{TL::UB, TL::L0C}, TL::UB, HighBenefit)
         .add<RequireSameLoc<tensor::ConcatOp>>(context, LocRange{TL::UB, TL::L0C}, TL::UB, HighBenefit)
-        .add<RequireSameLoc<ReshapeOp>>(context, std::nullopt, TL::UB, HighBenefit)
+        .add<RequireSameLoc<ReshapeOp>>(context, LocRange{}, TL::UB, HighBenefit)
         .add<RequireSameLoc<TransposeOp>>(context, LocRange{TL::UB, TL::L1, TL::L0A, TL::L0B}, TL::UB, HighBenefit);
 }
 
@@ -476,7 +478,7 @@ struct ResolveAutoLocationPass : public asctile::impl::ResolveAutoLocationBase<R
         for (auto populate : {populateFirstStage, populateSecondStage}) {
             RewritePatternSet patterns(context);
             populate(patterns);
-            if (applyPatternsAndFoldGreedily(funcOp, std::move(patterns)).failed()) {
+            if (ascir::applyPatternsAndFoldGreedily(funcOp, std::move(patterns)).failed()) {
                 signalPassFailure();
                 return;
             }

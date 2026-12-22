@@ -1,103 +1,170 @@
-# 11 - Qwen3-14B 单卡推理
+# 在 Ascend 910B3 上用 PyAsc 运行 Qwen3-14B
 
-## 概述
+本样例使用 PyAsc 基础计算 API，在单张 Ascend 910B3 上运行 Qwen3-14B 的非量化 BF16 权重。支持独立生成文本和 token ID、使用外部 KV 页池，以及通过 vLLM-Ascend 提供兼容 OpenAI 的流式 HTTP 服务。
 
-本样例使用 PyAsc 在昇腾 NPU 上运行 Qwen3-14B。模型先读取提示词并将各层的 Key 和 Value 写入分页缓存（prefill），再逐步读写缓存，每步选择概率最高的 token 作为下一步输入（greedy decode）。命令行入口用于单请求生成，Python 接口支持批量推理。
-
-## 运行环境要求
-
-| 类别 | 配置 |
-| --- | --- |
-| 上板环境 | Linux aarch64，Ascend 910B；本样例已在 Ascend 910B3、CANN 9.0.0 上运行 |
-| 推理依赖 | 从本仓库构建的 PyAsc、PyTorch、torch_npu、safetensors |
-| 模型权重 | 本地 Hugging Face 格式的 Qwen3-14B 目录，包含 `config.json` 和 safetensors 权重 |
-| 文本输入 | 使用 `--prompt` 时需安装 transformers，并在模型目录中提供 tokenizer 文件 |
-
-PyAsc 构建和 CANN 环境配置见[快速入门](../../docs/quick_start.md#envready)。
-
-## 目录结构
+## 模型实现与工程结构
 
 ```text
-11_qwen3_14b/
-├── qwen3_14b.py             # 单请求生成和 Torch smoke 入口
-└── qwen3_pyasc/
-    ├── model/               # 模型配置、权重加载、推理和请求调度
-    ├── kernels/             # PyAsc 算子和跨算子融合实现
-    │   ├── gemm/            # BF16、NZ 布局及 A8W8 矩阵乘
-    │   ├── attention/       # GQA、分页注意力及批量 decode
-    │   ├── norm_rope/       # 归一化、RoPE 及相关融合算子
-    │   └── mlp/             # SwiGLU 和融合 MLP
-    ├── runtime/             # 缓冲区、执行计划、录制重放和 C++ 批量提交
-    └── adapters/            # 算子调用、Torch 参考实现和 vLLM 模型插件
+examples/11_qwen3_14b/
+├── qwen3_14b/
+│   ├── __main__.py           # 文本和 token ID 命令行
+│   ├── config.py             # 模型维度、上下文与 KV 页规格
+│   ├── model/
+│   │   ├── forward.py        # Model 及 40 层 BF16 前向
+│   │   ├── weights.py        # 校验分片并打包权重
+│   │   ├── generation.py     # Session、Batch 和生成流程
+│   │   ├── pages.py          # 页表、物理槽和页租还
+│   │   └── paged_runner.py   # 外部 KV 与手动 prefill、decode
+│   ├── kernels/              # 投影、注意力、归一化、嵌入与采样算子
+│   └── vllm_plugin/          # 服务启动、模型适配、调度与流式输出
+├── pyproject.toml            # 声明 vllm.general_plugins 入口
+└── tests/                    # 正确性验证和性能评测
 ```
 
-模型配置和权重加载分别在 [config.py](qwen3_pyasc/model/config.py) 和 [weights.py](qwen3_pyasc/model/weights.py)。批量推理从 [paged_model.py](qwen3_pyasc/model/paged_model.py) 进入，[scheduling.py](qwen3_pyasc/model/scheduling.py) 管理请求分窗和 KV 页。首次录制执行计划时，[qwen_batch.py](qwen3_pyasc/runtime/qwen_batch.py) 编译同目录的 C++ 扩展。
+独立推理由 [Session 或 Batch](qwen3_14b/model/generation.py) 管理请求，在线服务由 [vLLM 适配层](qwen3_14b/vllm_plugin/model_adapter.py) 接收引擎分配的物理页。两者共用 [Model.forward](qwen3_14b/model/forward.py)。预填处理提示词并写入 KV，解码逐步读取历史 KV、追加当前位置并预测下一个 token。
 
-在样例目录下，可通过 `from qwen3_pyasc.model.paged_model import PagedQwen3Runner` 导入批量推理入口。
+| 模块 | 实现要点 |
+|---|---|
+| [权重](qwen3_14b/model/weights.py)与[投影](qwen3_14b/kernels/gemm) | 逐层合并 QKV 和 Gate/Up 权重，按输入规模选择分块和归约顺序。 |
+| [Cube 矩阵乘](qwen3_14b/kernels/gemm/cube.py) | `packed_tile` 每块计算 128 行、256 个输出通道。L1 双缓冲预取 BF16 分块，MMAD 累加到 FP32，Fixpipe 写回 BF16。 |
+| [Gate/Up 融合](qwen3_14b/kernels/gemm/fused_gate_up.py) | Cube 计算投影时，Vector 子核并行处理已就绪面板的 SwiGLU 激活。 |
+| [归一化](qwen3_14b/kernels/rmsnorm.py)与 [RoPE](qwen3_14b/kernels/rope_kv.py) | 使用基础向量指令生成正余弦表，将 Q/K 归一化、旋转位置编码与 KV 写入合并。 |
+| [预填](qwen3_14b/kernels/attention/prefill.py)与[分页注意力](qwen3_14b/kernels/attention/paged_attention.py) | 40 个查询头共享 8 个 KV 头。预填和批量候选验证共用 `query_key`，将 Q 保留在 L0A，交替预取每段 256 列的 K。 |
+| [Top-K](qwen3_14b/kernels/topk.py) | 对分组排序结果进行归并，按交错存储顺序分别读取候选值和 token 索引。 |
+| [图重放](qwen3_14b/model/decode_graph.py)与[候选验证](qwen3_14b/model/lookahead.py) | 重放前更新 token、位置和页表。满足条件的请求可利用历史后缀提出候选，使用同一前向验证命中的位置。 |
 
-## 样例规格
+## 环境与安装
 
-| 参数 | Qwen3-14B 配置 |
-| --- | --- |
-| 模型结构 | 40 层，隐藏维度 5120，MLP 中间维度 17408 |
-| 分组查询注意力（GQA） | 40 个查询头，8 个 KV 头，每个头 128 维 |
-| 权重和 KV 缓存 | BF16，每个 KV 页容纳 128 个 token |
-| 上下文长度 | 命令行默认 4096 个 token；HF 数值模式可设为 4224，用于 4096 个输入加 128 个输出 |
+实测环境为 Linux aarch64、Ascend 910B3（64 GiB）、CANN 9.0.0 和 Python 3.11。基础依赖为 PyTorch 2.9.0、torch_npu 2.9.0 和 safetensors 0.8.0。文本输入和前向对拍使用 Transformers 4.57.6。HTTP 服务另需 vLLM 0.18.0 和 vLLM-Ascend 0.18.0。
 
-## 样例实现
-
-Prefill 和 decode 共用 [PagedQwen3Runner._forward_window](qwen3_pyasc/model/paged_model.py)：它从当前窗口的 token ID 查得 embedding，依次执行各层，并将指定位置的 logits 写回对应请求。默认 BF16 的单层前向见 [canonical_layer](qwen3_pyasc/model/hf_bf16.py)，包含输入归一化、自注意力、残差加法与归一化、门控 MLP 和输出残差。相应的逐元素算子见 [hf_bf16_ops.py](qwen3_pyasc/kernels/hf_bf16_ops.py)。
-
-1. **加载权重。** NPU 命令行默认采用 HF 数值模式，将 BF16 投影权重打包为 NZ 布局，并合并 gate 和 up 投影。可通过 `--numerics native` 选择 native 数值模式，或通过 `--weight-layout io` 选择 IO 权重布局。
-2. **预填充。** 每个请求按提示长度分配 KV 页。模型对提示执行 40 层计算，将每一层的 K/V 写入对应物理页，并根据最后一个位置的 logits 选出首个输出 token。
-3. **逐步解码。** 每个请求每步输入一个 token，将新的 K/V 追加到本请求的缓存。HF 模式可为 1、4、8、16、32 个请求录制并重放 decode 计划；32 个请求在同一窗口执行。
-
-批量生成可调用 `qwen3_pyasc.model.generation.generate_greedy(runner, pool, prompts, max_new_tokens)`。传入 `KVPagePool` 和每个请求的 token ID 列表，迭代器按到达顺序返回一批 `(请求下标, token ID)`。每个请求固定生成指定数量的 token。提前停止读取时调用迭代器的 `close()` 归还租用的 KV 页。
-
-需要自行调度时使用 `PagedQwen3Runner.prefill()` 和 `decode()`。当请求元数据位于 CPU 时，`decode(..., host_inputs=True)` 接收四个连续的 int32 张量，依次为 token ID（`[B, 8]`，第 0 列存放本步输入）、序列长度（`[B]`，含本步 token）、物理页表（每个请求一行）和写入槽位（`[B]`）。返回值依次为 logits、greedy token ID 和本步输入的 embedding。使用结束后调用 `runner.close()` 释放执行计划。
-
-## 编译执行
-
-批量生成接口在有足够显存的长提示上可利用同一请求已生成 token 的重复后缀。每个提议先经过 40 层模型的因果前向与 greedy 比较。首次失配时发布已验证的前缀和真实选中的 token，并恢复后续槽位的 K/V。
-
-从 PyAsc 仓库根目录进入样例目录。使用两层随机权重，可先在 CPU 上运行 Torch 参考模型，检查 prefill 和单步 decode。
+在独立 Python 环境中安装所需依赖，加载 CANN 环境，按[源码构建说明](../../docs/quick_start.md)准备 PyAsc 构建依赖。以下命令从仓库内执行，后续命令均在样例目录运行。
 
 ```bash
-cd examples/11_qwen3_14b
-python3 qwen3_14b.py --smoke --backend Torch
-```
-
-在 NPU 0 上加载真实权重。将 `QWEN3_MODEL_DIR` 设为本地模型目录；以下命令输入三个 token ID，生成两个新 token，并打印 `generated token IDs`。
-
-```bash
-QWEN3_MODEL_DIR=/path/to/Qwen3-14B
-python3 qwen3_14b.py --backend NPU --device 0 \
-    --checkpoint "$QWEN3_MODEL_DIR" --prompt-ids 1,2,3 --max-new-tokens 2
-```
-
-也可以用 `--prompt` 输入原始文本。样例使用模型目录中的 tokenizer 编码，并将新生成的 token 解码为文本输出。
-
-```bash
-python3 qwen3_14b.py --backend NPU --device 0 \
-    --checkpoint "$QWEN3_MODEL_DIR" --prompt "杭州的西湖位于" --max-new-tokens 16
-```
-
-## vLLM-Ascend 服务
-
-在安装了 PyAsc、vLLM 0.18.0 和 vLLM-Ascend 0.18.0 的环境中，从本样例目录安装插件。vLLM 负责请求调度、KV 页分配、采样和流式响应。选择 `PyAscQwen3ForCausalLM` 后，模型使用样例的 BF16 embedding、40 层 decoder 和词表投影，直接读写 vLLM 为每层分配的 KV 页。
-
-```bash
+repo_root="$(git rev-parse --show-toplevel)"
+python -m pip install "$repo_root"
+cd "$repo_root/examples/11_qwen3_14b"
 python -m pip install --no-deps --no-build-isolation .
-python -m qwen3_pyasc.adapters.vllm.serve "$QWEN3_MODEL_DIR" \
-    --served-model-name qwen3-14b --host 127.0.0.1 --port 8000 \
-    --dtype bfloat16 --tensor-parallel-size 1 \
-    --block-size 128 --max-model-len 4224 --max-num-seqs 32 --max-num-batched-tokens 4096 \
-    --no-enable-prefix-caching
+python -c "from asc.runtime.device_struct import DeviceStruct; from asc.runtime.launcher import torch_npu_graph_capture, torch_npu_launch_batch"
+export MODEL=/path/to/Qwen3-14B
 ```
 
-服务启动后，通过 OpenAI 兼容接口提交提示词或 token ID。以下请求返回流式生成结果。
+将 `MODEL` 指向本地 Hugging Face 权重目录，包含 `config.json`、BF16 safetensors 分片和对应索引。使用文本输入时还需要同目录的 tokenizer 文件。
+
+## 独立推理
+
+```bash
+python -m qwen3_14b "$MODEL" --prompt "杭州的西湖位于" --max-new-tokens 2
+python -m qwen3_14b "$MODEL" --prompt-ids 1,2,3 --max-new-tokens 2
+```
+
+命令行使用 greedy 生成。文本按原文编码，输出包含 `ids` 和 `text` 的 JSON 对象。ID 可用逗号或空格分隔，输出 JSON 数组。独立的 [TopKSampler](qwen3_14b/kernels/sampling.py) 接受连续的 NPU FP32 logits，支持 `k=1` 或 `k=32`、温度和随机种子。
+
+### 手动分页与外部 KV 页池
+
+以下示例把两个 token 预填到物理页 1，再在该页追加一个 token。手动请求结束后，将两页交给生成器使用。提前结束时调用 `close()` 归还租用的页。
+
+```python
+import os
+import torch
+from qwen3_14b.model.forward import Model
+from qwen3_14b.kernels.sampling import greedy
+from qwen3_14b.model.paged_runner import PagedQwen3Runner, generate_greedy
+from qwen3_14b.model.pages import KVPagePool
+
+model = Model(os.environ["MODEL"], context=4224)
+k = torch.empty((40, 2, 128, 8, 128), dtype=torch.bfloat16, device=model.device)
+v = torch.empty_like(k)
+runner = PagedQwen3Runner(model, k, v)
+try:
+    pack = model.integer
+    table = pack([[1]])
+    logits = runner.prefill(pack([101, 102]), pack([2]), pack([2]), pack([0]),
+                            table, pack([128, 129]))
+    token = torch.zeros((1, 8), dtype=torch.int32, device=model.device)
+    token[:, 0].copy_(greedy(logits))
+    logits, sampled_ids, next_hidden = runner.decode(token, pack([3]), table, pack([130]))
+
+    pool = KVPagePool(2)
+    stream = generate_greedy(runner, pool, [[101, 102], [201]], max_new_tokens=4)
+    try:
+        for ready in stream:
+            print(ready)
+    finally:
+        stream.close()
+finally:
+    runner.close()
+```
+
+每个缓存为连续 BF16 张量，形状为 `[40, 页数, 128, 8, 128]`。物理槽号为 `页号 × 128 + 页内偏移`。共享前缀只读，写页独占。在同一 NPU 流上创建、执行并关闭 [PagedQwen3Runner](qwen3_14b/model/paged_runner.py)。`decode` 从 `[B, 8]` 第 0 列读取 token，序列长度包含本步输入。传入 `host_inputs=True` 时四个输入使用连续 CPU int32 张量。
+
+## 启动流式推理服务
+
+服务使用单卡 eager 模式、128-token 页和独占 KV，关闭引擎前缀缓存。最大上下文为 4224 个位置。启动模块设置模型架构、worker、调度器和流式中间件。
+
+```bash
+export VLLM_PLUGINS=ascend,ascend_model_loader,qwen3_14b_pyasc
+python -m qwen3_14b.vllm_plugin.serve "$MODEL" \
+    --served-model-name qwen3-14b --host 127.0.0.1 --port 8000 \
+    --tensor-parallel-size 1 --max-model-len 4224 --max-num-seqs 32 \
+    --max-num-batched-tokens 4096 --block-size 128 --num-gpu-blocks-override 336
+```
+
+在另一个终端发送流式请求。服务由 PyAsc 执行 greedy 选词，随机采样沿用 vLLM-Ascend 的 Temperature、Top-K 和 Top-P。固定长度测试使用 `ignore_eos=true`。
 
 ```bash
 curl -N http://127.0.0.1:8000/v1/completions -H 'Content-Type: application/json' \
     -d '{"model":"qwen3-14b","prompt":[1,2,3],"max_tokens":4,"temperature":0,"stream":true,"return_token_ids":true}'
+curl -N http://127.0.0.1:8000/v1/completions -H 'Content-Type: application/json' \
+    -d '{"model":"qwen3-14b","prompt":"杭州的西湖位于","max_tokens":8,"temperature":0.7,"top_k":32,"top_p":0.9,"stream":true}'
 ```
+
+## 正确性验证
+
+在空闲卡上执行前两条命令。前向脚本默认使用提示 ID `1 2 3` 验证 4 步，在独立进程中加载 Transformers，逐步核对全词表 Top-1、余弦相似度和相对 L2，并检查 Top-1 和 Top-32 采样。可用 `--prompt-ids` 和 `--steps` 调整输入与步数。启动上节服务后，在另一个终端执行最后一条命令，验证逐 token SSE、并发采样和提前断开后的生成。
+
+```bash
+python -m unittest discover -s tests -v
+python tests/verify_forward.py "$MODEL"
+python tests/verify_service.py --base-url http://127.0.0.1:8000
+```
+
+基础 API 版本另用四组输入与输出长度（1→2、16→12、127→4、1024→256）完成了 274 步全词表对照。相对 Transformers 参考，逐步 Top-1 均一致，最低余弦相似度为 0.999414，最大相对 L2 为 0.034238。下述十四组性能负载含预热共 700 条生成流，完整 token 序列均与参考一致。
+
+## 单卡性能与复现
+
+在同一张卡上分时执行独立推理和流式 HTTP 评测。独立评测使用空闲卡，HTTP 评测需先启动上节服务。每次指定新的结果目录。追加 `--case 8 1024 256` 可单独测量一组。
+
+```bash
+python tests/benchmark.py offline --checkpoint "$MODEL" --result-dir ./results/offline
+python tests/benchmark.py http --base-url http://127.0.0.1:8000 --result-dir ./results/http
+```
+
+每组使用固定随机输入（seed 20261130），greedy 生成指定数量的 token，两轮预热、三轮正式。输出吞吐为正式输出 token 总数除以三轮最晚请求完成时间之和。TTFT 从整批释放计至首个可读 token，TPOT 为首末 token 时间差除以输出数减一，HTTP E2EL 包含流结束。
+
+流式 HTTP 和独立推理各完成 210 个正式请求，全部成功。420 个正式请求共生成 100,608 个 token，均与 Transformers 参考一致。延迟分位数按每组全部正式请求计算。最大间隔取该组所有正式请求中，同一请求相邻两个输出 token 的最大到达时间差，不含首 token 等待时间。
+
+### 流式 HTTP
+
+| 并发 | 输入 / 输出 tokens | 输出吞吐 (tok/s) | TTFT P50 (ms) | TPOT P50 (ms) | E2EL P50 (s) | 最大间隔 (ms) |
+|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 1024 / 256 | 38.88 | 154.70 | 25.25 | 6.594 | 30.54 |
+| 4 | 1024 / 256 | 163.45 | 551.28 | 22.40 | 6.264 | 412.94 |
+| 8 | 1024 / 256 | 285.64 | 675.41 | 25.37 | 7.147 | 526.10 |
+| 16 | 1024 / 256 | 469.73 | 1226.68 | 29.21 | 8.676 | 529.48 |
+| 32 | 1024 / 256 | 695.48 | 2289.09 | 36.78 | 11.669 | 537.14 |
+| 1 | 4096 / 128 | 73.15 | 579.90 | 9.27 | 1.757 | 36.29 |
+| 8 | 4096 / 128 | 122.87 | 2662.52 | 43.90 | 8.240 | 604.29 |
+
+### 独立推理
+
+| 批大小 | 输入 / 输出 tokens | 输出吞吐 (tok/s) | TTFT P50 (ms) | TPOT P50 (ms) | E2EL P50 (s) | 最大间隔 (ms) |
+|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 1024 / 256 | 41.88 | 149.18 | 23.39 | 6.114 | 25.12 |
+| 4 | 1024 / 256 | 153.08 | 506.71 | 24.23 | 6.687 | 26.40 |
+| 8 | 1024 / 256 | 270.20 | 772.34 | 26.65 | 7.567 | 532.46 |
+| 16 | 1024 / 256 | 445.83 | 1304.06 | 30.76 | 9.150 | 535.01 |
+| 32 | 1024 / 256 | 668.25 | 2377.41 | 38.40 | 12.168 | 537.44 |
+| 1 | 4096 / 128 | 163.47 | 569.76 | 1.68 | 0.783 | 86.19 |
+| 8 | 4096 / 128 | 123.88 | 2654.23 | 28.83 | 5.425 | 599.32 |
+
+HTTP 1024→256 并发 32 时，TTFT、TPOT 和 E2EL 的 P95 分别为 4300.02 ms、42.61 ms 和 11.779 s。正式计时窗口内，HTTP 和独立推理的整卡显存采样峰值分别为 42,050 MiB 和 39,959 MiB。

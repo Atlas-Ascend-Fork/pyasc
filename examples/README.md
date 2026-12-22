@@ -16,7 +16,7 @@
 | [08_rmsnorm](./08_rmsnorm) | 实现 RMSNorm 归一化算子，TPipe/TQue 框架管理搬运，调用 `asc.adv.rmsnorm` 高阶 API 完成行归一化计算。 |
 | [09_linear](./09_linear) | 实现 Linear 全连接算子，使用 Matmul 高阶 API 完成 float16 矩阵乘。 |
 | [10_fused_infer_attention](./10_fused_infer_attention) | 实现 Llama 推理中的因果自注意力。 |
-| [11_qwen3_14b](./11_qwen3_14b) | Qwen3-14B 的 PyAsc 推理源码、分页 KV、量化和采样入口。 |
+| [11_qwen3_14b](./11_qwen3_14b) | 使用 PyAsc 基础 API 实现 Qwen3-14B 单卡 BF16 推理，支持分页 KV、Top-K 采样和 vLLM-Ascend 流式服务。 |
 | [qwen4_35b_a3b](./qwen4_35b_a3b) | 在单张 950PR 上用 PyAsc 运行 Qwen4-35B-A3B 的 BF16 文本、图片和视频推理，提供独立前向和 vLLM OOT 插件。 |
 
 ## 推荐学习顺序

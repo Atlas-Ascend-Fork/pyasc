@@ -18,6 +18,7 @@
 
 #include "mlir/Dialect/Func/IR/FuncOps.h"
 #include "mlir/IR/Builders.h"
+#include "llvm/Config/llvm-config.h"
 
 namespace mlir {
 namespace ascendc {
@@ -56,8 +57,19 @@ struct InsertInitDumpPass : public ascendc::impl::InsertInitDumpBase<InsertInitD
             builder.getStringAttr(emitasc::attr::kernelArg),
             builder.getAttr<emitasc::KernelArgumentAttr>(emitasc::KernelArgument::DumpAddr));
         auto idx = funcOp.getNumArguments();
+#if LLVM_VERSION_MAJOR >= 22
+        if (funcOp
+                .insertArgument(
+                    idx, dumpAddrType, builder.getDictionaryAttr(kernelArg),
+                    NameLoc::get(builder.getStringAttr("dump_addr")))
+                .failed()) {
+            signalPassFailure();
+            return;
+        }
+#else
         funcOp.insertArgument(
             idx, dumpAddrType, builder.getDictionaryAttr(kernelArg), NameLoc::get(builder.getStringAttr("dump_addr")));
+#endif
         auto dumpAddr = funcOp.getArgument(idx);
         builder.create<ascendc::InitDumpOp>(loc, isMixed, dumpAddr, dumpSize);
     }

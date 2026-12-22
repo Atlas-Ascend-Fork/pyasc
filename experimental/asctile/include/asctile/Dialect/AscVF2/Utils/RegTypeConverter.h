@@ -17,6 +17,7 @@
 
 #include "mlir/IR/BuiltinTypes.h"
 #include "mlir/Transforms/DialectConversion.h"
+#include "llvm/Config/llvm-config.h"
 
 #include <optional>
 
@@ -35,9 +36,11 @@ struct RegTypeConverter : TypeConverter {
                 return std::optional<Type>{ascendc::MaskRegType::get(type.getContext())};
             return std::optional<Type>{ascendc::RegTensorType::get(type.getContext(), type.getElementType())};
         });
-        addArgumentMaterialization(addUnrealizedCast);
         addSourceMaterialization(addUnrealizedCast);
         addTargetMaterialization(addUnrealizedCast);
+#if LLVM_VERSION_MAJOR < 22
+        addArgumentMaterialization(addUnrealizedCast);
+#endif
     }
 
 private:

@@ -6,7 +6,12 @@
 // INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
 // See LICENSE in the root of the software repository for the full text of the License.
 
-// RUN: asctile-opt -asclower-displace-concat -canonicalize -allow-unregistered-dialect %s | FileCheck %s
+// RUN: asctile-opt -asclower-displace-concat -canonicalize -allow-unregistered-dialect %s > %t
+// RUN: FileCheck %s < %t
+// RUN: FileCheck %s --check-prefix=RESULT < %t
+
+// Check result casts separately from ordered writes. MLIR may materialize
+// a result next to its allocation or after the last write to the buffer.
 
 // CHECK-LABEL: func.func @fold_concat(%arg0: tensor<16xf32, #asctile.local<UB>>) -> tensor<16xf32, #asctile.local<UB>> {
 // CHECK-NEXT:  return %arg0 : tensor<16xf32, #asctile.local<UB>>
@@ -72,13 +77,15 @@ func.func @fully_displace_concat_l0c() -> tensor<8x16xf32, #asctile.local<L0C>> 
 // CHECK:       %0 = builtin.unrealized_conversion_cast %arg1 : tensor<6xf32, #asctile.local<UB>> to !ascendc.local_tensor<6xf32>
 // CHECK-NEXT:  %1 = builtin.unrealized_conversion_cast %arg0 : tensor<10xf32, #asctile.local<UB>> to !ascendc.local_tensor<10xf32>
 // CHECK-NEXT:  %2 = ascendc.local_tensor_auto veccalc() : <16xf32>
-// CHECK-NEXT:  %3 = ascendc.local_tensor.subindex %2[%c0_i64] : !ascendc.local_tensor<16xf32>, i64, !ascendc.local_tensor<10xf32>
-// CHECK-NEXT:  ascendc.data_copy_l2 %3, %1, %c10_i64 {direction = #ascendc.copy_direction<veccalc, veccalc>} : !ascendc.local_tensor<10xf32>, !ascendc.local_tensor<10xf32>, i64
-// CHECK-NEXT:  %4 = ascendc.local_tensor.subindex %2[%c10_i64] : !ascendc.local_tensor<16xf32>, i64, !ascendc.local_tensor<6xf32>
-// CHECK-NEXT:  ascendc.data_copy_l2 %4, %0, %c6_i64 {direction = #ascendc.copy_direction<veccalc, veccalc>} : !ascendc.local_tensor<6xf32>, !ascendc.local_tensor<6xf32>, i64
-// CHECK-NEXT:  %5 = builtin.unrealized_conversion_cast %2 : !ascendc.local_tensor<16xf32> to tensor<16xf32, #asctile.local<UB>>
-// CHECK-NEXT:  return %5 : tensor<16xf32, #asctile.local<UB>>
+// CHECK:       %[[SLICE:[0-9]+]] = ascendc.local_tensor.subindex %2[%c0_i64] : !ascendc.local_tensor<16xf32>, i64, !ascendc.local_tensor<10xf32>
+// CHECK-NEXT:  ascendc.data_copy_l2 %[[SLICE]], %1, %c10_i64 {direction = #ascendc.copy_direction<veccalc, veccalc>} : !ascendc.local_tensor<10xf32>, !ascendc.local_tensor<10xf32>, i64
+// CHECK-NEXT:  %[[SLICE2:[0-9]+]] = ascendc.local_tensor.subindex %2[%c10_i64] : !ascendc.local_tensor<16xf32>, i64, !ascendc.local_tensor<6xf32>
+// CHECK-NEXT:  ascendc.data_copy_l2 %[[SLICE2]], %0, %c6_i64 {direction = #ascendc.copy_direction<veccalc, veccalc>} : !ascendc.local_tensor<6xf32>, !ascendc.local_tensor<6xf32>, i64
+// CHECK:       return %{{[0-9]+}} : tensor<16xf32, #asctile.local<UB>>
 // CHECK-NEXT:}
+// RESULT-LABEL: func.func @convert_concat_fallback(
+// RESULT:      %[[RES:[0-9]+]] = builtin.unrealized_conversion_cast %2 : !ascendc.local_tensor<16xf32> to tensor<16xf32, #asctile.local<UB>>
+// RESULT:      return %[[RES]] : tensor<16xf32, #asctile.local<UB>>
 func.func @convert_concat_fallback(%arg0: tensor<10xf32, #asctile.local<UB>>, %arg1: tensor<6xf32, #asctile.local<UB>>) -> tensor<16xf32, #asctile.local<UB>> {
   %0 = tensor.concat dim(0) %arg0, %arg1 : (tensor<10xf32, #asctile.local<UB>>, tensor<6xf32, #asctile.local<UB>>) -> tensor<16xf32, #asctile.local<UB>>
   return %0 : tensor<16xf32, #asctile.local<UB>>

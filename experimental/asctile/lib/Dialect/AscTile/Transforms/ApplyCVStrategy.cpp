@@ -48,7 +48,7 @@ std::pair<DistribModeAttr, ArrayRef<int64_t>> getSplitInfo(Operation* op)
 {
     if (auto needSplit = op->getAttrOfType<DistribModeAttr>(attr::needSplit))
         return {needSplit, op->getAttrOfType<DenseI64ArrayAttr>(attr::splitShape).asArrayRef()};
-    return {DistribModeAttr{}, std::nullopt};
+    return {DistribModeAttr{}, ArrayRef<int64_t>{}};
 }
 
 SmallVector<Value, 2> splitOffsets(OpBuilder& builder, ValueRange offsets, DistribMode split, ArrayRef<int64_t> shape)

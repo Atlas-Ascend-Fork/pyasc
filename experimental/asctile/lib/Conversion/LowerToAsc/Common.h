@@ -26,6 +26,7 @@
 #include "mlir/IR/BuiltinTypeInterfaces.h"
 #include "mlir/IR/BuiltinTypes.h"
 #include "mlir/Transforms/DialectConversion.h"
+#include "llvm/Config/llvm-config.h"
 
 #include <optional>
 
@@ -64,9 +65,11 @@ struct LoweringTypeConverter : public TypeConverter {
     LoweringTypeConverter()
     {
         addConversion([](Type type) { return std::optional<Type>{type}; });
-        addArgumentMaterialization(addUnrealizedCast);
         addSourceMaterialization(addUnrealizedCast);
         addTargetMaterialization(addUnrealizedCast);
+#if LLVM_VERSION_MAJOR < 22
+        addArgumentMaterialization(addUnrealizedCast);
+#endif
     }
 };
 
@@ -83,7 +86,7 @@ struct TensorTypeConverter : public LoweringTypeConverter {
                 elType = replType.iType;
             }
             if (type.getLoc() == asctile::TensorLocation::BT && (elType.isF16() || elType.isBF16()))
-                elType = FloatType::getF32(type.getContext());
+                elType = Float32Type::get(type.getContext());
             return ascendc::LocalTensorType::get(shape, elType);
         });
         addConversion([](asctile::GlobalTensorType type) {
@@ -111,22 +114,9 @@ struct ConvertOp : public OpConversionPattern<OpType> {
     using OpConversionPattern<OpType>::OpConversionPattern;
     using OpConversionPattern<OpType>::typeConverter;
 
-    virtual void rewrite(OpType op, ConvertRewriter& rewriter) const
+    virtual LogicalResult matchAndRewrite(OpType, ConvertRewriter&) const
     {
-        llvm_unreachable("either rewrite() or matchAndRewrite() must be overloaded");
-    }
-
-    void rewrite(OpType op, [[maybe_unused]] OpAdaptor adaptor, ConvertRewriter& rewriter) const final
-    {
-        rewrite(op, rewriter);
-    }
-
-    virtual LogicalResult matchAndRewrite(OpType op, ConvertRewriter& rewriter) const
-    {
-        if (this->match(op).failed())
-            return failure();
-        rewrite(op, rewriter);
-        return success();
+        llvm_unreachable("matchAndRewrite must be overloaded");
     }
 
     LogicalResult matchAndRewrite(OpType op, [[maybe_unused]] OpAdaptor adaptor, ConvertRewriter& rewriter) const final

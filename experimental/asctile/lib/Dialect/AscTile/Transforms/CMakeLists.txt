@@ -42,6 +42,7 @@ add_mlir_dialect_library(AscTileTransforms
   MLIRFuncDialect
   MLIRIR
   MLIRPass
+  MLIRSCFUtils
   AscTileDialect
   AscTileUtils
   MLIRAscUtils

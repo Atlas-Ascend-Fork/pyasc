@@ -11,6 +11,8 @@
 #include "asctile/Dialect/AscTile/IR/AscTile.h"
 #include "asctile/Dialect/AscTile/Transforms/Passes.h"
 
+#include "ascir/Support/MLIRCompat.h"
+
 #include "mlir/Dialect/Arith/IR/Arith.h"
 #include "mlir/Dialect/Func/IR/FuncOps.h"
 #include "mlir/Dialect/Tensor/IR/Tensor.h"
@@ -62,8 +64,8 @@ struct CombineWithLoad : public CombineExtractSlice<asctile::LoadOp> {
         for (auto [loadOffset, sliceOffset] : llvm::zip_equal(op.getOffsets(), slice.getMixedOffsets())) {
             Value addOffset;
             if (auto attr = dyn_cast_if_present<IntegerAttr>(dyn_cast<Attribute>(sliceOffset))) {
-                addOffset = rewriter.create<arith::ConstantIntOp>(
-                    slice.getLoc(), attr.getValue().getSExtValue(), loadOffset.getType());
+                addOffset = rewriter.create<arith::ConstantOp>(
+                    slice.getLoc(), rewriter.getIntegerAttr(loadOffset.getType(), attr.getInt()));
             } else {
                 auto value = cast<Value>(sliceOffset);
                 addOffset = rewriter.createOrFold<arith::IndexCastOp>(value.getLoc(), loadOffset.getType(), value);
@@ -96,7 +98,7 @@ struct CombineExtractSlicePass : public asctile::impl::CombineExtractSliceBase<C
         MLIRContext* context = &getContext();
         RewritePatternSet patterns(context);
         patterns.add<CombineWithLoad, CombineWithSplat>(context);
-        if (applyPatternsAndFoldGreedily(funcOp, std::move(patterns)).failed())
+        if (ascir::applyPatternsAndFoldGreedily(funcOp, std::move(patterns)).failed())
             signalPassFailure();
     }
 };

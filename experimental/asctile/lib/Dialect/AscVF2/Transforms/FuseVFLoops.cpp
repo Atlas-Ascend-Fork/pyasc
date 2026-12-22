@@ -161,7 +161,7 @@ std::optional<DenseSet<int64_t>> getTransferOffsets(Operation* operation, const 
     if (!read && !write)
         return std::nullopt;
 
-    Value source = read ? read.getSource() : write.getSource();
+    Value source = read ? ascvf2::getTransferBase(read) : ascvf2::getTransferBase(write);
     auto sourceType = dyn_cast<MemRefType>(source.getType());
     if (!sourceType || !sourceType.hasStaticShape() || !sourceType.getLayout().isIdentity())
         return std::nullopt;
@@ -197,7 +197,7 @@ std::optional<DenseSet<int64_t>> getTransferOffsets(Operation* operation, const 
     }
 
     AffineMap permutationMap = read ? read.getPermutationMap() : write.getPermutationMap();
-    VectorType vectorType = read ? read.getVectorType() : write.getVector().getType();
+    VectorType vectorType = read ? read.getVectorType() : cast<VectorType>(write.getVector().getType());
     if (permutationMap.getNumResults() != 1 || vectorType.getRank() != 1)
         return std::nullopt;
 
@@ -247,8 +247,9 @@ void collectFootprints(
 
     if (!isa<vector::TransferReadOp, vector::TransferWriteOp>(operation))
         return;
-    Value source = isa<vector::TransferReadOp>(operation) ? cast<vector::TransferReadOp>(operation).getSource() :
-                                                            cast<vector::TransferWriteOp>(operation).getSource();
+    Value source = isa<vector::TransferReadOp>(operation) ?
+                       ascvf2::getTransferBase(cast<vector::TransferReadOp>(operation)) :
+                       ascvf2::getTransferBase(cast<vector::TransferWriteOp>(operation));
     std::optional<Value> root = ascvf2::resolveTensorAliasRoot(source);
     auto offsets = getTransferOffsets(operation, context);
     if (!root || !offsets) {

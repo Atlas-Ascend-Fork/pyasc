@@ -20,10 +20,10 @@ func.func @skip_unmarked_function() -> vector<64xf32> {
 // CHECK-LABEL: func.func @lower_marked_function() -> vector<64xf32>
 // CHECK-NEXT: %cst = arith.constant 0.000000e+00 : f32
 // CHECK-NEXT: %0 = ascendc.reg_tensor : <f32>
-// CHECK-NEXT: %1 = ascvf2.simple_mask_reg f32 static 64 : !ascendc.mask_reg
-// CHECK-NEXT: ascendc.duplicate_reg %0, %cst, %1 : !ascendc.reg_tensor<f32>, f32, !ascendc.mask_reg
-// CHECK-NEXT: %2 = builtin.unrealized_conversion_cast %0 : !ascendc.reg_tensor<f32> to vector<64xf32>
-// CHECK-NEXT: return %2 : vector<64xf32>
+// CHECK-DAG:  %[[MASK:[0-9]+]] = ascvf2.simple_mask_reg f32 static 64 : !ascendc.mask_reg
+// CHECK-DAG:  ascendc.duplicate_reg %0, %cst, %[[MASK]] : !ascendc.reg_tensor<f32>, f32, !ascendc.mask_reg
+// CHECK-DAG:  %[[RES:[0-9]+]] = builtin.unrealized_conversion_cast %0 : !ascendc.reg_tensor<f32> to vector<64xf32>
+// CHECK-NEXT: return %[[RES]] : vector<64xf32>
 // CHECK-NEXT: }
 func.func @lower_marked_function() -> vector<64xf32> attributes {ascvf2.vector_func} {
   %cst = arith.constant dense<0.000000e+00> : vector<64xf32>
