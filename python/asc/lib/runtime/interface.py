@@ -179,7 +179,7 @@ def reset_device(device_id: Optional[int] = None) -> None:
     if device_id is None:
         return
     _lazy_init()
-    state.registrations.clear()
+    getattr(state, "registrations", {}).clear()
     for stream_device_id, stream in state.streams.items():
         destroy_stream(stream)
         state.streams[stream_device_id] = None
