@@ -4,15 +4,12 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "qwen3-14b-pyasc"
-version = "0.1.0"
+version = "0.2.0"
 requires-python = ">=3.10"
-description = "Qwen3-14B inference on Ascend with PyAsc"
+description = "Qwen3-14B BF16 inference on Ascend with PyAsc"
 
 [project.entry-points."vllm.general_plugins"]
-qwen3_14b_pyasc = "qwen3_pyasc.adapters.vllm:register"
+qwen3_14b_pyasc = "qwen3_14b.vllm_plugin:register"
 
 [tool.setuptools.packages.find]
-include = ["qwen3_pyasc*"]
-
-[tool.setuptools.package-data]
-"qwen3_pyasc.runtime" = ["qwen_batch.cpp"]
+include = ["qwen3_14b", "qwen3_14b.*"]
