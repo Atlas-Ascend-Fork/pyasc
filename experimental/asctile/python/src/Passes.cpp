@@ -16,7 +16,11 @@
 #include "asctile/Dialect/AscVF2/Transforms/Passes.h"
 
 #include "mlir/Conversion/AffineToStandard/AffineToStandard.h"
+#if __has_include("mlir/Dialect/Affine/Transforms/Passes.h")
+#include "mlir/Dialect/Affine/Transforms/Passes.h"
+#else
 #include "mlir/Dialect/Affine/Passes.h"
+#endif
 #include "mlir/Dialect/Func/IR/FuncOps.h"
 #include "mlir/Pass/PassManager.h"
 

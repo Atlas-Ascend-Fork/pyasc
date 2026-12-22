@@ -100,8 +100,8 @@ struct ConvertNegF : public ConvertOp<arith::NegFOp> {
         Value dst = createTensorOp(rewriter, loc, op.getType());
         auto src = rewriter.getRemappedValue(op.getOperand());
         auto floatTy = cast<FloatType>(cast<ShapedType>(op.getType()).getElementType());
-        auto cm1 =
-            rewriter.create<arith::ConstantFloatOp>(loc, llvm::APFloat(floatTy.getFloatSemantics(), "-1"), floatTy);
+        auto cm1 = rewriter.create<arith::ConstantOp>(
+            loc, rewriter.getFloatAttr(floatTy, llvm::APFloat(floatTy.getFloatSemantics(), "-1")));
         rewriter.create<ascendc::MulsL2Op>(loc, dst, src, cm1, consts.i64(calCount(dst)));
         rewriter.replaceOp(op, dst);
         return success();

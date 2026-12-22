@@ -12,6 +12,8 @@
 #include "asctile/Dialect/AscVF2/Transforms/Passes.h"
 #include "asctile/Dialect/AscVF2/Utils/Utils.h"
 
+#include "ascir/Support/MLIRCompat.h"
+
 #include "mlir/Dialect/Func/IR/FuncOps.h"
 #include "mlir/Dialect/Vector/IR/VectorOps.h"
 #include "mlir/IR/AffineExpr.h"
@@ -54,11 +56,11 @@ struct MergeBroadcastIntoTransfer : public OpRewritePattern<vector::BroadcastOp>
             return failure();
 
         AffineMap broadcastMap = AffineMap::get(
-            cast<ShapedType>(read.getSource().getType()).getRank(), 0, getAffineConstantExpr(0, op.getContext()),
-            op.getContext());
+            cast<ShapedType>(ascvf2::getTransferBase(read).getType()).getRank(), 0,
+            getAffineConstantExpr(0, op.getContext()), op.getContext());
         rewriter.replaceOpWithNewOp<vector::TransferReadOp>(
-            op, resultType, read.getSource(), read.getIndices(), AffineMapAttr::get(broadcastMap), read.getPadding(),
-            Value(), rewriter.getBoolArrayAttr({true}));
+            op, resultType, ascvf2::getTransferBase(read), read.getIndices(), AffineMapAttr::get(broadcastMap),
+            read.getPadding(), Value(), rewriter.getBoolArrayAttr({true}));
         if (read->use_empty())
             rewriter.eraseOp(read);
         return success();
@@ -74,7 +76,7 @@ struct MergeIntoTransferPass : public ascvf2::impl::MergeIntoTransferBase<MergeI
 
         RewritePatternSet patterns(&getContext());
         patterns.add<MergeBroadcastIntoTransfer>(&getContext());
-        if (failed(applyPatternsAndFoldGreedily(func, std::move(patterns))))
+        if (failed(ascir::applyPatternsAndFoldGreedily(func, std::move(patterns))))
             signalPassFailure();
     }
 };

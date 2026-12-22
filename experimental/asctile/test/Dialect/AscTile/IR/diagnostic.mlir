@@ -33,7 +33,7 @@ func.func @tensor_wrong_sizes(%arg0: memref<*xf32, 22>, %arg1: i32) -> tensor<?x
 
 func.func @dim_index_exceeds_rank(%arg0: memref<*xf32, 22>) -> i32 {
   %0 = asctile.tensor %arg0() : memref<*xf32, 22>, tensor<32x64xf32, #asctile.global>
-  // expected-error@below {{'index' must not exceed the tensor rank}}
+  // expected-error@below {{'index' 2 must not exceed the tensor rank 2}}
   %d = asctile.dim %0, 2 : tensor<32x64xf32, #asctile.global>
   return %d : i32
 }

@@ -14,7 +14,14 @@
 #include "ascir/Dialect/Asc/IR/Asc.h"
 #include "ascir/Dialect/Utils/Inlining.h"
 
+#include "mlir/Dialect/Arith/IR/Arith.h"
+#include "mlir/Dialect/Math/IR/Math.h"
 #include "mlir/IR/DialectImplementation.h"
+#include "llvm/Config/llvm-config.h"
+
+#if LLVM_VERSION_MAJOR >= 22
+#include "mlir/Dialect/Vector/Interfaces/MaskableOpInterface.h"
+#endif
 
 // Inline dialect definitions
 #include "asctile/Dialect/AscVF2/IR/AscVF2Dialect.cpp.inc"
@@ -70,6 +77,35 @@ struct VFGroupDstModel : public ascendc::OpWithDst::ExternalModel<VFGroupDstMode
     }
 };
 
+#if LLVM_VERSION_MAJOR >= 22
+// vector.mask now verifies the nested operation's mask interface. The VF2
+// elementwise lowerings use one mask bit per result lane.
+template <typename OpT>
+struct MaskableElementwiseModel
+    : public vector::MaskableOpInterface::ExternalModel<MaskableElementwiseModel<OpT>, OpT> {
+    // ConvertBinaryOp preserves inactive accumulator lanes in reductions.
+    bool supportsPassthru(Operation* op) const
+    {
+        return op->getNumOperands() == 2 && op->getOperand(1).getType() == op->getResult(0).getType();
+    }
+
+    Type getExpectedMaskType(Operation* op) const
+    {
+        auto result = dyn_cast<VectorType>(op->getResult(0).getType());
+        if (!result) {
+            return {};
+        }
+        return result.clone(IntegerType::get(op->getContext(), 1));
+    }
+};
+
+template <typename... Ops>
+void attachMaskableElementwiseModels(MLIRContext* context)
+{
+    (Ops::template attachInterface<MaskableElementwiseModel<Ops>>(*context), ...);
+}
+#endif
+
 } // namespace
 
 void ascvf2::registerExternalModels(DialectRegistry& registry)
@@ -78,5 +114,21 @@ void ascvf2::registerExternalModels(DialectRegistry& registry)
         ascvf2::VFGroupOp::attachInterface<VFGroupSrcModel>(*context);
         ascvf2::VFGroupOp::attachInterface<VFGroupDstModel>(*context);
         ascvf2::VFGroupOp::attachInterface<VFGroupReusableSrcModel>(*context);
+#if LLVM_VERSION_MAJOR >= 22
+        attachMaskableElementwiseModels<
+            ascvf2::AddSOp, ascvf2::SubSOp, ascvf2::MulSOp, ascvf2::DivSOp, ascvf2::MinSOp, ascvf2::MaxSOp,
+            ascvf2::ShLSOp, ascvf2::ShRSOp, ascvf2::LeakyReluOp, ascvf2::ReluOp, ascvf2::NotOp>(context);
+#endif
     });
+#if LLVM_VERSION_MAJOR >= 22
+    registry.addExtension(+[](MLIRContext* context, arith::ArithDialect*) {
+        attachMaskableElementwiseModels<
+            arith::AddFOp, arith::AddIOp, arith::SubFOp, arith::SubIOp, arith::MulFOp, arith::MulIOp, arith::DivFOp,
+            arith::DivSIOp, arith::MaximumFOp, arith::MinimumFOp, arith::MaxNumFOp, arith::MinNumFOp, arith::MaxSIOp,
+            arith::MinSIOp, arith::AndIOp, arith::OrIOp, arith::NegFOp>(context);
+    });
+    registry.addExtension(+[](MLIRContext* context, math::MathDialect*) {
+        attachMaskableElementwiseModels<math::AbsFOp, math::AbsIOp, math::ExpOp, math::LogOp, math::SqrtOp>(context);
+    });
+#endif
 }

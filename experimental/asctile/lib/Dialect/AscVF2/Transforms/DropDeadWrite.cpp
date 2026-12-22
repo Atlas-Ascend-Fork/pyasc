@@ -162,8 +162,9 @@ bool isPrivateTemporaryRoot(Value root)
                         values.push_back(reinterpret.getResult());
                         return true;
                     })
-                    .Case<vector::TransferReadOp>([&](auto read) { return use.get() == read.getSource(); })
-                    .Case<vector::TransferWriteOp>([&](auto write) { return use.get() == write.getSource(); })
+                    .Case<vector::TransferReadOp>([&](auto read) { return use.get() == ascvf2::getTransferBase(read); })
+                    .Case<vector::TransferWriteOp>(
+                        [&](auto write) { return use.get() == ascvf2::getTransferBase(write); })
                     .Default([](auto) { return false; });
             if (!allowed)
                 return false;
@@ -176,7 +177,7 @@ void eraseDeadTemporaryWrites(func::FuncOp func, IRRewriter& rewriter)
 {
     DenseSet<Value> roots;
     func.walk([&](vector::TransferWriteOp write) {
-        std::optional<Value> root = ascvf2::resolveTensorAliasRoot(write.getSource());
+        std::optional<Value> root = ascvf2::resolveTensorAliasRoot(ascvf2::getTransferBase(write));
         if (root && isPrivateTemporaryRoot(*root))
             roots.insert(*root);
     });
@@ -184,7 +185,7 @@ void eraseDeadTemporaryWrites(func::FuncOp func, IRRewriter& rewriter)
     for (Value root : roots) {
         bool hasRead = false;
         func.walk([&](vector::TransferReadOp read) {
-            auto readRoot = ascvf2::resolveTensorAliasRoot(read.getSource());
+            auto readRoot = ascvf2::resolveTensorAliasRoot(ascvf2::getTransferBase(read));
             hasRead |= readRoot == root;
         });
         if (hasRead)
@@ -192,7 +193,7 @@ void eraseDeadTemporaryWrites(func::FuncOp func, IRRewriter& rewriter)
 
         SmallVector<vector::TransferWriteOp, 4> writes;
         func.walk([&](vector::TransferWriteOp write) {
-            auto writeRoot = ascvf2::resolveTensorAliasRoot(write.getSource());
+            auto writeRoot = ascvf2::resolveTensorAliasRoot(ascvf2::getTransferBase(write));
             if (writeRoot == root)
                 writes.push_back(write);
         });

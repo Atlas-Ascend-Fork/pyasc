@@ -75,7 +75,7 @@ func.func @m_elementwise(%arg0: tensor<32x64xf32, #asctile.local<UB>>, %arg1: te
 // CHECK-LABEL: func.func @n_elementwise(%arg0: tensor<32x64xf32, #asctile.local<UB>>, %arg1: tensor<32x64xf32, #asctile.local<UB>>, %arg2: tensor<32x64xf32, #asctile.global>, %arg3: i32, %arg4: i32) {
 // CHECK:       %0 = ascendc.get_sub_block_idx : index
 // CHECK-NEXT:  %1 = arith.muli %0, %c32 : index
-// CHECK-NEXT:  %extracted_slice = tensor.extract_slice %arg0[0, %1] [32, 32] [32, 1] : tensor<32x64xf32, #asctile.local<UB>> to tensor<32x32xf32, #asctile.local<UB>>
+// CHECK-NEXT:  %extracted_slice = tensor.extract_slice %arg0[{{0|%c0}}, %1] [32, 32] [32, 1] : tensor<32x64xf32, #asctile.local<UB>> to tensor<32x32xf32, #asctile.local<UB>>
 // CHECK-NEXT:  %2 = math.absf %extracted_slice : tensor<32x32xf32, #asctile.local<UB>>
 // CHECK-NEXT:  %3 = ascendc.get_sub_block_idx : i32
 // CHECK-NEXT:  %4 = arith.muli %3, %c32_i32 : i32
@@ -111,7 +111,7 @@ func.func @m_reduce_broadcast(%arg0: tensor<32x64xf32, #asctile.local<UB>>, %arg
 // CHECK-LABEL: func.func @n_reduce(
 // CHECK:       %0 = ascendc.get_sub_block_idx : index
 // CHECK-NEXT:  %1 = arith.muli %0, %c32 : index
-// CHECK-NEXT:  %extracted_slice = tensor.extract_slice %arg0[0, %1] [32, 32] [32, 1] : tensor<32x64xf32, #asctile.local<UB>> to tensor<32x32xf32, #asctile.local<UB>>
+// CHECK-NEXT:  %extracted_slice = tensor.extract_slice %arg0[{{0|%c0}}, %1] [32, 32] [32, 1] : tensor<32x64xf32, #asctile.local<UB>> to tensor<32x32xf32, #asctile.local<UB>>
 // CHECK-NEXT:  %2 = asctile.reduce <sum> %extracted_slice {dims = [0 : i32]} : tensor<32x32xf32, #asctile.local<UB>>, tensor<1x32xf32, #asctile.local<UB>>
 // CHECK-NEXT:  %3 = ascendc.get_sub_block_idx : i32
 // CHECK-NEXT:  %4 = arith.muli %3, %c32_i32 : i32
@@ -128,7 +128,7 @@ func.func @n_reduce(%arg0: tensor<32x64xf32, #asctile.local<UB>>, %arg1: tensor<
 // CHECK-LABEL: func.func @n_broadcast(
 // CHECK:       %0 = ascendc.get_sub_block_idx : index
 // CHECK-NEXT:  %1 = arith.muli %0, %c32 : index
-// CHECK-NEXT:  %extracted_slice = tensor.extract_slice %arg0[0, %1] [1, 32] [32, 1] : tensor<1x64xf32, #asctile.local<UB>> to tensor<1x32xf32, #asctile.local<UB>>
+// CHECK-NEXT:  %extracted_slice = tensor.extract_slice %arg0[{{0|%c0}}, %1] [1, 32] [32, 1] : tensor<1x64xf32, #asctile.local<UB>> to tensor<1x32xf32, #asctile.local<UB>>
 // CHECK-NEXT:  %2 = asctile.broadcast %extracted_slice : tensor<1x32xf32, #asctile.local<UB>> to tensor<32x32xf32, #asctile.local<UB>>
 // CHECK-NEXT:  %3 = ascendc.get_sub_block_idx : i32
 // CHECK-NEXT:  %4 = arith.muli %3, %c32_i32 : i32
@@ -179,7 +179,7 @@ func.func @n_1d_broadcast(%arg0: tensor<64xf32, #asctile.local<UB>>, %arg1: tens
 // CHECK-LABEL: func.func @n_squeezed_reduce_broadcast(
 // CHECK:       %0 = ascendc.get_sub_block_idx : index
 // CHECK-NEXT:  %1 = arith.muli %0, %c32 : index
-// CHECK-NEXT:  %extracted_slice = tensor.extract_slice %arg0[0, %1] [32, 32] [32, 1] : tensor<32x64xf32, #asctile.local<UB>> to tensor<32x32xf32, #asctile.local<UB>>
+// CHECK-NEXT:  %extracted_slice = tensor.extract_slice %arg0[{{0|%c0}}, %1] [32, 32] [32, 1] : tensor<32x64xf32, #asctile.local<UB>> to tensor<32x32xf32, #asctile.local<UB>>
 // CHECK-NEXT:  %2 = asctile.reduce <sum> %extracted_slice {dims = [0 : i32]} : tensor<32x32xf32, #asctile.local<UB>>, tensor<32xf32, #asctile.local<UB>>
 // CHECK-NEXT:  %3 = asctile.broadcast %2 : tensor<32xf32, #asctile.local<UB>> to tensor<32x32xf32, #asctile.local<UB>>
 // CHECK-NEXT:  %4 = ascendc.get_sub_block_idx : i32

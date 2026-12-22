@@ -6,7 +6,28 @@
 // INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
 // See LICENSE in the root of the software repository for the full text of the License.
 
-// RUN: asctile-opt -ascendc-reuse-tensor-allocation -debug-only=ascendc-reuse-tensor-allocation --mlir-disable-threading %s 2>&1 | FileCheck %s
+// RUN: asctile-opt -ascendc-reuse-tensor-allocation %s | FileCheck %s --check-prefix=IR
+// RUN: %if asctile-debug-only %{ asctile-opt -ascendc-reuse-tensor-allocation -debug-only=ascendc-reuse-tensor-allocation --mlir-disable-threading %s 2>&1 | FileCheck %s %}
+
+// The output can reuse reduction scratch after the loop. The input, reduction
+// result and loop-carried values must still have separate storage.
+// IR-LABEL: func.func @reduce_sum_rows(
+// IR: %[[SUM:[0-9]+]] = ascendc.local_tensor_auto veccalc() : <168xf32>
+// IR-NEXT: %[[NEXT:[0-9]+]] = ascendc.local_tensor_auto veccalc() : <168xf32>
+// IR-NEXT: %[[INIT:[0-9]+]] = ascendc.local_tensor_auto veccalc() : <168xf32>
+// IR-NEXT: %[[INPUT:[0-9]+]] = ascendc.local_tensor_auto veccalc() input : <168x64xf32>
+// IR-NEXT: %[[SCRATCH:[0-9]+]] = ascendc.local_tensor_auto veccalc() : <43008xui8>
+// IR-NOT: ascendc.local_tensor_auto
+// IR: %[[OUT:[0-9]+]] = ascendc.reinterpret_cast %[[SCRATCH]] : !ascendc.local_tensor<43008xui8> to !ascendc.local_tensor<168xf32>
+// IR: ascendc.duplicate_l2 %[[INIT]],
+// IR: %[[RESULT:[0-9]+]] = scf.for {{.*}} iter_args(%[[ACC:arg[0-9]+]] = %[[INIT]])
+// IR: ascendc.data_copy_pad_l0_ext %[[INPUT]],
+// IR-NEXT: ascendc.reduce_sum %[[SUM]], %[[INPUT]], %[[SCRATCH]],
+// IR-NEXT: ascendc.add_l2 %[[NEXT]], %[[ACC]], %[[SUM]],
+// IR-NEXT: scf.yield %[[NEXT]]
+// IR-NEXT: }
+// IR-NEXT: ascendc.data_copy_l2 %[[OUT]], %[[RESULT]],
+// IR: ascendc.data_copy_pad_l2_ext %{{[0-9]+}}, %[[OUT]],
 
 // CHECK: Lifetimes:
 // CHECK: tensor: %2 = ascendc.local_tensor_auto veccalc() : <43008xui8>

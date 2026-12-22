@@ -10,11 +10,14 @@
 
 #include "asctile/Conversion/LowerToAsc/Passes.h"
 
+#include "ascir/Support/MLIRCompat.h"
+
 #include "mlir/Dialect/Arith/IR/Arith.h"
 #include "mlir/Dialect/Func/IR/FuncOps.h"
 #include "mlir/Dialect/Math/IR/Math.h"
 #include "mlir/Dialect/Math/Transforms/Passes.h"
 #include "mlir/Transforms/GreedyPatternRewriteDriver.h"
+#include "llvm/Config/llvm-config.h"
 
 namespace mlir {
 namespace asclower {
@@ -34,9 +37,13 @@ struct ExpandMathPass : public asclower::impl::ExpandMathBase<ExpandMathPass> {
         func::FuncOp funcOp = getOperation();
         MLIRContext* context = &getContext();
         RewritePatternSet patterns(context);
+#if LLVM_VERSION_MAJOR >= 22
+        math::populateExpansionPatterns(patterns, {"rsqrt", "exp2"});
+#else
         populateExpandRsqrtPattern(patterns);
         populateExpandExp2FPattern(patterns);
-        if (applyPatternsAndFoldGreedily(funcOp, std::move(patterns)).failed())
+#endif
+        if (ascir::applyPatternsAndFoldGreedily(funcOp, std::move(patterns)).failed())
             signalPassFailure();
     }
 };
