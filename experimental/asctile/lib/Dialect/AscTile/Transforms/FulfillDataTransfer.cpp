@@ -12,6 +12,8 @@
 #include "asctile/Dialect/AscTile/Transforms/Passes.h"
 #include "asctile/Dialect/AscTile/Utils/Attributes.h"
 
+#include "ascir/Support/MLIRCompat.h"
+
 #include "mlir/Dialect/Arith/IR/Arith.h"
 #include "mlir/Dialect/Func/IR/FuncOps.h"
 #include "mlir/Transforms/GreedyPatternRewriteDriver.h"
@@ -89,7 +91,7 @@ void FulfillDataTransferPass::runOnOperation()
     MLIRContext* context = &getContext();
     RewritePatternSet patterns(context);
     patterns.insert<FulfillCopy>(context);
-    if (applyPatternsAndFoldGreedily(funcOp, std::move(patterns)).failed()) {
+    if (ascir::applyPatternsAndFoldGreedily(funcOp, std::move(patterns)).failed()) {
         signalPassFailure();
         return;
     }

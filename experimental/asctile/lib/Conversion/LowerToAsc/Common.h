@@ -8,13 +8,6 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
-/*
- * Copyright (c) Huawei Technologies Co., Ltd. 2024.
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
- * */
-
 #ifndef LIB_CONVERSION_LOWERTOASC_COMMON_H
 #define LIB_CONVERSION_LOWERTOASC_COMMON_H
 
@@ -37,7 +30,7 @@ struct I1ReplacementType {
     using Int = int8_t;
     using UInt = uint8_t;
 
-    static inline constexpr unsigned width = 8U;
+    static constexpr unsigned width = 8U;
     IntegerType iType;
     IntegerType uiType;
 
@@ -74,7 +67,7 @@ struct LoweringTypeConverter : public TypeConverter {
 };
 
 struct TensorTypeConverter : public LoweringTypeConverter {
-    TensorTypeConverter() : LoweringTypeConverter()
+    TensorTypeConverter()
     {
         addConversion([](asctile::LocalTensorType type) {
             auto elType = type.getElementType();

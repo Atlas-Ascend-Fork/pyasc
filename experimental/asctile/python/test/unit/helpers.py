@@ -10,6 +10,10 @@ from asc.experimental import asctile
 
 all_dtypes = (asctile.int8, asctile.int16, asctile.int32, asctile.int64, asctile.float16, asctile.bfloat16,
               asctile.float32, asctile.float64)
+copy_dtypes = (asctile.int8, asctile.int16, asctile.int32, asctile.int64, asctile.float16, asctile.bfloat16,
+               asctile.float32)
+index_dtypes = (asctile.int8, asctile.int16, asctile.int32, asctile.int64)
+
 all_locations = (asctile.TensorLocation.BT, asctile.TensorLocation.FIX, asctile.TensorLocation.L0A,
                  asctile.TensorLocation.L0B, asctile.TensorLocation.L0C, asctile.TensorLocation.L1,
                  asctile.TensorLocation.UB)

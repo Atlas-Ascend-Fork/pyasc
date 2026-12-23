@@ -9,14 +9,12 @@
  */
 
 #include "asctile/Dialect/AscVF2/IR/AscVF2.h"
-#include "asctile/Dialect/AscVF2/Utils/Utils.h"
 
 #include "ascir/Dialect/Asc/IR/Asc.h"
 #include "ascir/Dialect/Asc/Utils/Utils.h"
 #include "ascir/Dialect/EmitAsc/IR/EmitAsc.h"
 #include "ascir/Dialect/Utils/CVGroupCanonicalization.h"
 
-#include "mlir/Dialect/SCF/IR/SCF.h"
 #include "mlir/IR/Builders.h"
 #include "mlir/IR/Dominance.h"
 #include "mlir/IR/OpImplementation.h"
@@ -29,52 +27,28 @@ using namespace mlir::ascvf2;
 
 namespace {
 
-template <typename OpT>
-LogicalResult verifyVectorUnaryOp(OpT op)
+auto process(Operation* op, Block* stopBlock, const std::function<void(Operation*)>& method)
 {
-    auto inputType = dyn_cast<VectorType>(op.getOperand().getType());
-    auto resultType = dyn_cast<VectorType>(op.getResult().getType());
-    if (!inputType || inputType.getRank() != 1 || !resultType || resultType != inputType)
-        return op.emitOpError("operand and result must be matching rank-one vectors");
-    if (isa<NotOp>(op) && !inputType.getElementType().isInteger())
-        return op.emitOpError("operand element type must be an integer");
-    return success();
+    method(op);
+    while (op->getBlock() != stopBlock) {
+        op = op->getParentOp();
+        method(op);
+    }
 }
-
-template <typename OpT>
-LogicalResult verifyVectorScalarOp(OpT op)
-{
-    auto inputType = dyn_cast<VectorType>(op.getBase().getType());
-    auto resultType = dyn_cast<VectorType>(op.getResult().getType());
-    if (!inputType || inputType.getRank() != 1 || !resultType || resultType != inputType)
-        return op.emitOpError("base and result must be matching rank-one vectors");
-    if (!op.getValue().getType().isIntOrFloat() || op.getValue().getType() != inputType.getElementType())
-        return op.emitOpError("scalar must match the vector element type");
-    if ((isa<ShLSOp>(op) || isa<ShRSOp>(op)) && !inputType.getElementType().isInteger())
-        return op.emitOpError("base element type must be an integer");
-    return success();
-}
-
-} // namespace
-
-namespace {
 
 void adjustLifetime(Operation*& firstOp, Operation*& lastOp, DominanceInfo& di)
 {
     auto* commonBlock = di.findNearestCommonDominator(firstOp->getBlock(), lastOp->getBlock());
     Block* stopBlock = commonBlock;
     Operation* op = lastOp;
-
-    auto process = [&](Operation* op) {
-        if (auto vfFor = dyn_cast<emitasc::VFForOp>(op))
+    process(lastOp, stopBlock, [&](Operation* parent) {
+        if (auto vfFor = dyn_cast<emitasc::VFForOp>(parent))
             lastOp = vfFor.getBody()->getTerminator();
-    };
-
-    process(op);
-    while (op->getBlock() != stopBlock) {
-        op = op->getParentOp();
-        process(op);
-    }
+    });
+    process(firstOp, stopBlock, [&](Operation* parent) {
+        if (auto vfFor = dyn_cast<emitasc::VFForOp>(parent))
+            firstOp = vfFor;
+    });
 }
 
 using Interval = std::pair<Operation*, Operation*>;
@@ -123,12 +97,12 @@ bool hasSameOffset(Value lhs, Value rhs)
     return false;
 }
 
-std::optional<Interval> getInterval(VFGroupOp groupOp, Value value, DominanceInfo& di)
+std::optional<Interval> getInterval(VFGroupOp groupOp, Value value, Value opnd, DominanceInfo& di)
 {
     auto users = getUsersInside(groupOp, value, di);
-    if (llvm::is_contained(groupOp.getInputTensors(), value))
+    if (llvm::is_contained(groupOp.getInputTensors(), opnd))
         users.emplace_back(groupOp);
-    if (llvm::is_contained(groupOp.getOutputTensors(), value))
+    if (llvm::is_contained(groupOp.getOutputTensors(), opnd))
         users.emplace_back(groupOp.getBody()->getTerminator());
     llvm::stable_sort(users, [&](Operation* lhs, Operation* rhs) { return ascendc::opPrecedes(lhs, rhs, di); });
     if (users.empty())
@@ -138,16 +112,31 @@ std::optional<Interval> getInterval(VFGroupOp groupOp, Value value, DominanceInf
     return Interval{first, last};
 }
 
+ascendc::LocalTensorGetPhyAddrV2Op findGetPhyAddr(VFGroupOp groupOp, Value::user_range users)
+{
+    SmallVector<Operation*> filtered;
+    llvm::copy_if(users, std::back_inserter(filtered), [&](Operation* op) { return groupOp->isProperAncestor(op); });
+    if (filtered.size() != 1)
+        return nullptr;
+    return dyn_cast<ascendc::LocalTensorGetPhyAddrV2Op>(filtered.back());
+}
+
 } // namespace
 
 bool VFGroupOp::canReuse(OpOperand& lhsOpnd, OpOperand& rhsOpnd)
 {
-    Value lhs = lhsOpnd.get();
-    Value rhs = rhsOpnd.get();
-    DominanceInfo di;
     auto groupOp = cast<VFGroupOp>(getOperation());
-    auto lhsInfo = getInterval(groupOp, lhs, di);
-    auto rhsInfo = getInterval(groupOp, rhs, di);
+    auto lhsOp = findGetPhyAddr(groupOp, lhsOpnd.get().getUsers());
+    if (!lhsOp)
+        return false;
+    auto rhsOp = findGetPhyAddr(groupOp, rhsOpnd.get().getUsers());
+    if (!rhsOp)
+        return false;
+    Value lhs = lhsOp.getResult();
+    Value rhs = rhsOp.getResult();
+    DominanceInfo di;
+    auto lhsInfo = getInterval(groupOp, lhs, lhsOpnd.get(), di);
+    auto rhsInfo = getInterval(groupOp, rhs, rhsOpnd.get(), di);
     if (!lhsInfo || !rhsInfo)
         return true;
     if (intersect(lhsInfo.value(), rhsInfo.value(), di))
@@ -214,22 +203,12 @@ LogicalResult VFGroupOp::verify()
 LogicalResult ToBufferOp::verify()
 {
     auto tensorType = dyn_cast<asctile::LocalTensorType>(getTensor().getType());
-    if (!tensorType || !tensorType.hasStaticShape() || tensorType.getLoc() != asctile::TensorLocation::UB)
-        return emitOpError("source must be a static UB local tensor");
-
-    auto memrefType = dyn_cast<MemRefType>(getResult().getType());
-    if (!memrefType || !memrefType.hasStaticShape() || memrefType.getRank() != tensorType.getRank() ||
-        memrefType.getShape() != tensorType.getShape() || memrefType.getElementType() != tensorType.getElementType() ||
-        !memrefType.getMemorySpace())
-        return emitOpError("result must be an N-D UB memref with the source shape and element type");
-
-    auto memorySpace = dyn_cast<IntegerAttr>(memrefType.getMemorySpace());
+    if (!tensorType || tensorType.getLoc() != asctile::TensorLocation::UB)
+        return emitOpError("source must be a UB local tensor");
+    auto memrefType = getResult().getType();
+    auto memorySpace = dyn_cast_if_present<IntegerAttr>(memrefType.getMemorySpace());
     if (!memorySpace || memorySpace.getValue().getSExtValue() != static_cast<int64_t>(asctile::TensorLocation::UB))
         return emitOpError("result memory space must be UB");
-
-    if (memrefType.getNumElements() != tensorType.getNumElements())
-        return emitOpError() << "result element count (" << memrefType.getNumElements()
-                             << ") must match source element count (" << tensorType.getNumElements() << ")";
     return success();
 }
 
@@ -243,21 +222,13 @@ OpFoldResult ToBufferOp::fold(FoldAdaptor)
 
 LogicalResult ToTensorOp::verify()
 {
-    auto memrefType = dyn_cast<MemRefType>(getBuffer().getType());
-    if (!memrefType || !memrefType.hasStaticShape() || !memrefType.getMemorySpace())
-        return emitOpError("source must be a UB memref");
-    auto memorySpace = dyn_cast<IntegerAttr>(memrefType.getMemorySpace());
+    auto memrefType = getBuffer().getType();
+    auto memorySpace = dyn_cast_if_present<IntegerAttr>(memrefType.getMemorySpace());
     if (!memorySpace || memorySpace.getValue().getSExtValue() != static_cast<int64_t>(asctile::TensorLocation::UB))
         return emitOpError("source memory space must be UB");
-
     auto tensorType = dyn_cast<asctile::LocalTensorType>(getResult().getType());
-    if (!tensorType || !tensorType.hasStaticShape() || tensorType.getLoc() != asctile::TensorLocation::UB ||
-        memrefType.getRank() != tensorType.getRank() || memrefType.getShape() != tensorType.getShape() ||
-        memrefType.getElementType() != tensorType.getElementType())
-        return emitOpError("result must be a UB local tensor with the source shape and element type");
-    if (memrefType.getNumElements() != tensorType.getNumElements())
-        return emitOpError() << "result element count (" << tensorType.getNumElements()
-                             << ") must match source element count (" << memrefType.getNumElements() << ")";
+    if (!tensorType || tensorType.getLoc() != asctile::TensorLocation::UB)
+        return emitOpError("result must be a UB local tensor");
     return success();
 }
 
@@ -271,11 +242,6 @@ OpFoldResult ToTensorOp::fold(FoldAdaptor)
 
 LogicalResult ReduceOp::verify()
 {
-    auto inputType = dyn_cast<VectorType>(getInput().getType());
-    auto resultType = dyn_cast<VectorType>(getResult().getType());
-    if (!inputType || inputType.getRank() != 1 || !resultType || resultType.getRank() != 1 ||
-        resultType.getShape() != ArrayRef<int64_t>{1} || inputType.getElementType() != resultType.getElementType())
-        return emitOpError("input must be vector<VxT> and result must be vector<1xT>");
     if (getDims().size() != 1 || cast<IntegerAttr>(getDims()[0]).getInt() != 0)
         return emitOpError("only reduction over vector dimension 0 is supported");
     if (getKind() != asctile::ReduceKind::Sum && getKind() != asctile::ReduceKind::Max &&
@@ -284,8 +250,12 @@ LogicalResult ReduceOp::verify()
     return success();
 }
 
+Type SimpleMaskRegOp::getElementType() { return getType().getElementType(); }
+
 LogicalResult SimpleMaskRegOp::verify()
 {
+    if (!getElementType())
+        return emitOpError("must have element type in its result mask register type");
     if (getCountAttr() && getDynamicCount())
         return emitOpError("cannot specify both static and dynamic count");
     if (!getCountAttr() && !getDynamicCount())
@@ -293,17 +263,15 @@ LogicalResult SimpleMaskRegOp::verify()
     return success();
 }
 
-LogicalResult AddSOp::verify() { return verifyVectorScalarOp(*this); }
-LogicalResult SubSOp::verify() { return verifyVectorScalarOp(*this); }
-LogicalResult MulSOp::verify() { return verifyVectorScalarOp(*this); }
-LogicalResult DivSOp::verify() { return verifyVectorScalarOp(*this); }
-LogicalResult MinSOp::verify() { return verifyVectorScalarOp(*this); }
-LogicalResult MaxSOp::verify() { return verifyVectorScalarOp(*this); }
-LogicalResult ShLSOp::verify() { return verifyVectorScalarOp(*this); }
-LogicalResult ShRSOp::verify() { return verifyVectorScalarOp(*this); }
-LogicalResult LeakyReluOp::verify() { return verifyVectorScalarOp(*this); }
-LogicalResult ReluOp::verify() { return verifyVectorUnaryOp(*this); }
-LogicalResult NotOp::verify() { return verifyVectorUnaryOp(*this); }
+bool CastOp::areCastCompatible(TypeRange inputs, TypeRange outputs)
+{
+    if (inputs.size() != 1 || outputs.size() != 1)
+        return false;
+    auto inType = dyn_cast<VectorType>(inputs.front());
+    auto outType = dyn_cast<VectorType>(outputs.front());
+    return inType && outType && inType.getShape() == outType.getShape() && inType.getElementType().isIntOrFloat() &&
+           outType.getElementType().isIntOrFloat();
+}
 
 //===----------------------------------------------------------------------===//
 // AscVF2Dialect

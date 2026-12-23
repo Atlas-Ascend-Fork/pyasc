@@ -70,6 +70,44 @@ def test_matmul_acc(jit_test, mock_launch, zero_tile):
     assert mock_launch.call_count == 1
 
 
+def test_matmul_acc_invalid_accumulator_rank(jit_test, zero_tile):
+
+    @jit_test
+    def kernel():
+        acc = zero_tile([64], asctile.float32, asctile.TensorLocation.L0C)
+        x = zero_tile([64, 128], asctile.float32, asctile.TensorLocation.L0A)
+        y = zero_tile([128, 128], asctile.float32, asctile.TensorLocation.L0B)
+        asctile.matmul_acc(acc, x, y)
+
+    with pytest.raises(RuntimeError, match="two dims"):
+        kernel[1]()
+
+
+@pytest.mark.parametrize("dtype", [asctile.float8_e4m3fn, asctile.float8_e5m2])
+def test_bind_scale(jit_test, mock_launch, zero_tile, dtype):
+
+    @jit_test
+    def kernel():
+        x = zero_tile([64, 128], dtype, asctile.TensorLocation.L0A)
+        scale = zero_tile([4, 2, 16, 2], asctile.int8, asctile.TensorLocation.L0A)
+        asctile.bind_scale(x, scale)
+
+    kernel[1]()
+    assert mock_launch.call_count == 1
+
+
+def test_bind_scale_invalid_scale_shape(jit_test, zero_tile):
+
+    @jit_test
+    def kernel():
+        x = zero_tile([64, 128], asctile.float8_e5m2, asctile.TensorLocation.L0A)
+        scale = zero_tile([4, 2, 16, 1], asctile.int8, asctile.TensorLocation.L0A)
+        asctile.bind_scale(x, scale)
+
+    with pytest.raises(RuntimeError, match="scale.*4D"):
+        kernel[1]()
+
+
 @pytest.mark.parametrize("dtype", invalid_dtypes)
 def test_invalid_dtype(jit_test, zero_tile, dtype):
 

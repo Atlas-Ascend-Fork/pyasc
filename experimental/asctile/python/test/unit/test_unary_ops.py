@@ -107,6 +107,16 @@ def test_scalar(jit_test, mock_launch, scalar_value, spec: UnaryOpSpec, dtype):
     assert mock_launch.call_count == 1
 
 
+def test_sqrt_with_runtime_plain_value(jit_test, mock_launch):
+
+    @jit_test
+    def kernel(value):
+        asctile.sqrt(value)
+
+    kernel[1](2.0)
+    assert mock_launch.call_count == 1
+
+
 @pytest.mark.parametrize("spec, dtype", [(s, d) for s in specs for d in s.invalid_dtypes])
 def test_invalid_dtype(jit_test, zero_tile, spec: UnaryOpSpec, dtype):
 

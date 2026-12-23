@@ -32,15 +32,15 @@ TypeID GlobalTensorType::resolveTypeID() { return TypeID::get<RankedTensorType>(
 
 bool GlobalTensorType::classof(Type type)
 {
-    auto base = llvm::dyn_cast<RankedTensorType>(type);
-    return base && llvm::isa<GlobalTensorAttr>(base.getEncoding());
+    auto base = dyn_cast<RankedTensorType>(type);
+    return base && isa_and_present<GlobalTensorAttr>(base.getEncoding());
 }
 
 //===----------------------------------------------------------------------===//
 // LocalTensorType
 //===----------------------------------------------------------------------===//
 
-TensorLocation LocalTensorType::getLoc() const { return llvm::cast<LocalTensorAttr>(getEncoding()).getLoc(); }
+TensorLocation LocalTensorType::getLoc() const { return cast<LocalTensorAttr>(getEncoding()).getLoc(); }
 
 RankedTensorType LocalTensorType::get(ArrayRef<int64_t> shape, Type elementType, TensorLocation loc)
 {
@@ -51,8 +51,8 @@ TypeID LocalTensorType::resolveTypeID() { return TypeID::get<RankedTensorType>()
 
 bool LocalTensorType::classof(Type type)
 {
-    auto base = llvm::dyn_cast<RankedTensorType>(type);
-    return base && llvm::isa<LocalTensorAttr>(base.getEncoding());
+    auto base = dyn_cast<RankedTensorType>(type);
+    return base && isa_and_present<LocalTensorAttr>(base.getEncoding());
 }
 
 //===----------------------------------------------------------------------===//

@@ -119,6 +119,17 @@ def test_tile_tile(jit_test, mock_launch, zero_tile, spec: BinaryOpSpec, dtype, 
     assert mock_launch.call_count == 1
 
 
+def test_binary_operation_with_boolean_tensor_dtype(jit_test, mock_launch, zero_tile):
+
+    @jit_test
+    def kernel():
+        x, y = zero_tile([32], asctile.bool_, n=2)
+        asctile.add(x, y)
+
+    with pytest.raises(RuntimeError, match="dtype"):
+        kernel[1]()
+
+
 @pytest.mark.parametrize("spec, dtype, use_overload", [(s, d, o)
                                                        for s in specs
                                                        for d in s.valid_dtypes

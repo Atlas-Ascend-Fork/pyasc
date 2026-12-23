@@ -42,18 +42,10 @@ class CompileOptions(CompileOptionsBase):
     **This feature is enabled by default**, which is usually a must, but may be disabled for the debugging purposes.
     """
 
-    reuse_alloc: Literal[0, 1, 2] = 0
+    reuse_alloc: bool = False
     """
     Try to reduce the on-chip memory usage by replacing the tensors with those allocated earlier but became unused.
     Having this feature enabled may help to avoid memory overflow but may introduce performance regressions.
-
-    ===== ======
-    Value Effect
-    ===== ======
-    ``0`` Disable the feature (default)
-    ``1`` Enable the feature, use a legacy implementation
-    ``2`` Enable the feature, use a modern implementation (recommended)
-    ===== ======
     """
 
     static_alloc: Optional[bool] = None
@@ -86,8 +78,6 @@ class Compiler(CompilerBase):
         super().__init__(options)
         if self.options.cv_ratio not in (1, 2):
             raise RuntimeError(f"'cv_ratio' is only allowed to be 1, 2 for the {self.arch} architecture")
-        if self.options.reuse_alloc not in (0, 1, 2):
-            raise RuntimeError("'reuse_alloc' is only allowed to be 0, 1, 2")
         if self.options.vf_fusion not in (0, 1, 2):
             raise RuntimeError("'vf_fusion' is only allowed to be 0, 1, 2")
         if self.options.vf_fusion and self.arch != CompilationArch.C310:
@@ -113,15 +103,16 @@ class Compiler(CompilerBase):
 
     def schedule_passes(self, pm: passes.PassManager) -> None:
         arch_c310 = self.arch == CompilationArch.C310
+        asctile.passes.asctile.add_propagate_buffer_loc(pm)
         passes.ascendc.add_privatize_func(pm)
-        passes.common.add_inliner(pm)
+        asctile.passes.common.add_inliner(pm)
         passes.common.add_symbol_dce(pm)
-        passes.common.add_canonicalizer(pm)
+        asctile.passes.common.add_canonicalizer(pm)
         passes.common.add_reconcile_unrealized_casts(pm)
         asctile.passes.asctile.add_resolve_auto_location(pm)
         if arch_c310:
             asctile.passes.asctile.add_unscalarize_reduction(pm)
-        passes.common.add_canonicalizer(pm)
+        asctile.passes.common.add_canonicalizer(pm)
         passes.common.add_cse(pm)
         asctile.passes.asctile.add_location_cast_to_copy(pm)
         asctile.passes.asctile.add_fulfill_data_transfer(pm)
@@ -129,12 +120,14 @@ class Compiler(CompilerBase):
         asctile.passes.asctile.add_split_cube_load(pm)
         asctile.passes.asctile.add_prepare_cv_strategy(pm)
         asctile.passes.asctile.add_apply_cv_strategy(pm)
-        passes.common.add_canonicalizer(pm)
+        asctile.passes.common.add_canonicalizer(pm)
         passes.common.add_cse(pm)
         asctile.passes.asctile.add_combine_extract_slice(pm)
         asctile.passes.asctile.add_cube_transpose_to_load(pm)
         asctile.passes.asctile.add_legalize_matmul(pm)
-        passes.common.add_canonicalizer(pm)
+        asctile.passes.asctile.add_bind_load_scale(pm)
+        asctile.passes.common.add_canonicalizer(pm)
+        asctile.passes.asctile.add_mark_matmul_scale(pm)
         asctile.passes.asctile.add_mark_matmul_acc_with_bias(pm)
         asctile.passes.asctile.add_apply_homomorphism(pm)
         asctile.passes.asctile.add_fold_cast(pm)
@@ -144,50 +137,50 @@ class Compiler(CompilerBase):
         asctile.passes.asctile.add_mark_reuse_source(pm)
         if arch_c310:
             asctile.passes.asctile.add_vector_transpose_to_load_store(pm)
-            passes.common.add_canonicalizer(pm)
+            asctile.passes.common.add_canonicalizer(pm)
             passes.common.add_cse(pm)
         asctile.passes.asctile.add_replace_fp8_ops(pm)
         asctile.passes.asctile.add_wrap_cv_groups(pm)
         asctile.passes.asctile.add_merge_cv_groups(pm)
         if not self.options.debug:
             asctile.passes.ascendc.add_remove_debug_ops(pm)
+        asctile.passes.asclower.add_expand_math(pm)
         if self.options.vf_fusion == 2:
             asctile.passes.ascvf2.add_outline_vf_group(pm)
-            passes.common.add_canonicalizer(pm)
+            asctile.passes.common.add_canonicalizer(pm)
             asctile.passes.ascvf2.add_shrink_vf_signature(pm)
             asctile.passes.ascvf2.add_vectorize(pm)
+            asctile.passes.common.add_canonicalizer(pm)
+            passes.common.add_cse(pm)
             asctile.passes.ascvf2.add_reorder_grouped_ops(pm)
             asctile.passes.affine.add_affine_loop_normalize(pm, promote_single_iter=True)
             asctile.passes.affine.add_affine_loop_fusion(pm)
-            passes.common.add_canonicalizer(pm)
+            asctile.passes.common.add_canonicalizer(pm)
             passes.common.add_cse(pm)
             passes.common.add_licm(pm)
             asctile.passes.affine.add_simplify_affine_structures(pm)
-            asctile.passes.ascvf2.add_fuse_vf_loops(pm)
-            asctile.passes.affine.add_affine_loop_coalescing(pm)
-            passes.common.add_canonicalizer(pm)
-            asctile.passes.ascvf2.add_fuse_vf_loops(pm)
-            passes.common.add_cse(pm)
-            asctile.passes.ascvf2.add_promote_mem_to_reg(pm)
-            asctile.passes.ascvf2.add_drop_dead_write(pm)
-            asctile.passes.ascvf2.add_merge_into_transfer(pm)
-            asctile.passes.ascvf2.add_insert_vf_sync(pm)
+            asctile.passes.ascvf2.add_dispatch_vf_fusion(pm)
             asctile.passes.affine.add_simplify_affine_structures(pm)
             asctile.passes.affine.add_affine_expand_index_ops(pm)
             asctile.passes.affine.add_lower_affine(pm)
-            passes.common.add_canonicalizer(pm)
+            asctile.passes.common.add_canonicalizer(pm)
             passes.common.add_cse(pm)
+            asctile.passes.ascvf2.add_mark_transfer_alignment(pm)
             asctile.passes.ascvf2.add_lower_to_reg(pm)
             asctile.passes.ascvf2.add_hoist_reg_tensor(pm)
             asctile.passes.ascvf2.add_bufferize_loop_result(pm)
-            passes.common.add_canonicalizer(pm)
+            asctile.passes.common.add_canonicalizer(pm)
             passes.common.add_cse(pm)
             asctile.passes.ascvf2.add_reuse_reg_tensor(pm)
             asctile.passes.ascvf2.add_expand_simple_mask_reg(pm)
-            passes.common.add_inliner(pm)
+            asctile.passes.common.add_inliner(pm)
             passes.common.add_symbol_dce(pm)
-        asctile.passes.asclower.add_expand_math(pm)
         asctile.passes.asclower.add_redress_i1_tensor(pm)
+        asctile.passes.ascbuf.add_tile_to_buf(pm)
+        asctile.passes.ascbuf.add_bufferize(pm)
+        asctile.passes.ascbuf.add_lower_ascbuf(pm)
+        asctile.passes.common.add_canonicalizer(pm)
+        asctile.passes.asclower.add_realize_conversion_cast(pm)
         asctile.passes.asclower.add_lower_arith(pm)
         asctile.passes.asclower.add_lower_arith_binary(pm)
         asctile.passes.asclower.add_lower_atomic(pm)
@@ -199,7 +192,7 @@ class Compiler(CompilerBase):
         asctile.passes.asclower.add_lower_tensor(pm)
         asctile.passes.asclower.add_displace_concat(pm)
         asctile.passes.ascvf2.add_legalize_vf_group(pm)
-        passes.common.add_canonicalizer(pm)
+        asctile.passes.common.add_canonicalizer(pm)
         asctile.passes.ascvf2.add_assign_vf_group_tensors(pm)
         asctile.passes.ascvf2.add_raise_vf_for(pm)
         asctile.passes.asclower.add_realize_conversion_cast(pm)
@@ -208,40 +201,37 @@ class Compiler(CompilerBase):
         asctile.passes.ascendc.add_fill_asc_operands(pm)
         asctile.passes.ascendc.add_fixup_mmad_acc_params_pass(pm)
         passes.ascendc.add_input_output_tensor(pm)
-        if self.options.reuse_alloc == 1:
-            asctile.passes.ascendc.add_reuse_ub_allocation(pm, reuse_in_out=True)
+        asctile.passes.ascendc.add_reify_buffer_by_id(pm)
         asctile.passes.asctile.add_unroll_loop(pm, annotate=True)
         asctile.passes.ascendc.add_compute_reuse_group(pm)
-        passes.common.add_canonicalizer(pm)
+        asctile.passes.common.add_canonicalizer(pm)
         passes.common.add_cse(pm)
         passes.ascendc.add_hoist_tensor_allocation(pm, exclude_in_out=not arch_c310)
         asctile.passes.ascendc.add_refine_cube_position(pm)
-        passes.common.add_canonicalizer(pm)
+        asctile.passes.common.add_canonicalizer(pm)
         if self.options.vf_fusion == 1:
             asctile.passes.ascvf.add_promote_cast_ops(pm)
             asctile.passes.ascvf.add_find_vf_group(pm)
             asctile.passes.ascvf.add_canonicalize_vf_group(pm)
             asctile.passes.ascvf.add_lower_to_reg(pm)
-            passes.common.add_canonicalizer(pm)
+            asctile.passes.common.add_canonicalizer(pm)
             passes.common.add_cse(pm)
             asctile.passes.ascvf.add_dispatch_vf_fusion(pm)
             asctile.passes.ascvf.add_canonicalize_vf_group(pm)
-            passes.common.add_canonicalizer(pm)
+            asctile.passes.common.add_canonicalizer(pm)
             passes.common.add_cse(pm)
-        if self.options.reuse_alloc == 1:
-            asctile.passes.ascendc.add_reuse_ub_allocation(pm, reuse_in_out=False)
-        elif self.options.reuse_alloc == 2:
+        if self.options.reuse_alloc:
             asctile.passes.ascendc.add_reuse_tensor_allocation(pm)
         if self.options.vf_fusion == 1:
             asctile.passes.ascvf.add_materialize_load_store(pm)
         asctile.passes.ascendc.add_dispatch_alloc(pm)
         asctile.passes.ascendc.add_unify_bias_tensor(pm)
         passes.ascendc.add_unify_pipe(pm)
-        passes.common.add_canonicalizer(pm)
+        asctile.passes.common.add_canonicalizer(pm)
         passes.common.add_cse(pm)
         passes.common.add_licm(pm)
         passes.common.add_sccp(pm)
-        passes.common.add_canonicalizer(pm)
+        asctile.passes.common.add_canonicalizer(pm)
         asctile.passes.ascendc.add_promote_cv_block(pm)
         asctile.passes.ascendc.add_insert_cross_core_sync(pm)
         asctile.passes.ascendc.add_insert_cross_core_sync_gm(pm)
@@ -251,11 +241,11 @@ class Compiler(CompilerBase):
             if arch_c310:
                 asctile.passes.ascendc.add_insert_bufid_sync(pm)
                 asctile.passes.ascendc.add_insert_bias_bufid_sync(pm)
-                passes.common.add_canonicalizer(pm)
+                asctile.passes.common.add_canonicalizer(pm)
             else:
                 passes.ascendc.add_insert_que_sync(pm)
             passes.ascendc.add_unify_pipe(pm)
-            passes.common.add_canonicalizer(pm)
+            asctile.passes.common.add_canonicalizer(pm)
         asctile.passes.ascvf.add_inline_vf_group(pm)
         asctile.passes.ascvf2.add_wrap_vec_scope(pm)
         passes.ascendc.add_declare_py_struct(pm)
@@ -267,7 +257,7 @@ class Compiler(CompilerBase):
         passes.ascendc.add_legalize_kernel_args(pm, set_ffts_addr=not arch_c310)
         passes.ascendc.add_detect_kernel_type(pm)
         asctile.passes.ascendc.add_insert_init_dump(pm)
-        passes.common.add_canonicalizer(pm)
+        asctile.passes.common.add_canonicalizer(pm)
         passes.common.add_cse(pm)
         if self.options.verify_sync:
             passes.ascendc.add_verify_sync(pm)

@@ -330,3 +330,139 @@ def test_concat_l0c(require_c310):
     c2 = a2.to(torch.float32) @ b2.to(torch.float32)
     c_ref = torch.cat([c1, c2], dim=1)
     torch.testing.assert_close(c, c_ref, atol=1e-3, rtol=1e-3)
+
+
+@pytest.mark.parametrize("dtype", [torch.int16, torch.int32, torch.float16, torch.float32])
+def test_arange_default_step(require_c310, dtype: torch.dtype):
+    require_c310()
+    size = 64
+
+    @asctile.jit(always_compile=True)
+    def kernel(out_ptr, size: asctile.ConstExpr):
+        out_gm = asctile.global_tensor(out_ptr, [size])
+        tile = asctile.arange(size, dtype=out_gm.dtype)
+        asctile.copy_out(tile, out_gm, [0])
+
+    out = torch.zeros([size], dtype=dtype)
+    kernel[1](out, size)
+    expected = torch.arange(size, dtype=dtype)
+    assert_close(out, expected)
+
+
+@pytest.mark.parametrize("size", [1, 7, 11, 17, 64, 123, 130])
+def test_arange_sizes(require_c310, size: int):
+    require_c310()
+
+    @asctile.jit(always_compile=True)
+    def kernel(out_ptr, size: asctile.ConstExpr):
+        out_gm = asctile.global_tensor(out_ptr, [size])
+        tile = asctile.arange(size, dtype=asctile.float32)
+        asctile.copy_out(tile, out_gm, [0])
+
+    out = torch.zeros([size], dtype=torch.float32)
+    kernel[1](out, size)
+    expected = torch.arange(size, dtype=torch.float32)
+    assert_close(out, expected)
+
+
+def test_arange_negative_step(require_c310):
+    require_c310()
+    size = 4
+
+    @asctile.jit(always_compile=True)
+    def kernel(out_ptr, size: asctile.ConstExpr):
+        out_gm = asctile.global_tensor(out_ptr, [size])
+        tile = asctile.arange(size, 5, -2, dtype=asctile.int32)
+        asctile.copy_out(tile, out_gm, [0])
+
+    out = torch.zeros([size], dtype=torch.int32)
+    kernel[1](out, size)
+    expected = 5 + torch.arange(size, dtype=torch.int32) * -2
+    assert_close(out, expected)
+
+
+def test_arange_zero_step(require_c310):
+    require_c310()
+    size = 8
+
+    @asctile.jit(always_compile=True)
+    def kernel(out_ptr, size: asctile.ConstExpr):
+        out_gm = asctile.global_tensor(out_ptr, [size])
+        tile = asctile.arange(size, 7, 0, dtype=asctile.int32)
+        asctile.copy_out(tile, out_gm, [0])
+
+    out = torch.zeros([size], dtype=torch.int32)
+    kernel[1](out, size)
+    expected = torch.full([size], 7, dtype=torch.int32)
+    assert_close(out, expected)
+
+
+def test_arange_runtime_step(require_c310):
+    require_c310()
+    size = 8
+
+    @asctile.jit(always_compile=True)
+    def kernel(out_ptr, step, size: asctile.ConstExpr):
+        out_gm = asctile.global_tensor(out_ptr, [size])
+        tile = asctile.arange(size, 0, step, dtype=asctile.int32)
+        asctile.copy_out(tile, out_gm, [0])
+
+    out_pos = torch.zeros([size], dtype=torch.int32)
+    kernel[1](out_pos, 2, size)
+    assert_close(out_pos, 2 * torch.arange(size, dtype=torch.int32))
+
+    out_neg = torch.zeros([size], dtype=torch.int32)
+    kernel[1](out_neg, -2, size)
+    assert_close(out_neg, -2 * torch.arange(size, dtype=torch.int32))
+
+
+@pytest.mark.parametrize("size", [1, 7, 11, 17, 123, 130])
+def test_arange_unaligned_negative_step(require_c310, size: int):
+    require_c310()
+
+    @asctile.jit(always_compile=True)
+    def kernel(out_ptr, size: asctile.ConstExpr):
+        out_gm = asctile.global_tensor(out_ptr, [size])
+        tile = asctile.arange(size, 5, -2, dtype=asctile.int32)
+        asctile.copy_out(tile, out_gm, [0])
+
+    out = torch.zeros([size], dtype=torch.int32)
+    kernel[1](out, size)
+    expected = 5 + torch.arange(size, dtype=torch.int32) * -2
+    assert_close(out, expected)
+
+
+@pytest.mark.parametrize("size", [1, 7, 11, 17, 123, 130])
+def test_arange_unaligned_runtime_step(require_c310, size: int):
+    require_c310()
+
+    @asctile.jit(always_compile=True)
+    def kernel(out_ptr, step, size: asctile.ConstExpr):
+        out_gm = asctile.global_tensor(out_ptr, [size])
+        tile = asctile.arange(size, 0, step, dtype=asctile.int32)
+        asctile.copy_out(tile, out_gm, [0])
+
+    out_pos = torch.zeros([size], dtype=torch.int32)
+    kernel[1](out_pos, 2, size)
+    assert_close(out_pos, 2 * torch.arange(size, dtype=torch.int32))
+
+    out_neg = torch.zeros([size], dtype=torch.int32)
+    kernel[1](out_neg, -2, size)
+    assert_close(out_neg, -2 * torch.arange(size, dtype=torch.int32))
+
+
+def test_arange_int16_signed_minimum_boundary(require_c310):
+    # iota * step + start avoids negating step (which would be unrepresentable for INT16_MIN).
+    require_c310()
+    size = 2
+
+    @asctile.jit(always_compile=True)
+    def kernel(out_ptr, size: asctile.ConstExpr):
+        out_gm = asctile.global_tensor(out_ptr, [size])
+        tile = asctile.arange(size, 32767, -32768, dtype=asctile.int16)
+        asctile.copy_out(tile, out_gm, [0])
+
+    out = torch.zeros([size], dtype=torch.int16)
+    kernel[1](out, size)
+    expected = torch.tensor([32767, -1], dtype=torch.int16)
+    assert_close(out, expected)

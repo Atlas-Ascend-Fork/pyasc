@@ -16,6 +16,7 @@
 #include "ascir/Dialect/Asc/IR/Asc.h"
 #include "ascir/Dialect/EmitAsc/IR/EmitAsc.h"
 #include "ascir/Dialect/Utils/ConstantOpBuilder.h"
+#include "ascir/Support/MLIRCompat.h"
 
 #include "mlir/Dialect/Arith/Utils/Utils.h"
 #include "mlir/Dialect/Func/IR/FuncOps.h"
@@ -41,7 +42,7 @@ void processMask(func::FuncOp funcOp)
     for (OpT maskOp : maskVector) {
         RewritePatternSet patterns(funcOp.getContext());
         ascendc::populateLowerToL0Patterns(patterns);
-        (void)applyPatternsAndFoldGreedily(funcOp, std::move(patterns));
+        (void)ascir::applyPatternsAndFoldGreedily(funcOp, std::move(patterns));
         auto updateMask = [&](auto l0Op) {
             OpBuilder builder(l0Op);
             auto loc = l0Op.getLoc();

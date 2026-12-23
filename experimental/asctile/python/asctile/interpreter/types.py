@@ -53,6 +53,11 @@ numpy_to_dtype_map = MappingProxyType({np_dtype: name for name, np_dtype in dtyp
 def dtype_to_numpy(dtype: Union[DataType, str]) -> np.dtype:
     check_type("dtype", dtype, (DataType, str))
     name = dtype if isinstance(dtype, str) else dtype.name
+    canonical_names = {
+        "fp8_e4m3fn": "float8_e4m3fn",
+        "fp8_e5m2": "float8_e5m2",
+    }
+    name = canonical_names.get(name, name)
     if name in dtype_to_numpy_map:
         return dtype_to_numpy_map[name]
     raise ValueError(f"DataType '{name}' is not supported by the interpreter")
@@ -148,6 +153,7 @@ class LocalTensor:
 
     def __init__(self, data: np.ndarray):
         self.data = np.asarray(data)
+        self.scale = None
 
     @property
     def dtype(self) -> DataType:

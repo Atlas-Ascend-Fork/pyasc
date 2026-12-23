@@ -34,7 +34,7 @@ def constexpr_kernel(value: int, unroll_factor: asctile.ConstExpr):
 
 
 def test_autotuner_is_separate_from_jit_function_and_reuses_getitem():
-    jit_function = JITFunction(constexpr_kernel, reuse_alloc=1)
+    jit_function = JITFunction(constexpr_kernel, reuse_alloc=True)
     tuner = autotuner.Autotuner(jit_function, dict(unroll_factor=1))
 
     run = tuner[3]
@@ -62,8 +62,8 @@ def test_jit_function_exposes_constexpr_argument_names():
 
 
 def test_autotuner_cache_key_is_stable_and_input_sensitive():
-    jit_function = JITFunction(constexpr_kernel, reuse_alloc=1)
-    other_jit_function = JITFunction(constexpr_kernel, reuse_alloc=2)
+    jit_function = JITFunction(constexpr_kernel, static_alloc=True)
+    other_jit_function = JITFunction(constexpr_kernel, static_alloc=False)
     tuner = autotuner.Autotuner(jit_function, dict(unroll_factor=1))
     other_tuner = autotuner.Autotuner(other_jit_function, dict(unroll_factor=1))
 

@@ -31,6 +31,8 @@ func.func @translate_unary_l2(%arg0: i32, %arg1: !ascendc.local_tensor<1024xf32>
 // CHECK: ascendc.add_reg {{[^:]*}}: !ascendc.reg_tensor<f32>, !ascendc.reg_tensor<f32>, !ascendc.reg_tensor<f32>, !ascendc.mask_reg
 // CHECK: ascendc.and_reg {{[^:]*}}: !ascendc.reg_tensor<f32>, !ascendc.reg_tensor<f32>, !ascendc.reg_tensor<f32>, !ascendc.mask_reg
 // CHECK: ascendc.div_reg {{[^:]*}}: !ascendc.reg_tensor<f32>, !ascendc.reg_tensor<f32>, !ascendc.reg_tensor<f32>, !ascendc.mask_reg
+// CHECK: ascendc.fused_abs_sub_reg {{[^:]*}}: !ascendc.reg_tensor<f32>, !ascendc.reg_tensor<f32>, !ascendc.reg_tensor<f32>, !ascendc.mask_reg
+// CHECK: ascendc.fused_exp_sub_reg {{[^:]*}}: !ascendc.reg_tensor<f32>, !ascendc.reg_tensor<f32>, !ascendc.reg_tensor<f32>, !ascendc.mask_reg
 // CHECK: ascendc.sub_reg {{[^:]*}}: !ascendc.reg_tensor<f32>, !ascendc.reg_tensor<f32>, !ascendc.reg_tensor<f32>, !ascendc.mask_reg
 // CHECK: ascendc.max_reg {{[^:]*}}: !ascendc.reg_tensor<f32>, !ascendc.reg_tensor<f32>, !ascendc.reg_tensor<f32>, !ascendc.mask_reg
 // CHECK: ascendc.min_reg {{[^:]*}}: !ascendc.reg_tensor<f32>, !ascendc.reg_tensor<f32>, !ascendc.reg_tensor<f32>, !ascendc.mask_reg
@@ -43,6 +45,8 @@ func.func @translate_binary_l2(%arg0: i32, %arg1: !ascendc.local_tensor<1024xf32
     ascendc.add_l2 %arg1, %arg1, %arg1, %arg0 : !ascendc.local_tensor<1024xf32>, !ascendc.local_tensor<1024xf32>, !ascendc.local_tensor<1024xf32>, i32
     ascendc.and_l2 %arg1, %arg1, %arg1, %arg0 : !ascendc.local_tensor<1024xf32>, !ascendc.local_tensor<1024xf32>, !ascendc.local_tensor<1024xf32>, i32
     ascendc.div_l2 %arg1, %arg1, %arg1, %arg0 : !ascendc.local_tensor<1024xf32>, !ascendc.local_tensor<1024xf32>, !ascendc.local_tensor<1024xf32>, i32
+    ascendc.fused_abs_sub_l2 %arg1, %arg1, %arg1, %arg0 : !ascendc.local_tensor<1024xf32>, !ascendc.local_tensor<1024xf32>, !ascendc.local_tensor<1024xf32>, i32
+    ascendc.fused_exp_sub_l2 %arg1, %arg1, %arg1, %arg0 : !ascendc.local_tensor<1024xf32>, !ascendc.local_tensor<1024xf32>, !ascendc.local_tensor<1024xf32>, i32
     ascendc.sub_l2 %arg1, %arg1, %arg1, %arg0 : !ascendc.local_tensor<1024xf32>, !ascendc.local_tensor<1024xf32>, !ascendc.local_tensor<1024xf32>, i32
     ascendc.max_l2 %arg1, %arg1, %arg1, %arg0 : !ascendc.local_tensor<1024xf32>, !ascendc.local_tensor<1024xf32>, !ascendc.local_tensor<1024xf32>, i32
     ascendc.min_l2 %arg1, %arg1, %arg1, %arg0 : !ascendc.local_tensor<1024xf32>, !ascendc.local_tensor<1024xf32>, !ascendc.local_tensor<1024xf32>, i32
@@ -85,6 +89,31 @@ func.func @translate_mask_ops(%arg0: i64, %arg1: !ascendc.local_tensor<96xui8>, 
     ascendc.compare_scalar_l2 %arg1, %arg2, %arg3, %arg0 {asc.reuse_group = 0 : i64, cmpMode = 5 : i64} : !ascendc.local_tensor<96xui8>, !ascendc.local_tensor<768xf16>, f16, i64
     ascendc.select_l2 %arg2, %arg1, %arg2, %arg2, %arg0 {asc.reuse_group = 0 : i64, selMode = 2 : i32} : !ascendc.local_tensor<768xf16>, !ascendc.local_tensor<96xui8>, !ascendc.local_tensor<768xf16>, !ascendc.local_tensor<768xf16>, i64
   } {groupType = !ascendc.local_tensor<768xf16>}
+  return
+}
+
+// CHECK-LABEL: func.func @translate_select_2d
+// CHECK: %[[ONE_REPEAT:.*]] = arith.divsi %{{.*}}, %c2 : index
+// CHECK: emitasc.vf_for %c96 : index {
+// CHECK: bb0(%[[ROW:.*]]: index):
+// CHECK: %[[ELEM_MUL:.*]] = arith.muli %[[ROW]], %c16 : index
+// CHECK: %[[ELEM_OFF:.*]] = arith.addi %c0, %[[ELEM_MUL]] : index
+// CHECK: %[[MASK_MUL:.*]] = arith.muli %[[ROW]], %c2
+// CHECK: %[[MASK_OFF:.*]] = arith.addi %c0{{.*}}, %[[MASK_MUL]] : index
+// CHECK: emitasc.vf_for
+// CHECK: %[[ACT_CHUNK:.*]] = arith.muli %{{.*}}, %[[ONE_REPEAT]] : index
+// CHECK: %[[MASK_STRIDE:.*]] = arith.divsi %[[ONE_REPEAT]], %c8 : index
+// CHECK: %[[MASK_CHUNK:.*]] = arith.muli %{{.*}}, %[[MASK_STRIDE]] : index
+// CHECK: %[[ACT_OFF:.*]] = arith.addi %[[ELEM_OFF]], %[[ACT_CHUNK]] : index
+// CHECK: %[[SEL_OFF:.*]] = arith.addi %[[MASK_OFF]], %[[MASK_CHUNK]] : index
+// CHECK: ascvf.load %{{.*}}, %{{.*}}[%[[SEL_OFF]]]{{.*}} : !ascendc.mask_reg, <96x2xui8>, index, !ascendc.mask_reg
+// CHECK: ascvf.load %{{.*}}, %{{.*}}[%[[ACT_OFF]]]{{.*}} : !ascendc.reg_tensor<f16>, <96x16xf16>, index, !ascendc.mask_reg
+// CHECK: ascendc.select_reg
+// CHECK: ascvf.store %{{.*}}[%[[ACT_OFF]]]{{.*}} : <96x16xf16>, index, !ascendc.reg_tensor<f16>, !ascendc.mask_reg
+func.func @translate_select_2d(%c0: i32, %mask: !ascendc.local_tensor<96x2xui8>, %src: !ascendc.local_tensor<96x16xf16>) {
+  ascvf.vf_group outs(%mask, %src : !ascendc.local_tensor<96x2xui8>, !ascendc.local_tensor<96x16xf16>) ins(%src : !ascendc.local_tensor<96x16xf16>) {
+    ascendc.select_l2 %src, %mask, %src, %src, %c0 {asc.reuse_group = 0 : i64, selMode = 2 : i32} : !ascendc.local_tensor<96x16xf16>, !ascendc.local_tensor<96x2xui8>, !ascendc.local_tensor<96x16xf16>, !ascendc.local_tensor<96x16xf16>, i32
+  } {groupType = !ascendc.local_tensor<96x16xf16>}
   return
 }
 

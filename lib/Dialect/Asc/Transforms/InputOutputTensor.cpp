@@ -16,7 +16,6 @@
 #include "ascir/Dialect/Asc/Utils/Utils.h"
 #include "ascir/Dialect/Utils/ConstantOpBuilder.h"
 
-#include "mlir/Analysis/Liveness.h"
 #include "mlir/Dialect/Func/IR/FuncOps.h"
 #include "mlir/Dialect/SCF/IR/SCF.h"
 #include "mlir/IR/ValueRange.h"
@@ -73,14 +72,16 @@ void createDataCopyIfNeeded(scf::ForOp forOp)
     createResultDataCopy(forOp);
 
     auto isUBTensor = [](Value val) {
-        auto argPos = ascendc::TPosition::MAX;
-        if (auto tensor = val.getDefiningOp<ascendc::LocalTensorAutoOp>())
-            argPos = tensor.getPosition();
+        // Resolve through if_aiv/if_aic results, reinterpret_cast, subindex and outer loop iter args.
+        auto tensor = ascendc::getAllocationRoot(val);
+        if (!tensor)
+            return false;
+        auto argPos = tensor.getPosition();
         return argPos == ascendc::TPosition::VECCALC || argPos == ascendc::TPosition::VECIN ||
                argPos == ascendc::TPosition::VECOUT;
     };
 
-    Liveness liveness(forOp->template getParentOfType<func::FuncOp>());
+    DominanceInfo di(forOp->template getParentOfType<func::FuncOp>());
 
     SmallVector<OpOperand*, 4> operandsForCopy;
     for (auto& operand : forOp.getInitArgsMutable()) {
@@ -90,29 +91,33 @@ void createDataCopyIfNeeded(scf::ForOp forOp)
         // Iter args re-assignment at yield may be emitted into shallow copy of local tensor objects as well.
         // Make a deep copy of yielded arg buffer before yield if corresponding iter arg is used after yielded value
         // definition to prevent data corruption of iter arg buffer through writes into yielded buffer.
-        BlockArgument blockIterArg = forOp.getTiedLoopRegionIterArg(&operand);
-        OpOperand* yieldOperand = forOp.getTiedLoopYieldedValue(blockIterArg);
-        Operation* yieldValDefOp = yieldOperand->get().getDefiningOp();
-        if (auto aivOp = dyn_cast_if_present<ascendc::IfAIVOp>(yieldValDefOp)) {
-            int resIdx = 0;
-            for (auto aivOpRes : aivOp->getResults()) {
-                if (aivOpRes == yieldOperand->get())
+        BlockArgument iterArg = forOp.getTiedLoopRegionIterArg(&operand);
+        OpOperand* yieldOperand = forOp.getTiedLoopYieldedValue(iterArg);
+        auto yieldTensorDefOp = ascendc::getAllocationRoot(yieldOperand->get());
+        assert(yieldTensorDefOp);
+        SmallVector<Operation*, 4> tensorWriteOps;
+        for (Operation* yieldValUser : yieldTensorDefOp->getUsers())
+            if (isWriteToAllocation(yieldValUser, yieldTensorDefOp))
+                tensorWriteOps.push_back(yieldValUser);
+        bool needCopy = false;
+        for (auto* tensorWriteOp : tensorWriteOps) {
+            for (Operation* tensorReadOp : iterArg.getUsers()) {
+                if (tensorWriteOp != tensorReadOp && ascendc::opPrecedes(tensorWriteOp, tensorReadOp, di)) {
+                    needCopy = true;
                     break;
-                resIdx++;
+                }
             }
-            Operation* aivYieldOp = aivOp.getRegion().front().getTerminator();
-            yieldOperand = &aivYieldOp->getOpOperand(resIdx);
+            if (needCopy) {
+                operandsForCopy.push_back(yieldOperand);
+                break;
+            }
         }
-        if (auto yieldOperandDefOp = ascendc::getAllocationRoot(yieldOperand->get()))
-            for (Operation* user : yieldOperand->get().getUsers())
-                if (isWriteToAllocation(user, yieldOperandDefOp) && !liveness.isDeadAfter(blockIterArg, user))
-                    operandsForCopy.push_back(yieldOperand);
     }
 
     for (auto* operand : operandsForCopy) {
         Operation* user = operand->getOwner();
         Location loc = user->getLoc();
-        OpBuilder builder(user);
+        OpBuilder builder(forOp.getBody()->getTerminator());
         ascir::ConstantOpBuilder consts(builder);
         auto type = cast<ascendc::BaseTensorType>(operand->get().getType());
         Value dst = ascir::createOp<TensorOp>(builder, loc, type, /*input*/ false, /*output*/ false, ValueRange{});

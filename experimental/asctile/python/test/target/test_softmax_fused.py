@@ -13,7 +13,7 @@ import torch
 from .helpers import parametrize_is_static
 
 
-@asctile.jit(reuse_alloc=2)
+@asctile.jit(reuse_alloc=True)
 def softmax_fused(input_ptr: asctile.GlobalAddress, output_ptr: asctile.GlobalAddress,
                   input_num_rows: asctile.ConstExpr, input_num_cols: asctile.ConstExpr, tile_shape: asctile.ConstExpr,
                   rows_per_core: asctile.ConstExpr, unroll_factor: asctile.ConstExpr):
@@ -39,7 +39,7 @@ def softmax_fused(input_ptr: asctile.GlobalAddress, output_ptr: asctile.GlobalAd
         asctile.copy_out(out, out_gm, [row_start_offset, 0], real_shape=[real_rows, input_num_cols])
 
 
-@asctile.jit(reuse_alloc=2)
+@asctile.jit(reuse_alloc=True)
 def softmax_small_row(input_ptr: asctile.GlobalAddress, output_ptr: asctile.GlobalAddress, input_num_rows,
                       input_num_cols, tile_shape: asctile.ConstExpr, ub_loop, unroll_factor: asctile.ConstExpr):
     in_gm = asctile.global_tensor(input_ptr, [input_num_rows, input_num_cols])

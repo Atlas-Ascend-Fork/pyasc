@@ -70,6 +70,42 @@ def test_abs(jit_test, mock_launch, zero_tile):
     assert mock_launch.call_count == 1
 
 
+def test_abs_operator(jit_test, mock_launch, zero_tile):
+
+    @jit_test
+    def kernel():
+        x = zero_tile([128], asctile.float32)
+        result = abs(x)
+        asctile.static_assert(result.shape == (128, ))
+
+    kernel[1]()
+    assert mock_launch.call_count == 1
+
+
+def test_rmatmul(jit_test, mock_launch, zero_tile):
+
+    @jit_test
+    def kernel():
+        x = zero_tile([128, 256], asctile.float32, asctile.TensorLocation.L0A)
+        y = zero_tile([64, 128], asctile.float32, asctile.TensorLocation.L0B)
+        result = x.__rmatmul__(y)
+        asctile.static_assert(result.shape == (64, 256))
+
+    kernel[1]()
+    assert mock_launch.call_count == 1
+
+
+def test_to_same_location(jit_test, mock_launch, zero_tile):
+
+    @jit_test
+    def kernel():
+        x = zero_tile([128], asctile.float32)
+        x.to(asctile.TensorLocation.UB)
+
+    kernel[1]()
+    assert mock_launch.call_count == 1
+
+
 def test_ceildiv(jit_test, mock_launch):
 
     @jit_test

@@ -13,7 +13,7 @@ import torch
 from .helpers import parametrize_is_static
 
 
-@asctile.jit(reuse_alloc=2)
+@asctile.jit(reuse_alloc=True)
 def rms_norm_kernel(x_ptr: asctile.GlobalAddress, gamma_ptr: asctile.GlobalAddress, y_ptr: asctile.GlobalAddress,
                     num_row, num_col, num_col_align, block_factor, col_flod_factor, ub_factor, epsilon, avg_factor,
                     last_block_factor):

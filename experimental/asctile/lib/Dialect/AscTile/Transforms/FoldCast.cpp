@@ -11,6 +11,8 @@
 #include "asctile/Dialect/AscTile/IR/AscTile.h"
 #include "asctile/Dialect/AscTile/Transforms/Passes.h"
 
+#include "ascir/Support/MLIRCompat.h"
+
 #include "mlir/Dialect/Func/IR/FuncOps.h"
 #include "mlir/IR/TypeUtilities.h"
 #include "mlir/Transforms/GreedyPatternRewriteDriver.h"
@@ -101,7 +103,7 @@ struct FoldCastPass : public asctile::impl::FoldCastBase<FoldCastPass> {
         MLIRContext* context = &getContext();
         RewritePatternSet patterns(context);
         patterns.insert<FoldCastPattern>(context);
-        if (applyPatternsAndFoldGreedily(funcOp, std::move(patterns)).failed()) {
+        if (ascir::applyPatternsAndFoldGreedily(funcOp, std::move(patterns)).failed()) {
             signalPassFailure();
             return;
         }

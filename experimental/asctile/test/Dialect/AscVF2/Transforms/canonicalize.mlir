@@ -69,3 +69,11 @@ func.func @fold_to_buffer_to_tensor(%arg0: tensor<4xf32, #asctile.local<UB>>) ->
   %tensor = ascvf2.to_tensor %buffer : memref<4xf32, 26> to tensor<4xf32, #asctile.local<UB>>
   return %tensor : tensor<4xf32, #asctile.local<UB>>
 }
+
+// CHECK-LABEL: func.func @fold_same_type_cast(%arg0: vector<64xf16>) -> vector<64xf16> {
+// CHECK-NOT: ascvf2.cast
+// CHECK: return %arg0 : vector<64xf16>
+func.func @fold_same_type_cast(%arg0: vector<64xf16>) -> vector<64xf16> {
+  %0 = ascvf2.cast <noround> %arg0 : vector<64xf16> to vector<64xf16>
+  return %0 : vector<64xf16>
+}

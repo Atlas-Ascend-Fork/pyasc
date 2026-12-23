@@ -11,6 +11,7 @@
 #include "asctile/Conversion/LowerToAsc/Passes.h"
 
 #include "ascir/Dialect/Asc/IR/Asc.h"
+#include "ascir/Support/MLIRCompat.h"
 
 #include "mlir/Dialect/Func/IR/FuncOps.h"
 #include "mlir/Pass/Pass.h"
@@ -28,84 +29,50 @@ using namespace mlir::asclower;
 
 namespace {
 
-std::optional<std::pair<Value, Value>> unpack(Operation* op)
-{
-    if (op == nullptr || !isa<UnrealizedConversionCastOp>(op))
-        return std::nullopt;
-    if (op->getNumOperands() != 1 || op->getNumResults() != 1)
-        return std::nullopt;
-    return std::make_pair(op->getOperand(0), op->getResult(0));
-}
-
-int64_t sizeInMemory(ascendc::LocalTensorType tensor)
-{
-    if (!tensor.hasStaticShape())
-        return ShapedType::kDynamic;
-    return tensor.getNumElements() * tensor.getElementType().getIntOrFloatBitWidth();
-}
-
-bool similarTensorTypes(Type t1, Type t2)
-{
-    auto tensor1 = dyn_cast<ascendc::LocalTensorType>(t1);
-    auto tensor2 = dyn_cast<ascendc::LocalTensorType>(t2);
-    return tensor1 && tensor2 && sizeInMemory(tensor1) == sizeInMemory(tensor2);
-}
-
-// Rewrites cast(cast(si -> x) -> ui) with cast(si -> ui)
-// (x is generic shaped type; si and ui are either identical types or integer
-// tensor types, which may or may not have different signedness)
-struct RewriteReinterpretCast : public OpRewritePattern<UnrealizedConversionCastOp> {
-    using OpRewritePattern::OpRewritePattern;
-
-    LogicalResult matchAndRewrite(UnrealizedConversionCastOp op, PatternRewriter& rewriter) const override
-    {
-        if (auto unpacked0 = unpack(op)) {
-            auto [src0, dst0] = *unpacked0;
-            if (similarTensorTypes(dst0.getType(), src0.getType())) {
-                rewriter.replaceOpWithNewOp<ascendc::LocalTensorReinterpretCastOp>(op, dst0.getType(), src0);
-                return success();
-            }
-            if (auto unpacked1 = unpack(src0.getDefiningOp())) {
-                auto [src1, dst1] = *unpacked1;
-                if (similarTensorTypes(dst0.getType(), src1.getType())) {
-                    rewriter.replaceOpWithNewOp<ascendc::LocalTensorReinterpretCastOp>(op, dst0.getType(), src1);
-                    return success();
-                }
-            }
-        }
-        return failure();
-    };
-};
-
-// Folds cast(cast(x -> y) -> x) and cast(cast(cast(x -> y) -> z) -> x) into x
 struct FoldCastChain : public OpRewritePattern<UnrealizedConversionCastOp> {
     using OpRewritePattern::OpRewritePattern;
 
+    static Value riseToCast(Value value)
+    {
+        Operation* op = value.getDefiningOp();
+        if (!isa_and_present<UnrealizedConversionCastOp, ascendc::LocalTensorReinterpretCastOp>(op))
+            return {};
+        if (op->getNumOperands() != 1 || op->getNumResults() != 1)
+            return {};
+        return op->getOperand(0);
+    }
+
     LogicalResult matchAndRewrite(UnrealizedConversionCastOp op, PatternRewriter& rewriter) const override
     {
-        if (auto unpacked0 = unpack(op)) {
-            auto [src0, dst0] = *unpacked0;
-            if (dst0.getType() == src0.getType()) {
-                rewriter.replaceOp(op, src0);
-                return success();
-            }
-            if (auto unpacked1 = unpack(src0.getDefiningOp())) {
-                auto [src1, dst1] = *unpacked1;
-                if (dst0.getType() == src1.getType()) {
-                    rewriter.replaceOp(op, src1);
-                    return success();
-                }
-                if (auto unpacked2 = unpack(src1.getDefiningOp())) {
-                    auto [src2, dst2] = *unpacked2;
-                    if (dst0.getType() == src2.getType()) {
-                        rewriter.replaceOp(op, src2);
-                        return success();
-                    }
-                }
-            }
+        if (op->getNumOperands() != 1 || op->getNumResults() != 1)
+            return failure();
+        Value input = op.getOperand(0);
+        while (auto operand = riseToCast(input)) {
+            input = operand;
         }
-        return failure();
-    };
+        if (input == op.getOperand(0))
+            return failure();
+        rewriter.replaceOpWithNewOp<UnrealizedConversionCastOp>(op, op.getType(0), input);
+        return success();
+    }
+};
+
+struct RealizeReinterpretCast : public OpRewritePattern<UnrealizedConversionCastOp> {
+    using OpRewritePattern::OpRewritePattern;
+
+    LogicalResult matchAndRewrite(UnrealizedConversionCastOp op, PatternRewriter& rewriter) const override
+    {
+        if (op->getNumOperands() != 1 || op->getNumResults() != 1)
+            return failure();
+        Value input = op.getOperand(0);
+        if (isa_and_present<UnrealizedConversionCastOp, ascendc::LocalTensorReinterpretCastOp>(input.getDefiningOp()))
+            return failure(); // handle in FoldCastChain
+        Type result = op.getType(0);
+        if (!isa<ascendc::LocalTensorType>(input.getType()) || !isa<ascendc::LocalTensorType>(result))
+            return failure();
+        rewriter.replaceOpWithNewOp<ascendc::LocalTensorReinterpretCastOp>(op, result, input);
+        return success();
+    }
 };
 
 struct RealizeConversionCastPass : public asclower::impl::RealizeConversionCastBase<RealizeConversionCastPass> {
@@ -114,8 +81,8 @@ struct RealizeConversionCastPass : public asclower::impl::RealizeConversionCastB
         func::FuncOp funcOp = getOperation();
         MLIRContext* context = &getContext();
         RewritePatternSet patterns(context);
-        patterns.insert<RewriteReinterpretCast, FoldCastChain>(context);
-        if (applyPatternsAndFoldGreedily(funcOp, std::move(patterns)).failed())
+        patterns.insert<FoldCastChain, RealizeReinterpretCast>(context);
+        if (ascir::applyPatternsAndFoldGreedily(funcOp, std::move(patterns)).failed())
             signalPassFailure();
     }
 };

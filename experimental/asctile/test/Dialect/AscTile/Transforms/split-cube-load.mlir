@@ -58,3 +58,38 @@ func.func @mark_matrix_a(%arg0: tensor<64x128xf16, #asctile.global>, %arg1: tens
   asctile.matmul_acc %acc, %0, %arg1 : tensor<8x8xf32, #asctile.local<L0C>>, tensor<64x64xf16, #asctile.local<L0A>>, tensor<16x8xf16, #asctile.local<L0B>>
   return %acc : tensor<8x8xf32, #asctile.local<L0C>>
 }
+
+// CHECK-LABEL: func.func @loop_carried_l1_to_l0a(
+// CHECK-SAME: %[[TENSOR:.*]]: tensor<64x128xf16, #asctile.global>
+// CHECK: %[[INIT:.*]] = asctile.load %[[TENSOR]][%c0_i32, %c0_i32], %cst {asctile.is_matrix_a} : tensor<64x128xf16, #asctile.global>, tensor<64x64xf16, #asctile.local<L1>>
+// CHECK: scf.for
+// CHECK: %[[NEW:.*]] = asctile.load %[[TENSOR]][%c0_i32, %c0_i32], %cst {asctile.is_matrix_a} : tensor<64x128xf16, #asctile.global>, tensor<64x64xf16, #asctile.local<L1>>
+// CHECK: scf.yield %[[NEW]] : tensor<64x64xf16, #asctile.local<L1>>
+func.func @loop_carried_l1_to_l0a(%arg0: tensor<64x128xf16, #asctile.global>, %lb: index, %ub: index,
+                                  %step: index) -> tensor<64x64xf16, #asctile.local<L1>> {
+  %c0 = arith.constant 0 : i32
+  %cst = arith.constant 0.000000e+00 : f16
+  %init = asctile.load %arg0[%c0, %c0], %cst : tensor<64x128xf16, #asctile.global>, tensor<64x64xf16, #asctile.local<L1>>
+  %0 = scf.for %iv = %lb to %ub step %step iter_args(%k = %init) -> tensor<64x64xf16, #asctile.local<L1>> {
+    %l0a = asctile.copy %k[%c0, %c0] : tensor<64x64xf16, #asctile.local<L1>>, tensor<64x64xf16, #asctile.local<L0A>>
+    %new = asctile.load %arg0[%c0, %c0], %cst : tensor<64x128xf16, #asctile.global>, tensor<64x64xf16, #asctile.local<L1>>
+    scf.yield %new : tensor<64x64xf16, #asctile.local<L1>>
+  }
+  return %0 : tensor<64x64xf16, #asctile.local<L1>>
+}
+
+// CHECK-LABEL: func.func @loop_carried_l1_to_l0b(
+// CHECK-NOT: asctile.is_matrix_a
+// CHECK: return %{{.*}} : tensor<64x64xf16, #asctile.local<L1>>
+func.func @loop_carried_l1_to_l0b(%arg0: tensor<64x128xf16, #asctile.global>, %lb: index, %ub: index,
+                                  %step: index) -> tensor<64x64xf16, #asctile.local<L1>> {
+  %c0 = arith.constant 0 : i32
+  %cst = arith.constant 0.000000e+00 : f16
+  %init = asctile.load %arg0[%c0, %c0], %cst : tensor<64x128xf16, #asctile.global>, tensor<64x64xf16, #asctile.local<L1>>
+  %0 = scf.for %iv = %lb to %ub step %step iter_args(%k = %init) -> tensor<64x64xf16, #asctile.local<L1>> {
+    %l0b = asctile.copy %k[%c0, %c0] : tensor<64x64xf16, #asctile.local<L1>>, tensor<64x64xf16, #asctile.local<L0B>>
+    %new = asctile.load %arg0[%c0, %c0], %cst : tensor<64x128xf16, #asctile.global>, tensor<64x64xf16, #asctile.local<L1>>
+    scf.yield %new : tensor<64x64xf16, #asctile.local<L1>>
+  }
+  return %0 : tensor<64x64xf16, #asctile.local<L1>>
+}

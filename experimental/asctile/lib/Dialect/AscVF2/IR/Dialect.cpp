@@ -8,6 +8,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
+#include "asctile/Dialect/AscTile/IR/AscTile.h"
 #include "asctile/Dialect/AscVF2/IR/AscVF2.h"
 #include "asctile/Dialect/AscendC/IR/Interfaces.h"
 
@@ -77,26 +78,16 @@ struct VFGroupDstModel : public ascendc::OpWithDst::ExternalModel<VFGroupDstMode
     }
 };
 
-#if LLVM_VERSION_MAJOR >= 22
-// vector.mask now verifies the nested operation's mask interface. The VF2
-// elementwise lowerings use one mask bit per result lane.
 template <typename OpT>
 struct MaskableElementwiseModel
     : public vector::MaskableOpInterface::ExternalModel<MaskableElementwiseModel<OpT>, OpT> {
-    // ConvertBinaryOp preserves inactive accumulator lanes in reductions.
-    bool supportsPassthru(Operation* op) const
-    {
-        return op->getNumOperands() == 2 && op->getOperand(1).getType() == op->getResult(0).getType();
-    }
-
     Type getExpectedMaskType(Operation* op) const
     {
-        auto result = dyn_cast<VectorType>(op->getResult(0).getType());
-        if (!result) {
-            return {};
-        }
-        return result.clone(IntegerType::get(op->getContext(), 1));
+        auto vectorType = cast<VectorType>(op->getResult(0).getType());
+        return VectorType::get(vectorType.getShape(), Builder(op->getContext()).getI1Type());
     }
+
+    bool supportsPassthru(Operation*) const { return true; }
 };
 
 template <typename... Ops>
@@ -104,7 +95,6 @@ void attachMaskableElementwiseModels(MLIRContext* context)
 {
     (Ops::template attachInterface<MaskableElementwiseModel<Ops>>(*context), ...);
 }
-#endif
 
 } // namespace
 
@@ -114,13 +104,12 @@ void ascvf2::registerExternalModels(DialectRegistry& registry)
         ascvf2::VFGroupOp::attachInterface<VFGroupSrcModel>(*context);
         ascvf2::VFGroupOp::attachInterface<VFGroupDstModel>(*context);
         ascvf2::VFGroupOp::attachInterface<VFGroupReusableSrcModel>(*context);
-#if LLVM_VERSION_MAJOR >= 22
+        // TODO: Declare common interface in TableGen
         attachMaskableElementwiseModels<
             ascvf2::AddSOp, ascvf2::SubSOp, ascvf2::MulSOp, ascvf2::DivSOp, ascvf2::MinSOp, ascvf2::MaxSOp,
-            ascvf2::ShLSOp, ascvf2::ShRSOp, ascvf2::LeakyReluOp, ascvf2::ReluOp, ascvf2::NotOp>(context);
-#endif
+            ascvf2::ShLSOp, ascvf2::ShRSOp, ascvf2::LeakyReluOp, ascvf2::ReluOp, ascvf2::NotOp, ascvf2::CastOp,
+            ascvf2::ArangeOp, ascvf2::ReduceOp, ascvf2::FusedAbsSubOp, ascvf2::FusedExpSubOp>(context);
     });
-#if LLVM_VERSION_MAJOR >= 22
     registry.addExtension(+[](MLIRContext* context, arith::ArithDialect*) {
         attachMaskableElementwiseModels<
             arith::AddFOp, arith::AddIOp, arith::SubFOp, arith::SubIOp, arith::MulFOp, arith::MulIOp, arith::DivFOp,
@@ -130,5 +119,4 @@ void ascvf2::registerExternalModels(DialectRegistry& registry)
     registry.addExtension(+[](MLIRContext* context, math::MathDialect*) {
         attachMaskableElementwiseModels<math::AbsFOp, math::AbsIOp, math::ExpOp, math::LogOp, math::SqrtOp>(context);
     });
-#endif
 }

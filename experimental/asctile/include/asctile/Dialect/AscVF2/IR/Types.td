@@ -22,13 +22,12 @@ class AscVF2_Type<string name, string typeMnemonic, list<Trait> traits = []>
   let mnemonic = typeMnemonic;
 }
 
-def AscVF2_UBLocalTensor : Type<
-  And<[
+def AscVF2_UBLocalTensor : Type<And<[
     CPred<"::llvm::isa<::mlir::asctile::LocalTensorType>($_self)">,
     CPred<"::llvm::cast<::mlir::asctile::LocalTensorType>($_self).getLoc() == ::mlir::asctile::TensorLocation::UB">,
-    CPred<"::llvm::cast<::mlir::asctile::LocalTensorType>($_self).hasStaticShape()">
-  ]>,
-  "static UB local tensor",
-  "::mlir::asctile::LocalTensorType">;
+  ]>, "UB local tensor", "::mlir::asctile::LocalTensorType">;
+
+def AscendC_MaskReg : Type<CPred<"::llvm::isa<::mlir::ascendc::MaskRegType>($_self)">, "mask register",
+  "::mlir::ascendc::MaskRegType">;
 
 #endif // ASCVF2_TYPES_TD

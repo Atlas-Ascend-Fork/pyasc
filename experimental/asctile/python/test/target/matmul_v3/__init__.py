@@ -24,7 +24,7 @@ class Transpose(IntEnum):
     L0 = 2
 
 
-@asctile.jit(reuse_alloc=2)
+@asctile.jit(reuse_alloc=True)
 def matmul_v3_kernel(a_ptr: asctile.GlobalAddress, b_ptr: asctile.GlobalAddress, c_ptr: asctile.GlobalAddress,
                      bias_ptr: asctile.GlobalAddress, m, n, k, m_L1: asctile.ConstExpr, n_L1: asctile.ConstExpr,
                      k_L1: asctile.ConstExpr, base_m: asctile.ConstExpr, base_n: asctile.ConstExpr,

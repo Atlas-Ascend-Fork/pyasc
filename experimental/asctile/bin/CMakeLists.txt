@@ -23,12 +23,15 @@ target_link_libraries(${TARGET_NAME} PRIVATE
   ${conversion_libs}
   ${extension_libs}
 
+  AscBufDialect
   AscTileDialect
   AscVFDialect
   AscVF2Dialect
 
   MLIRIR
   MLIRLspServerLib
+  MLIRRegisterAllDialects
+  MLIRRegisterAllExtensions
   MLIRAsc
   MLIREmitAsc
 )
@@ -61,6 +64,8 @@ target_link_libraries(${TARGET_NAME} PRIVATE
   MLIROptLib
   MLIRParser
   MLIRPass
+  MLIRRegisterAllDialects
+  MLIRRegisterAllExtensions
   MLIRTransforms
   MLIRTransformUtils
   MLIRSupport
@@ -70,7 +75,9 @@ target_link_libraries(${TARGET_NAME} PRIVATE
   MLIREmitAsc
   MLIRMlirOptMain
 
+  AscBufTransforms
   AscTileAscendCTransforms
+  AscBufToAscendC
   AscTileLowerToAsc
   AscTileTransforms
   AscVFTransforms

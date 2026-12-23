@@ -14,7 +14,7 @@ import torch.nn.functional as F
 from .helpers import parametrize_is_static
 
 
-@asctile.jit(reuse_alloc=2, vf_fusion=True)
+@asctile.jit(reuse_alloc=True, vf_fusion=True)
 def layer_norm_batch(x_ptr: asctile.GlobalAddress, gamma_ptr: asctile.GlobalAddress, beta_ptr: asctile.GlobalAddress,
                      y_ptr: asctile.GlobalAddress, unroll_factor: asctile.ConstExpr[int], l2_cache: asctile.ConstExpr,
                      a, a_block_factor, a_ub_factor, r, r_align, former_block_ub_loops, tail_block_ub_loops, epsilon):

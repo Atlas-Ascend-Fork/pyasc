@@ -69,6 +69,7 @@ from .language.binary_ops import (
     bitwise_and,
     bitwise_or,
     bitwise_xor,
+    bind_scale,
     div,
     equal,
     greater,
@@ -87,6 +88,7 @@ from .language.binary_ops import (
     sub,
 )
 from .language.creation_ops import (
+    arange,
     cast,
     concat,
     full,
@@ -107,10 +109,10 @@ from .language.memory_ops import (
     copy_in,
     copy_out,
     gather,
-    reindex,
     scatter,
 )
 from .language.low_level_ops import (
+    buffer,
     empty,
     empty_like,
     from_asc,
@@ -161,6 +163,7 @@ from .language.unary_ops import (
 )
 from .language.indexing_ops import (
     mask,
+    reindex,
     where,
 )
 from .language.reduction_ops import (
@@ -194,6 +197,7 @@ __all__ += [
     "atomic_min",
     # .language.binary_ops
     "add",
+    "bind_scale",
     "bitwise_and",
     "bitwise_or",
     "bitwise_xor",
@@ -214,6 +218,7 @@ __all__ += [
     "right_shift",
     "sub",
     # .language.creation_ops
+    "arange",
     "cast",
     "concat",
     "full",
@@ -232,9 +237,9 @@ __all__ += [
     "copy_in",
     "copy_out",
     "gather",
-    "reindex",
     "scatter",
     # .language.low_level_ops
+    "buffer",
     "empty",
     "empty_like",
     "from_asc",
@@ -281,6 +286,7 @@ __all__ += [
     "tanh",
     # .language.indexing_ops
     "mask",
+    "reindex",
     "where",
     # .language.reduction_ops
     "reduce_sum",

@@ -231,7 +231,7 @@ def autotune(*configs: Config, cls: Type[Autotuner] = Autotuner, **kwargs):
     Examples:
         Declare the auto-tunable kernel with two tile sizes and compile options, then launch it with 8 blocks: ::
 
-            @asctile.autotune(dict(tile_size=64, reuse_alloc=0), dict(tile_size=128, reuse_alloc=2))
+            @asctile.autotune(dict(tile_size=64, reuse_alloc=False), dict(tile_size=128, reuse_alloc=True))
             @asctile.jit
             def add_kernel(x_ptr, y_ptr, out_ptr, size: int, tile_size: asc.ConstExpr[int]):
                 ...

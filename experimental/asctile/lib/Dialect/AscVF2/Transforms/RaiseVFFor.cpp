@@ -11,6 +11,7 @@
 #include "asctile/Dialect/AscVF2/IR/AscVF2.h"
 #include "asctile/Dialect/AscVF2/Transforms/Passes.h"
 
+#include "ascir/Dialect/Asc/IR/Asc.h"
 #include "ascir/Dialect/EmitAsc/IR/EmitAsc.h"
 
 #include "mlir/Dialect/Func/IR/FuncOps.h"
@@ -30,20 +31,25 @@ namespace {
 
 bool isEligibleLoop(scf::ForOp loop)
 {
-    return loop.getNumResults() == 0 && loop->getParentOfType<ascvf2::VFGroupOp>() &&
-           matchPattern(loop.getLowerBound(), m_Zero()) && matchPattern(loop.getStep(), m_One());
+    return loop->getParentOfType<ascvf2::VFGroupOp>() && matchPattern(loop.getLowerBound(), m_Zero()) &&
+           matchPattern(loop.getStep(), m_One()) &&
+           llvm::all_of(loop.getRegionIterArgs(), [](Value arg) { return isa<ascendc::RegTensorType>(arg.getType()); });
 }
 
 void raiseLoop(scf::ForOp loop)
 {
     OpBuilder builder(loop);
-    auto vfLoop = builder.create<emitasc::VFForOp>(loop.getLoc(), loop.getUpperBound());
+    auto vfLoop = builder.create<emitasc::VFForOp>(loop.getLoc(), loop.getUpperBound(), loop.getInitArgs());
+    loop.getResults().replaceAllUsesWith(vfLoop.getResults());
     loop.getInductionVar().replaceAllUsesWith(vfLoop.getInductionVar());
+    for (auto [iterArg, vfArg] : llvm::zip_equal(loop.getRegionIterArgs(), vfLoop.getRegionIterArgs()))
+        iterArg.replaceAllUsesWith(vfArg);
 
     Block* vfBody = vfLoop.getBody();
     Operation* vfYield = vfBody->getTerminator();
     Operation* scfYield = loop.getBody()->getTerminator();
     vfBody->getOperations().splice(vfYield->getIterator(), loop.getBody()->getOperations());
+    vfYield->setOperands(scfYield->getOperands());
     scfYield->erase();
     loop->erase();
 }

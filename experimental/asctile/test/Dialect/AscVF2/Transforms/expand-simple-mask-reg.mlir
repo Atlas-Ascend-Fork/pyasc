@@ -22,18 +22,18 @@
 // CHECK: ascendc.add_reg {{.*}}, %5
 // CHECK-NOT: ascvf2.simple_mask_reg
 func.func @expand_static_and_dynamic_masks(%arg0: !ascendc.reg_tensor<f32>, %arg1: !ascendc.reg_tensor<f32>, %arg2: index) attributes {ascvf2.vector_func} {
-  %mask64 = ascvf2.simple_mask_reg f32 static 64 : !ascendc.mask_reg
-  %mask32 = ascvf2.simple_mask_reg f32 static 32 : !ascendc.mask_reg
-  %mask5 = ascvf2.simple_mask_reg f32 static 5 : !ascendc.mask_reg
-  %dynamic = ascvf2.simple_mask_reg f32 dynamic %arg2 : !ascendc.mask_reg
+  %mask64 = ascvf2.simple_mask_reg static 64 : !ascendc.mask_reg<f32>
+  %mask32 = ascvf2.simple_mask_reg static 32 : !ascendc.mask_reg<f32>
+  %mask5 = ascvf2.simple_mask_reg static 5 : !ascendc.mask_reg<f32>
+  %dynamic = ascvf2.simple_mask_reg dynamic %arg2 : !ascendc.mask_reg<f32>
   %dst64 = ascendc.reg_tensor : <f32>
   %dst32 = ascendc.reg_tensor : <f32>
   %dst5 = ascendc.reg_tensor : <f32>
   %dynamicDst = ascendc.reg_tensor : <f32>
-  ascendc.add_reg %dst64, %arg0, %arg1, %mask64 : !ascendc.reg_tensor<f32>, !ascendc.reg_tensor<f32>, !ascendc.reg_tensor<f32>, !ascendc.mask_reg
-  ascendc.add_reg %dst32, %arg0, %arg1, %mask32 : !ascendc.reg_tensor<f32>, !ascendc.reg_tensor<f32>, !ascendc.reg_tensor<f32>, !ascendc.mask_reg
-  ascendc.add_reg %dst5, %arg0, %arg1, %mask5 : !ascendc.reg_tensor<f32>, !ascendc.reg_tensor<f32>, !ascendc.reg_tensor<f32>, !ascendc.mask_reg
-  ascendc.add_reg %dynamicDst, %arg0, %arg1, %dynamic : !ascendc.reg_tensor<f32>, !ascendc.reg_tensor<f32>, !ascendc.reg_tensor<f32>, !ascendc.mask_reg
+  ascendc.add_reg %dst64, %arg0, %arg1, %mask64 : !ascendc.reg_tensor<f32>, !ascendc.reg_tensor<f32>, !ascendc.reg_tensor<f32>, !ascendc.mask_reg<f32>
+  ascendc.add_reg %dst32, %arg0, %arg1, %mask32 : !ascendc.reg_tensor<f32>, !ascendc.reg_tensor<f32>, !ascendc.reg_tensor<f32>, !ascendc.mask_reg<f32>
+  ascendc.add_reg %dst5, %arg0, %arg1, %mask5 : !ascendc.reg_tensor<f32>, !ascendc.reg_tensor<f32>, !ascendc.reg_tensor<f32>, !ascendc.mask_reg<f32>
+  ascendc.add_reg %dynamicDst, %arg0, %arg1, %dynamic : !ascendc.reg_tensor<f32>, !ascendc.reg_tensor<f32>, !ascendc.reg_tensor<f32>, !ascendc.mask_reg<f32>
   return
 }
 
@@ -41,8 +41,8 @@ func.func @expand_static_and_dynamic_masks(%arg0: !ascendc.reg_tensor<f32>, %arg
 // CHECK: ascvf2.simple_mask_reg
 // CHECK: ascendc.add_reg
 func.func @skip_unmarked_function(%arg0: !ascendc.reg_tensor<f32>, %arg1: index) {
-  %mask = ascvf2.simple_mask_reg f32 dynamic %arg1 : !ascendc.mask_reg
+  %mask = ascvf2.simple_mask_reg dynamic %arg1 : !ascendc.mask_reg<f32>
   %dst = ascendc.reg_tensor : <f32>
-  ascendc.add_reg %dst, %arg0, %arg0, %mask : !ascendc.reg_tensor<f32>, !ascendc.reg_tensor<f32>, !ascendc.reg_tensor<f32>, !ascendc.mask_reg
+  ascendc.add_reg %dst, %arg0, %arg0, %mask : !ascendc.reg_tensor<f32>, !ascendc.reg_tensor<f32>, !ascendc.reg_tensor<f32>, !ascendc.mask_reg<f32>
   return
 }

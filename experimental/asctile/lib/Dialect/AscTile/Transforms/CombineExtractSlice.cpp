@@ -64,8 +64,8 @@ struct CombineWithLoad : public CombineExtractSlice<asctile::LoadOp> {
         for (auto [loadOffset, sliceOffset] : llvm::zip_equal(op.getOffsets(), slice.getMixedOffsets())) {
             Value addOffset;
             if (auto attr = dyn_cast_if_present<IntegerAttr>(dyn_cast<Attribute>(sliceOffset))) {
-                addOffset = rewriter.create<arith::ConstantOp>(
-                    slice.getLoc(), rewriter.getIntegerAttr(loadOffset.getType(), attr.getInt()));
+                addOffset = rewriter.create<arith::ConstantIntOp>(
+                    slice.getLoc(), loadOffset.getType(), attr.getValue().getSExtValue());
             } else {
                 auto value = cast<Value>(sliceOffset);
                 addOffset = rewriter.createOrFold<arith::IndexCastOp>(value.getLoc(), loadOffset.getType(), value);

@@ -34,6 +34,19 @@ def BufferizeLoopResult : Pass<"ascvf2-bufferize-loop-result", "func::FuncOp"> {
   let dependentDialects = ["ascendc::AscendCDialect"];
 }
 
+def DispatchVFFusion2 : Pass<"ascvf2-dispatch-vf-fusion", "ModuleOp"> {
+  let summary = "Inserts LocalMemBarOp synchronization barriers at required points of vector functions";
+  let description = [{
+    Inserts ascendc.local_mem_bar synchronization barriers at the points of vector functions where store-to-load
+    dependencies must be preserved. Determines those points by marking every top-level operation with a barrier,
+    cloning the function, running the vector fusion optimization pipeline and EraseBarrier on the clone, and mapping
+    the barriers that survive back to local_mem_bar operations in the original function before running the same
+    pipeline on it.
+  }];
+  let constructor = "mlir::ascvf2::createDispatchVFFusionPass()";
+  let dependentDialects = ["ascendc::AscendCDialect", "ascvf2::AscVF2Dialect"];
+}
+
 def DropDeadWrite : Pass<"ascvf2-drop-dead-write", "func::FuncOp"> {
   let summary = "Remove exact vector writes overwritten before observation";
   let description = [{
@@ -43,6 +56,16 @@ def DropDeadWrite : Pass<"ascvf2-drop-dead-write", "func::FuncOp"> {
     writes observed by reads or separated by barriers and unknown memory effects.
   }];
   let constructor = "mlir::ascvf2::createDropDeadWritePass()";
+}
+
+def EraseBarrier2 : Pass<"ascvf2-erase-barrier", "func::FuncOp"> {
+  let summary = "Erases redundant BarrierOp operations that protect no pending stores";
+  let description = [{
+    Erases redundant BarrierOp operations by sorting transfer reads, writes, and barriers by their relative position,
+    collapsing consecutive barriers to the last one, and removing barriers with no preceding active stores. Emits a
+    warning when a transfer read encounters unsynchronized stores.
+  }];
+  let constructor = "mlir::ascvf2::createEraseBarrierPass()";
 }
 
 def ExpandSimpleMaskReg : Pass<"ascvf2-expand-simple-mask-reg", "func::FuncOp"> {
@@ -77,6 +100,17 @@ def HoistRegTensor : Pass<"ascvf2-hoist-reg-tensor", "func::FuncOp"> {
     dependencies.
   }];
   let constructor = "mlir::ascvf2::createHoistRegTensorPass()";
+}
+
+def HoistTransferRead : Pass<"ascvf2-hoist-transfer-read", "func::FuncOp"> {
+  let summary = "Hoist loop-invariant transfer reads out of affine loops";
+  let description = [{
+    Moves vector.transfer_read operations that are invariant to an enclosing affine.for loop out of the loop body in
+    functions marked ascvf2.vector_func. A read is hoisted when all of its operands are defined outside the loop and
+    no transfer_write inside the loop stores to the same underlying buffer, eliminating repeated reads on each loop
+    iteration.
+  }];
+  let constructor = "mlir::ascvf2::createHoistTransferReadPass()";
 }
 
 def InsertVFSync : Pass<"ascvf2-insert-vf-sync", "func::FuncOp"> {
@@ -114,6 +148,19 @@ def LowerToReg2 : Pass<"ascvf2-lower-to-reg", "func::FuncOp"> {
   ];
 }
 
+def MarkTransferAlignment : Pass<"ascvf2-mark-transfer-alignment", "func::FuncOp"> {
+  let summary = "Marks vector transfers with unproven 32-byte address alignment";
+  let description = [{
+    Sets the ascvf2.unalignment unit attribute on vector.transfer_read and vector.transfer_write operations whose
+    accessed address cannot be proven to be a multiple of 32 bytes. The address alignment is the greatest common divisor
+    of the base pointer alignment and the divisibility of the index-derived byte offset. Base pointers take the
+    allocation or global alignment attribute, fall back to the ABI alignment of the element type, or use the 32-byte
+    block alignment of the AscendC UB allocator for UB buffers. Offset divisibility is tracked through constants,
+    arithmetic operations, and loop induction variables with constant bounds. The pass runs in AscVF2 vector functions.
+  }];
+  let constructor = "mlir::ascvf2::createMarkTransferAlignmentPass()";
+}
+
 def MergeIntoTransfer : Pass<"ascvf2-merge-into-transfer", "func::FuncOp"> {
   let summary = "Merge scalar transfer reads into broadcast transfers";
   let description = [{
@@ -129,10 +176,10 @@ def MergeIntoTransfer : Pass<"ascvf2-merge-into-transfer", "func::FuncOp"> {
 def OutlineVFGroup : Pass<"ascvf2-outline-vf-group", "ModuleOp"> {
   let summary = "Outlines compatible consecutive pure operations into VF groups";
   let description = [{
-    Groups runs of supported pure elementwise operations and outlines each run into a private _vfN-suffixed vector
+    Groups runs of supported pure operations and outlines each run into a private _vfN-suffixed vector
     function marked ascvf2.vector_func. The original function keeps a call-only VF group. External operands become
-    function arguments, while arith constants are cloned into the function. Supported reductions may terminate a run
-    when their input is produced in the run.
+    function arguments, while arith constants are cloned into the function. Supported reductions may start or
+    terminate a run.
   }];
   let constructor = "mlir::ascvf2::createOutlineVFGroupPass()";
   let dependentDialects = ["ascvf2::AscVF2Dialect", "func::FuncDialect"];
@@ -154,7 +201,10 @@ def RaiseVFFor : Pass<"ascvf2-raise-vf-for", "func::FuncOp"> {
   let summary = "Raise eligible SCF loops to EmitAsc VF loops";
   let description = [{
     Converts result-free scf.for operations inside emitasc.vec_scope with a constant zero lower bound and constant one
-    step to emitasc.vf_for. The loop body is moved without cloning and the upper-bound operand is preserved. Ineligible
+    step to emitasc.vf_for. Loops with a non-unit step are first normalized into unit-step loops over the chunk count
+    with the induction variable scaled by the original step. Loops whose block arguments are all register tensors are
+    raised as well: each carried register is initialized from its loop init value with a register copy and updated in
+    place of the yield. The loop body is moved without cloning and the upper-bound operand is preserved. Ineligible
     loops and loops outside a vector scope remain unchanged.
   }];
   let constructor = "mlir::ascvf2::createRaiseVFForPass()";
@@ -194,11 +244,12 @@ def ShrinkVFSignature : Pass<"ascvf2-shrink-vf-signature", "ModuleOp"> {
 }
 
 def Vectorize : Pass<"ascvf2-vectorize", "func::FuncOp"> {
-  let summary = "Converts AscVF2 elementwise groups to affine and vector operations";
+  let summary = "Converts AscVF2 elementwise and arange groups to affine and vector operations";
   let description = [{
-    Converts each supported elementwise arith or math operation inside an AscVF2 group to same-shaped UB memrefs, masked
-    affine loops, and vector transfer/compute operations. Supported final-axis reductions accumulate lane-wise and emit\
-    one ascvf2.reduce after the chunk loop. The prototype materializes one result and loop per grouped operation.
+    Converts each supported elementwise arith or math operation and each supported asctile.arange inside an AscVF2 group
+    to same-shaped UB memrefs, masked affine loops, and vector transfer/compute operations. AscTile arange is decomposed
+    into a unit-stride ascvf2.arange and vector SSA operations. Supported final-axis reductions accumulate lane-wise and
+    emit one ascvf2.reduce after the chunk loop. The prototype materializes one result and loop per grouped operation.
   }];
   let constructor = "mlir::ascvf2::createVectorizePass()";
   let dependentDialects = [

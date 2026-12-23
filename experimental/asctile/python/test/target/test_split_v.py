@@ -13,7 +13,7 @@ import torch
 from .helpers import parametrize_is_static
 
 
-@asctile.jit(reuse_alloc=1)
+@asctile.jit(reuse_alloc=True)
 def split_v(input_ptr: asctile.GlobalAddress, output0_ptr: asctile.GlobalAddress, output1_ptr: asctile.GlobalAddress,
             input_length, split_boundary, tile_length, ub_chunk_size: asctile.ConstExpr,
             unroll_factor: asctile.ConstExpr, l2_cache: asctile.ConstExpr):

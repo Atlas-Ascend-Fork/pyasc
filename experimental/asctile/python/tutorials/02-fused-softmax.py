@@ -84,7 +84,7 @@ def row_wise_softmax(rows: asctile.LocalTensor) -> asctile.LocalTensor:
 # * ``unroll_factor=2`` pipelines the next tile's load with this tile's compute (double buffering), hiding the memory
 #   latency behind the compute.
 #
-# * ``reuse_alloc=2`` reuses a finished tile's memory region for the next tile instead of acquiring fresh buffer for
+# * ``reuse_alloc=True`` reuses a finished tile's memory region for the next tile instead of acquiring fresh buffer for
 #   each unrolled loop iteration, reducing peak on-chip memory usage so the multi-buffered tiles fit.
 #
 # * ``vf_fusion=True`` fuses the chain of elementwise/reduction ops (max, subtract, exp, sum, divide) into a single
@@ -97,7 +97,7 @@ def row_wise_softmax(rows: asctile.LocalTensor) -> asctile.LocalTensor:
 # the compiler which scalars are compile-time constants. Other type hints on arguments are omitted here for brevity.
 
 
-@asctile.jit(reuse_alloc=2, vf_fusion=True)
+@asctile.jit(reuse_alloc=True, vf_fusion=True)
 def fused_softmax(input_ptr, output_ptr, num_rows, num_cols, tile_shape: asctile.ConstExpr):
     in_gm = asctile.global_tensor(input_ptr, [num_rows, num_cols])
     out_gm = asctile.global_tensor(output_ptr, [num_rows, num_cols])

@@ -91,6 +91,22 @@ LogicalResult verifyDataAlignment(Operation* op, LocalTensorType type)
     return success();
 }
 
+bool isBroadcastableTo(LocalTensorType srcType, LocalTensorType dstType)
+{
+    int64_t srcRank = srcType.getRank();
+    int64_t dstRank = dstType.getRank();
+    if (srcRank > dstRank)
+        return false;
+    int64_t leadingOffset = dstRank - srcRank;
+    for (int64_t dimension = 0; dimension < srcRank; ++dimension) {
+        int64_t srcDimension = srcType.getDimSize(dimension);
+        int64_t dstDimension = dstType.getDimSize(leadingOffset + dimension);
+        if (srcDimension != 1 && srcDimension != dstDimension)
+            return false;
+    }
+    return true;
+}
+
 } // namespace
 
 //===----------------------------------------------------------------------===//
@@ -105,6 +121,13 @@ LogicalResult AccumulatorOp::canonicalize(AccumulatorOp op, PatternRewriter& rew
 //===----------------------------------------------------------------------===//
 // BroadcastOp
 //===----------------------------------------------------------------------===//
+
+LogicalResult BroadcastOp::verify()
+{
+    if (!isBroadcastableTo(getOperand().getType(), getType()))
+        return emitOpError("operand type is not broadcastable to result type");
+    return success();
+}
 
 OpFoldResult BroadcastOp::fold([[maybe_unused]] FoldAdaptor adaptor)
 {
@@ -177,6 +200,33 @@ LogicalResult CopyOp::verify()
     }
     if (srcLoc == TensorLocation::UB && dstLoc == TensorLocation::UB)
         return emitOpError() << "'distrib' is not supported when copying from UB to UB";
+    return success();
+}
+
+//===----------------------------------------------------------------------===//
+// CopyScaleOp
+//===----------------------------------------------------------------------===//
+
+LogicalResult CopyScaleOp::canonicalize(CopyScaleOp op, PatternRewriter& rewriter)
+{
+    return ascir::eraseUnusedOp(op, rewriter);
+}
+
+LogicalResult CopyScaleOp::verify()
+{
+    auto distrib = getDistrib();
+    if (!distrib)
+        return success();
+    TensorLocation srcLoc = getBase().getType().getLoc();
+    TensorLocation scaleLoc = getScale().getType().getLoc();
+    TensorLocation dstLoc = getType().getLoc();
+    if (srcLoc != scaleLoc) {
+        return emitOpError() << " scale location " << stringifyTensorLocation(scaleLoc) << " not match data location "
+                             << stringifyTensorLocation(srcLoc);
+    }
+    if (dstLoc != TensorLocation::L0A && dstLoc != TensorLocation::L0B) {
+        return emitOpError() << "Wrong destination location " << stringifyTensorLocation(dstLoc);
+    }
     return success();
 }
 
@@ -349,6 +399,17 @@ LogicalResult AccumulatorOp::verify()
         return emitOpError("result must be a 2D tensor");
     if (bias.getType().getShape()[0] != resultShape[1])
         return emitOpError("bias shape must match result's second dimension");
+    return success();
+}
+
+//===----------------------------------------------------------------------===//
+// ArangeOp
+//===----------------------------------------------------------------------===//
+
+LogicalResult ArangeOp::verify()
+{
+    if (getType().getLoc() != TensorLocation::UB)
+        return emitOpError("result must be in UB");
     return success();
 }
 

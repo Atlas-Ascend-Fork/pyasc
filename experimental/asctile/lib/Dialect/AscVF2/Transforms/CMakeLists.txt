@@ -11,6 +11,7 @@ add_mlir_dialect_library(AscVF2Transforms
   ShrinkVFSignature.cpp
   FuseVFLoops.cpp
   HoistRegTensor.cpp
+  HoistTransferRead.cpp
   DropDeadWrite.cpp
   MergeIntoTransfer.cpp
   InsertVFSync.cpp
@@ -18,6 +19,8 @@ add_mlir_dialect_library(AscVF2Transforms
   AssignVFGroupTensors.cpp
   LowerToReg.cpp
   BufferizeLoopResult.cpp
+  DispatchVFFusion.cpp
+  EraseBarrier.cpp
   ExpandSimpleMaskReg.cpp
   PromoteMemToReg.cpp
   RaiseVFFor.cpp
@@ -25,6 +28,7 @@ add_mlir_dialect_library(AscVF2Transforms
   ReuseRegTensor.cpp
   WrapVecScope.cpp
   Vectorize.cpp
+  MarkTransferAlignment.cpp
 
   ADDITIONAL_HEADER_DIRS
   ${ASCIR_INCLUDE_DIR}/asctile/Dialect/AscVF2

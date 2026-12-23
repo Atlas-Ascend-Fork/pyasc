@@ -16,12 +16,15 @@ add_library(${TARGET_NAME} OBJECT
 )
 
 target_link_libraries(${TARGET_NAME} PRIVATE
+  AscBufDialect
+  AscBufTransforms
   AscTileDialect
   AscTileTransforms
   AscVFDialect
   AscVFTransforms
   AscVF2Dialect
   AscVF2Transforms
+  AscBufToAscendC
   AscTileLowerToAsc
   AscTileAscendCTransforms
   MLIRAffineToStandard

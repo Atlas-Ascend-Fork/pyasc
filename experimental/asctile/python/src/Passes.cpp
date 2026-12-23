@@ -10,7 +10,9 @@
 
 #include "asctile/Dialect/AscendC/Transforms/Passes.h"
 
+#include "asctile/Conversion/AscBufToAscendC/Passes.h"
 #include "asctile/Conversion/LowerToAsc/Passes.h"
+#include "asctile/Dialect/AscBuf/Transforms/Passes.h"
 #include "asctile/Dialect/AscTile/Transforms/Passes.h"
 #include "asctile/Dialect/AscVF/Transforms/Passes.h"
 #include "asctile/Dialect/AscVF2/Transforms/Passes.h"
@@ -23,6 +25,7 @@
 #endif
 #include "mlir/Dialect/Func/IR/FuncOps.h"
 #include "mlir/Pass/PassManager.h"
+#include "mlir/Transforms/Passes.h"
 
 #include <pybind11/cast.h>
 #include <pybind11/functional.h>
@@ -40,6 +43,31 @@ namespace py = pybind11;
 using namespace mlir;
 
 namespace {
+
+std::unique_ptr<Pass> createAscTileCanonicalizer()
+{
+    GreedyRewriteConfig config;
+    SmallVector<std::string, 2> disabledPatterns = {
+        // The following patterns from mlir/lib/Dialect/Tensor/IR/TensorOps.cpp ignore tensors encoding
+        "{anonymous}::InferConcatOperandTypes",
+        "(anonymous namespace)::InferConcatOperandTypes",
+        "{anonymous}::InferConcatResultType",
+        "(anonymous namespace)::InferConcatResultType",
+    };
+    return createCanonicalizerPass(config, disabledPatterns);
+}
+
+void defineAscBufPasses(py::module& mod)
+{
+    using namespace ascbuf;
+    using namespace pybind11::literals;
+    auto m = mod.def_submodule("ascbuf");
+    DEFINE_ADD_PASS_ON(func::FuncOp, "add_bufferize", createBufferizePass);
+    DEFINE_ADD_PASS_ON(func::FuncOp, "add_tile_to_buf", createTileToBufPass);
+
+    // AscBufToAscendC
+    DEFINE_ADD_PASS_ON(func::FuncOp, "add_lower_ascbuf", createLowerAscBufPass);
+}
 
 void defineAscendCPasses(py::module& mod)
 {
@@ -62,16 +90,10 @@ void defineAscendCPasses(py::module& mod)
     DEFINE_ADD_PASS_ON(func::FuncOp, "add_lower_to_l0", createLowerToL0Pass);
     DEFINE_ADD_PASS("add_promote_cv_block", createPromoteCVBlockPass);
     DEFINE_ADD_PASS_ON(func::FuncOp, "add_refine_cube_position", createRefineCubePositionPass);
+    DEFINE_ADD_PASS_ON(func::FuncOp, "add_reify_buffer_by_id", createReifyBufferByIdPass);
     DEFINE_ADD_PASS("add_remove_debug_ops", createRemoveDebugOpsPass);
     DEFINE_ADD_PASS_ON(func::FuncOp, "add_reuse_tensor_allocation", createReuseTensorAllocationPass);
     DEFINE_ADD_PASS_ON(func::FuncOp, "add_unify_bias_tensor", createUnifyBiasTensorPass);
-
-    m.def(
-        "add_reuse_ub_allocation",
-        [](PassManager& pm, bool reuseInOut) {
-            pm.addNestedPass<func::FuncOp>(createReuseUBAllocationPass(reuseInOut));
-        },
-        "pm"_a, "reuse_in_out"_a = false);
 }
 
 void defineAffinePasses(py::module& mod)
@@ -98,6 +120,7 @@ void defineAscTilePasses(py::module& mod)
     auto m = mod.def_submodule("asctile");
     DEFINE_ADD_PASS_ON(func::FuncOp, "add_apply_cv_strategy", createApplyCVStrategyPass);
     DEFINE_ADD_PASS_ON(func::FuncOp, "add_apply_homomorphism", createApplyHomomorphismPass);
+    DEFINE_ADD_PASS_ON(func::FuncOp, "add_bind_load_scale", createBindLoadScalePass);
     DEFINE_ADD_PASS_ON(func::FuncOp, "add_combine_extract_slice", createCombineExtractSlicePass);
     DEFINE_ADD_PASS_ON(func::FuncOp, "add_cube_transpose_to_load", createCubeTransposeToLoadPass);
     DEFINE_ADD_PASS_ON(func::FuncOp, "add_detect_bias_load", createDetectBiasLoadPass);
@@ -106,10 +129,12 @@ void defineAscTilePasses(py::module& mod)
     DEFINE_ADD_PASS_ON(func::FuncOp, "add_legalize_matmul", createLegalizeMatmulPass);
     DEFINE_ADD_PASS_ON(func::FuncOp, "add_location_cast_to_copy", createLocationCastToCopyPass);
     DEFINE_ADD_PASS_ON(func::FuncOp, "add_mark_matmul_acc_with_bias", createMarkMatmulAccWithBiasPass);
+    DEFINE_ADD_PASS_ON(func::FuncOp, "add_mark_matmul_scale", createMarkMatmulScalePass);
     DEFINE_ADD_PASS_ON(func::FuncOp, "add_mark_reuse_source", createMarkReuseSourcePass);
     DEFINE_ADD_PASS_ON(func::FuncOp, "add_merge_cv_groups", createMergeCVGroupsPass);
     DEFINE_ADD_PASS_ON(func::FuncOp, "add_prepare_cv_strategy", createPrepareCVStrategyPass);
     DEFINE_ADD_PASS_ON(func::FuncOp, "add_promote_pure_operations", createPromotePureOpsPass);
+    DEFINE_ADD_PASS_ON(func::FuncOp, "add_propagate_buffer_loc", createPropagateBufferLocPass);
     DEFINE_ADD_PASS_ON(func::FuncOp, "add_replace_fp8_ops", createReplaceFp8OpsPass);
     DEFINE_ADD_PASS_ON(func::FuncOp, "add_resolve_auto_location", createResolveAutoLocationPass);
     DEFINE_ADD_PASS_ON(func::FuncOp, "add_split_cube_load", createSplitCubeLoadPass);
@@ -151,10 +176,13 @@ void defineAscVF2Passes(py::module& mod)
     auto m = mod.def_submodule("ascvf2");
     DEFINE_ADD_PASS_ON(func::FuncOp, "add_assign_vf_group_tensors", createAssignVFGroupTensorsPass);
     DEFINE_ADD_PASS_ON(func::FuncOp, "add_bufferize_loop_result", createBufferizeLoopResultPass);
+    DEFINE_ADD_PASS("add_dispatch_vf_fusion", createDispatchVFFusionPass);
     DEFINE_ADD_PASS_ON(func::FuncOp, "add_drop_dead_write", createDropDeadWritePass);
+    DEFINE_ADD_PASS_ON(func::FuncOp, "add_erase_barrier", createEraseBarrierPass);
     DEFINE_ADD_PASS_ON(func::FuncOp, "add_expand_simple_mask_reg", createExpandSimpleMaskRegPass);
     DEFINE_ADD_PASS_ON(func::FuncOp, "add_fuse_vf_loops", createFuseVFLoopsPass);
     DEFINE_ADD_PASS_ON(func::FuncOp, "add_hoist_reg_tensor", createHoistRegTensorPass);
+    DEFINE_ADD_PASS_ON(func::FuncOp, "add_hoist_transfer_read", createHoistTransferReadPass);
     DEFINE_ADD_PASS_ON(func::FuncOp, "add_insert_vf_sync", createInsertVFSyncPass);
     DEFINE_ADD_PASS_ON(func::FuncOp, "add_legalize_vf_group", createLegalizeVFGroupPass);
     DEFINE_ADD_PASS_ON(func::FuncOp, "add_lower_to_reg", createLowerToRegPass);
@@ -166,7 +194,19 @@ void defineAscVF2Passes(py::module& mod)
     DEFINE_ADD_PASS_ON(func::FuncOp, "add_reuse_reg_tensor", createReuseRegTensorPass);
     DEFINE_ADD_PASS("add_shrink_vf_signature", createShrinkVFSignaturePass);
     DEFINE_ADD_PASS_ON(func::FuncOp, "add_vectorize", createVectorizePass);
+    DEFINE_ADD_PASS_ON(func::FuncOp, "add_mark_transfer_alignment", createMarkTransferAlignmentPass);
     DEFINE_ADD_PASS_ON(func::FuncOp, "add_wrap_vec_scope", createWrapVecScopePass);
+}
+
+void defineCommonPasses(py::module& mod)
+{
+    using namespace asclower;
+    auto m = mod.def_submodule("common");
+    m.def("add_canonicalizer", [](PassManager& pm) { pm.addPass(createAscTileCanonicalizer()); });
+    m.def("add_inliner", [](PassManager& pm) {
+        pm.addPass(createInlinerPass(/*opPipelines*/ llvm::StringMap<OpPassManager>{},
+                                     [](OpPassManager& pipeline) { pipeline.addPass(createAscTileCanonicalizer()); }));
+    });
 }
 
 void defineLowerToAscPasses(py::module& mod)
@@ -194,10 +234,12 @@ void defineLowerToAscPasses(py::module& mod)
 void mlir::asctile::initPassesModule(py::module&& m)
 {
     defineAffinePasses(m);
+    defineAscBufPasses(m);
     defineAscendCPasses(m);
     defineAscTilePasses(m);
     defineAscVFPasses(m);
     defineAscVF2Passes(m);
+    defineCommonPasses(m);
     defineLowerToAscPasses(m);
 }
 

@@ -70,6 +70,7 @@ def setup_generated_mlir_docs():
         raise RuntimeError(f"{src_docs_dir} must exist")
 
     dialects_docs = [
+        ("Dialects/AscBuf.md", "ascbuf.md"),
         ("Dialects/AscendC.md", "ascendc.md"),
         ("Dialects/AscTile.md", "asctile.md"),
         ("Dialects/AscVF.md", "ascvf.md"),
@@ -81,6 +82,8 @@ def setup_generated_mlir_docs():
         render_toc(src_docs_dir / src_md, mlir_docs_dir / "dialects" / dst_md, (2, 3))
 
     passes_docs = [
+        ("AscBufPasses.md", "ascbuf.md", "AscBuf"),
+        ("AscBufToAscendC.md", "ascbuftoascendc.md", "AscBufToAscendC"),
         ("AscendCPasses.md", "ascendc.md", "AscendC"),
         ("AscTileAscendCPasses.md", "ascendcext.md", "AscendC (from AscTile extension)"),
         ("AscTilePasses.md", "asctile.md", "AscTile"),

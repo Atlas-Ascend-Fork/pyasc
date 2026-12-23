@@ -8,6 +8,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
+#include "asctile/Dialect/AscBuf/IR/AscBuf.h"
 #include "asctile/Dialect/AscTile/IR/AscTile.h"
 #include "asctile/Dialect/AscTile/Utils/Attributes.h"
 #include "asctile/Dialect/AscVF/IR/AscVF.h"
@@ -18,6 +19,7 @@
 #include "mlir/Dialect/Tensor/IR/Tensor.h"
 #include "mlir/IR/Builders.h"
 #include "mlir/IR/DialectRegistry.h"
+#include "mlir/IR/Location.h"
 #include "mlir/IR/OpDefinition.h"
 #include "mlir/IR/Types.h"
 
@@ -164,12 +166,18 @@ void mlir::asctile::initIRModule(py::module&& m)
     m.def("load_dialects", [](MLIRContext& context) {
         DialectRegistry registry;
         ascendc::registerReusableSrcModels(registry);
-        registry.insert<asctile::AscTileDialect, ascvf::AscVFDialect, ascvf2::AscVF2Dialect, tensor::TensorDialect>();
+        registry.insert<
+            ascbuf::AscBufDialect, asctile::AscTileDialect, ascvf::AscVFDialect, ascvf2::AscVF2Dialect,
+            tensor::TensorDialect>();
         asctile::registerExternalModels(registry);
         ascvf::registerExternalModels(registry);
         ascvf2::registerExternalModels(registry);
         context.appendDialectRegistry(registry);
         context.loadAllAvailableDialects();
+    });
+    m.def("get_buffer_loc", [](Location childLoc, int64_t id) -> Location {
+        auto buffer = asctile::BufferAttr::get(childLoc.getContext(), id);
+        return FusedLoc::get(childLoc.getContext(), childLoc, Attribute{buffer});
     });
 
     bindAttrs(m);

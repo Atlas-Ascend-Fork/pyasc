@@ -418,3 +418,50 @@ def matmul_acc(acc: LocalTensor, input: LocalTensor, other: LocalTensor, *, hf32
     input = cast_loc(input, TensorLocation.L0A)
     other = cast_loc(other, TensorLocation.L0B)
     global_builder.get_ir_builder().create_asctile_MatmulAccOp(acc.to_ir(), input.to_ir(), other.to_ir(), hf32)
+
+
+@require_jit
+def bind_scale(input: LocalTensor, scale: LocalTensor) -> LocalTensor:
+    """
+    Binds a quantization scale tensor to a matmul operand.
+
+    The bound scale is applied by the subsequent :py:func:`matmul` or :py:func:`matmul_acc` operation.
+    Supported ``input`` data types are ``float8_e5m2`` and ``float8_e4m3fn``.
+
+    Args:
+        input: Matmul operand to which the scale is bound.
+        scale: Quantization coefficients (``int8`` tensor representing ``float8_e8m0fnu`` scale exponents).
+
+    Returns:
+        LocalTensor: A new tensor with the same dtype and shape as ``input``.
+
+    Raises:
+        TypeError: If ``input`` or ``scale`` is not a ``LocalTensor``.
+        RuntimeError: If either tensor has an unsupported data type, or ``scale`` shape is not correct.
+
+    Note:
+        Each scale factor applies to 32 consecutive elements along the K dimension.
+        For matrix A of shape [M, K], ``scale`` must have shape [ceil(M/16), ceil(K/64), 16, 2] and ``Zz`` layout.
+        For matrix B of shape [K, N], ``scale`` must have shape [ceil(N/16), ceil(K/64), 16, 2] and ``Nn`` layout.
+        K must be a multiple of 64.
+
+    Examples:
+        Bind scale tensors to both matmul operands: ::
+
+            a = asctile.copy(a_l1, [0, 0], [M, K], asctile.TensorLocation.L0A)
+            b = asctile.copy(b_l1, [0, 0], [K, N], asctile.TensorLocation.L0B)
+            scale_a = asctile.copy(scale_a_l1, [0, 0, 0, 0], [M // 16, K // 64, 16, 2], asctile.TensorLocation.L0A)
+            scale_b = asctile.copy(scale_b_l1, [0, 0, 0, 0], [N // 16, K // 64, 16, 2], asctile.TensorLocation.L0B)
+            a = asctile.bind_scale(a, scale_a)
+            b = asctile.bind_scale(b, scale_b)
+            c = a @ b
+    """
+    check_type("input", input, LocalTensor)
+    check_dtype("input", input, (KT.float8_e5m2, KT.float8_e4m3fn))
+    check_type("scale", scale, LocalTensor)
+    check_dtype("scale", scale, KT.int8)
+    if scale.rank != 4 or scale.shape[2] != 16 or scale.shape[3] != 2:
+        raise RuntimeError("'scale' must be 4D tensor with shape [W, H, 16, 2]")
+    handle = global_builder.get_ir_builder().create_asctile_BindScaleOp(input.to_ir().get_type(), input.to_ir(),
+                                                                        scale.to_ir())
+    return LocalTensor(handle)

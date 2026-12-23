@@ -41,7 +41,7 @@ def compute_y(x: asctile.LocalTensor, gamma: asctile.LocalTensor, rstd_f32: asct
     return mul.to(x.dtype)
 
 
-@asctile.jit(reuse_alloc=2, vf_fusion=True)
+@asctile.jit(reuse_alloc=True, vf_fusion=True)
 def rms_norm_kernel(x_ptr: asctile.GlobalAddress, gamma_ptr: asctile.GlobalAddress, y_ptr: asctile.GlobalAddress,
                     rstd_ptr: asctile.GlobalAddress, num_row, num_col, num_col_align, block_factor, col_flod_factor,
                     ub_factor, epsilon, avg_factor, last_block_factor):

@@ -142,30 +142,28 @@ bool isPrivateTemporaryRoot(Value root)
             continue;
         for (OpOperand& use : value.getUses()) {
             Operation* operation = use.getOwner();
-            bool allowed =
-                llvm::TypeSwitch<Operation*, bool>(operation)
-                    .Case<ascvf2::ToBufferOp>([&](auto toBuffer) {
-                        if (use.get() != toBuffer.getTensor())
-                            return false;
-                        values.push_back(toBuffer.getResult());
-                        return true;
-                    })
-                    .Case<ascvf2::ToTensorOp>([&](auto toTensor) {
-                        if (use.get() != toTensor.getBuffer())
-                            return false;
-                        values.push_back(toTensor.getResult());
-                        return true;
-                    })
-                    .Case<memref::ReinterpretCastOp>([&](auto reinterpret) {
-                        if (use.get() != reinterpret.getSource())
-                            return false;
-                        values.push_back(reinterpret.getResult());
-                        return true;
-                    })
-                    .Case<vector::TransferReadOp>([&](auto read) { return use.get() == ascvf2::getTransferBase(read); })
-                    .Case<vector::TransferWriteOp>(
-                        [&](auto write) { return use.get() == ascvf2::getTransferBase(write); })
-                    .Default([](auto) { return false; });
+            bool allowed = llvm::TypeSwitch<Operation*, bool>(operation)
+                               .Case<ascvf2::ToBufferOp>([&](auto toBuffer) {
+                                   if (use.get() != toBuffer.getTensor())
+                                       return false;
+                                   values.push_back(toBuffer.getResult());
+                                   return true;
+                               })
+                               .Case<ascvf2::ToTensorOp>([&](auto toTensor) {
+                                   if (use.get() != toTensor.getBuffer())
+                                       return false;
+                                   values.push_back(toTensor.getResult());
+                                   return true;
+                               })
+                               .Case<memref::ReinterpretCastOp>([&](auto reinterpret) {
+                                   if (use.get() != reinterpret.getSource())
+                                       return false;
+                                   values.push_back(reinterpret.getResult());
+                                   return true;
+                               })
+                               .Case<vector::TransferReadOp>([&](auto read) { return use.get() == read.getBase(); })
+                               .Case<vector::TransferWriteOp>([&](auto write) { return use.get() == write.getBase(); })
+                               .Default([](auto) { return false; });
             if (!allowed)
                 return false;
         }

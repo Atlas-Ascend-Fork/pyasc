@@ -33,6 +33,26 @@ def AccumulatorOp : AscTile_Op<"accumulator"> {
   let hasVerifier = 1;
 }
 
+def ArangeOp : AscTile_Op<"arange", [AllTypesMatch<["start", "step"]>, Pure,
+  ShapedMatchElemType<"result", "start">, ShapedMatchElemType<"result", "step">]> {
+  let summary = "Create a 1D tensor with an arithmetic sequence";
+  let arguments = (ins AscTile_Numeric:$start, AscTile_Numeric:$step);
+  let results = (outs LocalTensorOfRankAndType<[1], [I16, I32, I64, F16, F32]>:$result);
+  let assemblyFormat = "$start `,` $step attr-dict `:` type($result)";
+  let hasVerifier = 1;
+}
+
+def BindScaleOp : AscTile_Op<"bind_scale", [AllElementTypesMatch<["base", "result"]>, Pure]> {
+  let summary = "Bind together tensor and scale for scaled matmul";
+  let arguments = (ins LocalTensorOfRankAndType<[2], [F8E5M2, F8E4M3FN]>:$base,
+                  LocalTensorOfRankAndType<[4], [I8]>:$scale);
+  let results = (outs NumericLocalTensor:$result);
+  let assemblyFormat = [{
+    $base `,` $scale attr-dict `:` qualified(type($base)) `,` qualified(type($scale)) `,`
+    qualified(type($result))
+  }];
+}
+
 def TensorOp : AscTile_Op<"tensor", [Pure]> {
   let summary = "Create tensor";
   let arguments = (ins AnyRankedOrUnrankedMemRef:$base, Variadic<I32>:$sizes, UnitAttr:$disableL2Cache);
@@ -56,6 +76,20 @@ def CopyOp : AscTile_Op<"copy", [AllElementTypesMatch<["base", "result"]>]> {
                    OptionalAttr<AscTile_DistribModeAttr>:$distrib);
   let results = (outs NumericLocalTensor:$result);
   let assemblyFormat = "$base `[` $offsets `]` attr-dict `:` qualified(type($base)) `,` qualified(type($result))";
+  let hasCanonicalizeMethod = 1;
+  let hasVerifier = 1;
+}
+
+def CopyScaleOp : AscTile_Op<"copy_scale", [AllElementTypesMatch<["base", "result"]>, AttrSizedOperandSegments]> {
+  let summary = "Used to load tensor with scale to L0A/L0B";
+  let arguments = (ins LocalTensorOfRankAndType<[2], [F8E5M2, F8E4M3FN]>:$base, Variadic<I32>:$offsets,
+                   LocalTensorOfRankAndType<[4], [I8]>:$scale, Variadic<I32>:$scaleOffsets,
+                   OptionalAttr<AscTile_DistribModeAttr>:$distrib);
+  let results = (outs NumericLocalTensor:$result);
+  let assemblyFormat = [{
+    $base `[` $offsets `]` `,` $scale `[` $scaleOffsets `]` attr-dict `:`
+    qualified(type($base)) `,` qualified(type($scale)) `,` qualified(type($result))
+  }];
   let hasCanonicalizeMethod = 1;
   let hasVerifier = 1;
 }
@@ -148,6 +182,18 @@ class AscTile_VecScalarOp<string mnemonic, string kind, list<Trait> traits = []>
   let results = (outs NumericLocalTensor:$result);
   let assemblyFormat = "$base `,` $value attr-dict `:` qualified(type($base))";
 }
+
+class AscTile_FusedBinaryOp<string mnemonic, string kind> : AscTile_Op<mnemonic, [
+  Elementwise, Pure, AllTypesMatch<["lhs", "rhs", "result"]>]> {
+  let summary = "Compute element-wise " # kind # " of a tensor difference";
+  Type operandType = LocalTensorOf<[F16, F32]>;
+  let arguments = (ins operandType:$lhs, operandType:$rhs);
+  let results = (outs operandType:$result);
+  let assemblyFormat = "$lhs `,` $rhs attr-dict `:` qualified(type($result))";
+}
+
+def FusedAbsSubOp : AscTile_FusedBinaryOp<"fused_abs_sub", "absolute value">;
+def FusedExpSubOp : AscTile_FusedBinaryOp<"fused_exp_sub", "exponential">;
 
 def AddSOp : AscTile_VecScalarOp<"adds", "addition">;
 def SubSOp : AscTile_VecScalarOp<"subs", "subtraction">;
@@ -264,6 +310,7 @@ def BroadcastOp : AscTile_Op<"broadcast", [Pure, AllElementTypesMatch<["operand"
   let results = (outs NumericLocalTensor:$result);
   let assemblyFormat = "$operand attr-dict `:` qualified(type($operand)) `to` qualified(type($result))";
   let hasFolder = 1;
+  let hasVerifier = 1;
 }
 
 def ReduceOp : AscTile_Op<"reduce", [Pure, AllElementTypesMatch<["operand", "result"]>]> {

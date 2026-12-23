@@ -14,6 +14,7 @@
 
 #include "ascir/Dialect/Asc/Utils/Constants.h"
 #include "ascir/Dialect/Asc/Utils/Utils.h"
+#include "ascir/Support/MLIRCompat.h"
 
 #include "mlir/Dialect/Func/IR/FuncOps.h"
 #include "mlir/Transforms/GreedyPatternRewriteDriver.h"
@@ -95,7 +96,7 @@ struct VectorTransposeToLoadStorePass
         RewritePatternSet patterns(context);
         patterns.add<VectorTransposeToLoad>(context, 1);
         patterns.add<VectorTransposeToStore>(context, 2);
-        if (applyPatternsAndFoldGreedily(op, std::move(patterns)).failed()) {
+        if (ascir::applyPatternsAndFoldGreedily(op, std::move(patterns)).failed()) {
             signalPassFailure();
             return;
         }
