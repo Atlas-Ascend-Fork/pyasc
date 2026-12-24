@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -34,8 +34,10 @@ from .cube_prefill_opt import _task as _task_v1
 from .raw_prefill_pair import PAIR_SLOTS, pair_cube, pair_job
 from .raw_prefill_tiles_opt import TILE, drain_slots, prime_slots, product
 
+# Ascend 910B4 has 20 AIC cores (40 AIV subcores); head_dim=128 -> scale = 1/sqrt(128).
 CORES = 20
 SCALE = 128**-0.5
+# Each of the 2 AIV subcores handles 64 of the 128 Q rows per chunk; ELEMENTS = 8192, REDUCED = 1024 (8 FP32/block).
 SUB_ROWS = 64
 STATE = SUB_ROWS * 8  # One block of eight identical FP32 values per row
 ELEMENTS = SOFTMAX_ROWS * KV_TILE
@@ -59,6 +61,7 @@ def _schedule(rows, prefix, batch, grouped, paired=False):
 
     # Longest jobs first. All cores in each group follow exactly the
     # same sequence of (request, KV head, chunk), with no inter-core barrier.
+    # 4 Q heads per KV group: 2 cores/group when paired (10 groups), 4 cores/group otherwise (5 groups).
     groups = CORES // (2 if paired else 4)
     jobs = [[] for _ in range(groups)]
     # Reserve the minimum cost of every job up front. Otherwise one extra
@@ -115,7 +118,9 @@ def _causal(score, triangle, diagonal, cols):
     if diagonal < 0:
         asc.duplicate(bits, -8388608, count=SOFTMAX_ROWS * cols)
     else:
+        # -8388608 = 0xff800000 (FP32 -inf); stride = cols//8 blocks (8 FP32/block).
         stride = cols // 8
+        # BinaryRepeatParams: dst/src0/src1_blk=1, dst/src0_rep=stride, src1_rep=2 blocks (16 FP32 triangle row).
         asc.add(score[diagonal:], score[diagonal:], triangle, SOFTMAX_ROWS, SOFTMAX_ROWS,
                 asc.BinaryRepeatParams(1, 1, 1, stride, stride, SOFTMAX_ROWS // 8))
         for col in asc.range(diagonal + SOFTMAX_ROWS, cols, 64):
@@ -141,6 +146,7 @@ def _whole(scalars, src, maximum: asc.ConstExpr[bool]):
 def _reduce(score, reduced, scalars, cols, maximum: asc.ConstExpr[bool]):
     # Same per-row reduction tree as v1, with all 16 rows in one batch.
     if cols == KV_TILE:
+        # 128 repeats (8192/64), mask=64, dst_rep=1, src_blk=1, src_rep=8 -> 16 rows x 64 partials (1024 FP32).
         if maximum:
             asc.block_reduce_max(reduced, score, ELEMENTS // 64, 64, 1, 1, 8)
         else:
@@ -151,6 +157,7 @@ def _reduce(score, reduced, scalars, cols, maximum: asc.ConstExpr[bool]):
         _whole(scalars, score, maximum)
     else:
         stride = cols // 8
+        # BinaryRepeatParams: fold first two 64-FP32 stripes into 8-block rows (src_rep=stride = cols//8).
         first = asc.BinaryRepeatParams(1, 1, 1, 8, stride, stride)
         if maximum:
             asc.max(reduced, score, score[64:], 64, SOFTMAX_ROWS, first)
@@ -188,6 +195,7 @@ def _online(prob, score, sums, previous, maxima, alpha, reduced, triangle, diago
         asc.pipe_barrier(asc.PipeID.PIPE_V)
         asc.mul(sums, sums, alpha, count=lanes)
     stride = cols // 8
+    # BinaryRepeatParams: src1_blk=0 broadcasts 8-FP32 row max across 64 dims; stride = cols//8 blocks/row.
     broadcast = asc.BinaryRepeatParams(1, 1, 0, stride, stride, 1)
     if cols == KV_TILE:
         for i in asc.static_range(KV_TILE // 64):
@@ -251,6 +259,7 @@ def _store(prob_queue, acc, sums, dest, sub_rows):
     # The last probability strip has been handed to MTE3. The same queue
     # owns the V -> MTE3 -> V dependencies for the BF16 output tile.
     out = prob_queue.alloc_tensor(asc.bfloat16)
+    # BinaryRepeatParams: src1_blk=0 broadcasts 8-FP32 row sum; 16 blocks = 128 FP32/row.
     params = asc.BinaryRepeatParams(1, 1, 0, 16, 16, 1)
     for half in asc.static_range(2):
         asc.div(acc[half * 64:], acc[half * 64:], sums, 64, sub_rows, params)
@@ -258,6 +267,7 @@ def _store(prob_queue, acc, sums, dest, sub_rows):
     asc.cast(out, acc, asc.RoundMode.CAST_RINT, count=sub_rows * 128)
     prob_queue.enque(out)
     ready = prob_queue.deque(asc.bfloat16)
+    # Token-major BF16 store: sub_rows x 8 blocks (128 BF16), dst gap = (32 - 1) * 8 = 248 blocks.
     asc.data_copy(dest, ready, asc.DataCopyParams(sub_rows, 8, 0, 248))
     prob_queue.free_tensor(ready)
 
@@ -271,6 +281,8 @@ def _aiv_path(pipe, scores, probs, partial, out, plan, core, begin, stop, rows, 
     acc_buf, sum_buf = asc.TBuf(asc.TPosition.VECCALC), asc.TBuf(asc.TPosition.VECCALC)
     max_buf, alpha_buf = asc.TBuf(asc.TPosition.VECCALC), asc.TBuf(asc.TPosition.VECCALC)
     tmp_buf, triangle_buf = asc.TBuf(asc.TPosition.VECCALC), asc.TBuf(asc.TPosition.VECCALC)
+    # UB layout (179264 B total; FP32 = 4 B, BF16 = 2 B): score_queue 2x32768 B, prob_queue 2x16384 B,
+    # partial_queue 32768 B, acc 32768 B, sum 2048 B, max/alpha 4096 B each (2 slots), tmp 4160 B, triangle 1024 B.
     pipe.init_buffer(que=score_queue, num=2, len=ELEMENTS * 4)
     pipe.init_buffer(que=prob_queue, num=2, len=ELEMENTS * 2)
     pipe.init_buffer(que=partial_queue, num=1, len=SUB_ROWS * 128 * 4)
@@ -326,6 +338,7 @@ def _aiv_path(pipe, scores, probs, partial, out, plan, core, begin, stop, rows, 
 def _aic_pipeline(query, key, value, pages, zeros, scores, probs, partial, plan, core, begin, stop, rows, chunks,
                   prefix, table_stride, length, packed: asc.ConstExpr[bool], paged: asc.ConstExpr[bool],
                   grouped: asc.ConstExpr[bool]):
+    # L1 A1 [131072, 163840) B = [128 KiB, 160 KiB), TILE = 16384 BF16 (32 KiB).
     q1 = asc.LocalTensor(asc.bfloat16, asc.TPosition.A1, 131072, TILE)
     pending = asc.array(asc.int32, PIPE_SLOTS, fill_value=0)
     tile_seq = begin - begin
@@ -339,6 +352,7 @@ def _aic_pipeline(query, key, value, pages, zeros, scores, probs, partial, plan,
         else:
             table_base = head // 4 * (prefix + rows) * 128
         asc.wait_flag(asc.HardEvent.MTE1_MTE2, 5)
+        # Nd2NzParams: (1, live, 128, 0, src_d, 128, 1, 0); src_d=128 packed, 4096 = 32*128 token-major.
         if packed:
             asc.data_copy(q1, query[(head * rows + start) * 128:], asc.Nd2NzParams(1, live, 128, 0, 128, 128, 1, 0))
         else:
@@ -469,6 +483,8 @@ def _pair_vector(pipe, scores, probs, partial, out, plan, core, begin, stop, row
     max_buf, alpha_buf = asc.TBuf(asc.TPosition.VECCALC), asc.TBuf(asc.TPosition.VECCALC)
     tmp_buf, triangle_buf = asc.TBuf(asc.TPosition.VECCALC), asc.TBuf(asc.TPosition.VECCALC)
     # 189504 bytes in UB. Keep separate online state for the two heads.
+    #   Breakdown: sq 2x32768 B, pq 2x16384 B, acc 65536 B (2 lanes), sum 4096 B (2 lanes),
+    #   max/alpha 8192 B each (2 parities x 2 lanes x 512 FP32), tmp 4160 B, triangle 1024 B.
     pipe.init_buffer(que=sq, num=2, len=ELEMENTS * 4)
     pipe.init_buffer(que=pq, num=2, len=ELEMENTS * 2)
     pipe.init_buffer(buf=acc_buf, len=2 * SUB_ROWS * 128 * 4)
@@ -498,6 +514,7 @@ def _pair_vector(pipe, scores, probs, partial, out, plan, core, begin, stop, row
                 slot = step % PAIR_SLOTS
                 offset = slot * 128 * KV_TILE + row_offset * cols
                 diagonal = prefix + start + row_offset - inner * KV_TILE
+                # Cross-core flags (mode_id=2 intra-core AIC<->AIV): 0/2/4 QK, 1/3/5 P, 6/7 PV.
                 asc.cross_core_wait_flag(slot * 2, mode_id=0, pipe=asc.PipeID.PIPE_S)
                 _pair_softmax(sq, pq, scores[offset:], probs[offset:], pv, state, maxima, alpha, reduced, triangle, nr,
                               diagonal, cols, lane, inner)
@@ -557,6 +574,7 @@ def paired_kernel(q: asc.GlobalAddress, k: asc.GlobalAddress, v: asc.GlobalAddre
 @lru_cache(maxsize=2)
 def _eager_buffers(device, stream_id):
     """One 25 MiB scratch set per stream. All three tensors live for one kernel."""
+    # 20 AIC: scores 15 MiB (20*3*128*512 FP32) + probs 7.5 MiB (BF16) + partial 2.5 MiB (20*2*16384 FP32) = 25 MiB.
     scores = torch.empty(CORES * PAIR_SLOTS * 128 * KV_TILE, device=device, dtype=torch.float32)
     probs = torch.empty_like(scores, dtype=torch.bfloat16)
     partial = torch.empty(CORES * PIPE_SLOTS * TILE, device=device, dtype=torch.float32)
@@ -619,6 +637,7 @@ def paged_cube_prefill(q, key, value, blocks, prefix, output=None, *, packed_que
             or blocks.device != q.device or prefix < 0):
         raise ValueError("Expected an integer page table on the query device and a nonnegative prefix")
     batch = blocks.size(0) if blocks.ndim == 2 else 1
+    # 128-token NZ page shape: [num_pages, 8 KV heads, 8 C0-stripes, 128 tokens, 16 BF16] (8 * 16 = 128).
     if (not batch or q.ndim != 3 or key.shape[1:] != (8, 8, 128, 16) or not key.size(0) or key.shape != value.shape
             or not q.is_contiguous()
             or any(t.device != q.device or t.dtype != torch.bfloat16 or not t.is_contiguous() for t in (key, value))):

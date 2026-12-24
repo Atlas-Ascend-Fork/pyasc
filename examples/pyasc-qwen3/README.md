@@ -1,6 +1,31 @@
-# 在 Ascend 910B4 上使用 PyAsc 运行 Qwen3-8B
+# Qwen3-8B 单卡推理
 
-本样例在单张 32 GiB Ascend 910B4 上运行 [Qwen3-8B](https://huggingface.co/Qwen/Qwen3-8B) BF16 文本推理，默认支持 Qwen3-8B 原生 **40,960** 上下文，启用混合投机草稿时可选配 [Qwen3-0.6B](https://huggingface.co/Qwen/Qwen3-0.6B)。独立前向可对照 Transformers 验证预填充（prefill）和逐 token 解码（decode）。Out-of-Tree（OOT）插件将同一套纯底层 PyAsc 算子接入 vLLM-Ascend，通过同一入口提供**纯 8B** 与**混合投机**两种兼容 OpenAI API 的服务模式；核心目录（`adapters/`、`kernels/`、`models/`）全部 78 个 Python 文件静态 AST 扫描保持 **0 处高阶 API 回退**。完整阶梯式性能优化与复现实验步骤见 [Ascend 910B4 上基于 PyAsc 的 Qwen3-8B 推理性能优化实验指导手册](docs/Qwen3-8B_Ascend910B4_PyAsc_实验指导手册.md)。
+## 概述
+
+本样例基于 PyAsc 在单张 32 GiB Ascend 910B4 上实现 [Qwen3-8B](https://huggingface.co/Qwen/Qwen3-8B) 原始 BF16 权重文本推理，默认支持原生 **40,960** 上下文，启用混合投机草稿时可选配 [Qwen3-0.6B](https://huggingface.co/Qwen/Qwen3-0.6B)。样例提供两种运行方式，底层共用同一套纯底层 PyAsc 算子（`adapters/`、`kernels/`、`models/` 全部 78 个 Python 文件静态 AST 扫描保持 **0 处高阶 API 回退**）：
+
+- **独立推理**：通过 `tests/verify_forward.py` 等入口完成模型加载、预填充（prefill）与逐 token 解码（decode），支持与 Transformers eager 逐 step 核对 logits 精度。
+- **vLLM-Ascend 服务**：通过 Out-of-Tree（OOT）插件接入 vLLM-Ascend，同一入口提供**纯 8B** 与**混合投机**两种 OpenAI 兼容 HTTP 服务，支持直读分页 NZ 预填充注意力、确定性固定页块 Split-K 解码与验证、变长 n-gram 与可选 0.6B DSL 草稿。
+
+完整阶梯式性能优化与复现实验步骤见 [Ascend 910B4 上基于 PyAsc 的 Qwen3-8B 推理性能优化实验指导手册](docs/Qwen3-8B_Ascend910B4_PyAsc_实验指导手册.md)。
+
+## 运行环境要求
+
+| 类别 | 要求（附已验证版本） |
+| --- | --- |
+| 操作系统 / 架构 | Linux AArch64 |
+| AI 处理器 | Ascend 910B4（32 GiB HBM）；实测宿主机驱动 HDK 25.5.1 |
+| CANN 版本 | 实测 CANN 9.1（官方 `vllm-ascend` 基线对照实测 CANN 9.2.1） |
+| Python 版本 | 3.10 – 3.12（`pyproject.toml` 声明 `>=3.10`，全量实测基于 Python 3.12） |
+| 构建依赖 | LLVM/MLIR（19.1.7 或 22.1.8）、本仓库源码构建的 PyAsc（见[快速入门](../../docs/quick_start.md#envready)） |
+| PyAsc 独立前向、单测与 OOT 服务依赖 | PyTorch 2.10.0、torch_npu 2.10.0.post4、vLLM 0.23.0、vLLM-Ascend 0.23.0（前向对拍需 Transformers、单测需 pytest、AIME 评测需 EvalScope） |
+| 官方 `vllm-ascend` 基线对照（独立镜像） | PyTorch 2.10.0、torch_npu 2.10.0.post7、vLLM 0.30.0、vLLM-Ascend 0.30.0.post2 |
+
+注意：
+
+- 本样例仅支持 NPU 上板运行，PyAsc 构建与 CANN 环境配置见[快速入门](../../docs/quick_start.md#envready)。
+- 上表软件版本为本样例完成全量单测、精度与性能复现的**已验证组合**，并非唯一固定约束。使用其他版本的 Python（`>=3.10`）或 CANN（如 9.1 / 9.2.x）时，需同步匹配对应版本的 `torch_npu`、`vllm` 与 `vllm-ascend` 并按需重测。
+- PyAsc OOT 插件与官方基线对照依赖不同版本的 CANN 与 `vllm-ascend`，建议使用独立虚拟环境或容器隔离（共享同一宿主机驱动）。
 
 ## 目录结构
 
@@ -27,73 +52,48 @@ examples/pyasc-qwen3/
 └── tests/                          # 算子单测、核心 API 边界扫描、前向/服务验证与基准压测脚本
 ```
 
-## 环境与安装
+## 样例规格
 
-PyAsc 插件服务与官方基线对照分别使用以下独立环境，均为 Linux AArch64、Python 3.12，并共享同一宿主机驱动（HDK 25.5.1）。
+| 参数 | Qwen3-8B（目标模型） | Qwen3-0.6B（可选草稿模型） |
+| --- | --- | --- |
+| 权重与激活数据类型 | BF16（`bfloat16`） | BF16（`bfloat16`） |
+| 层数（`num_hidden_layers`） | 36 | 28 |
+| 隐藏维度（`hidden_size`） | 4096 | 1024 |
+| FFN 中间维度（`intermediate_size`） | 12288（SiLU / SwiGLU） | 3072（SiLU / SwiGLU） |
+| 注意力头数（Q / KV，GQA 比例） | 32 / 8（4:1 GQA） | 16 / 8（原生 2:1 GQA） |
+| 单头维度（`head_dim`） | 128 | 128 |
+| 词表大小（`vocab_size`） | 151936（非绑定 `lm_head`） | 151936 |
+| RMSNorm `eps` | `1e-6` | `1e-6` |
+| 默认服务上下文与并发 | 最大上下文 40,960、批预算 4608 token、并发 32、显存比例 0.80、关闭 APC | 常驻显存约 1.62 GiB，仅在单路 1024-token 贪心 n-gram 短命中时介入 |
+| KV 缓存页规格 | 128-token NZ 分页 | 独立草稿缓存（所有输出均由 8B 验证） |
 
-| 用途 | PyTorch / torch_npu | 其他主要依赖 |
-|---|---|---|
-| PyAsc 独立前向、单测与 OOT 插件服务 | 2.10.0 / 2.10.0.post4 | CANN 9.1、vLLM 0.23.0、vLLM-Ascend 0.23.0、PyAsc |
-| 官方 `vllm-ascend` 基线对照（独立镜像） | 2.10.0 / 2.10.0.post7 | CANN 9.2.1、vLLM 0.30.0、vLLM-Ascend 0.30.0.post2 |
+## 样例实现
 
-在 PyAsc 环境中先激活 CANN、ATB 和 Python 环境（如 `source /usr/local/Ascend/cann/set_env.sh`），准备好构建依赖后，从 PyAsc 仓库内任意目录安装 PyAsc 与本样例插件入口，构建前提详见 [PyAsc 构建说明](../../docs/quick_start.md)。后续相对路径均以样例目录为基准。
+### 整体流程
 
-```bash
-repo_root="$(git rev-parse --show-toplevel)"
-python -m pip install "$repo_root"
-cd "$repo_root/examples/pyasc-qwen3"
-python -m pip install --no-deps -e .
+```text
+文本输入 / OpenAI HTTP 请求
+    │  vLLM 分词、队列调度与 128-token KV 块管理（独立前向由 models/ 直接加载）
+    ▼
+词嵌入查表（kernels/embedding.py）
+    │
+    ▼
+36 层解码器（纯底层 PyAsc 算子，可选 28 层 0.6B DSL 草稿）
+    ├── 融合残差 RMSNorm（FP32 sqrt + div，0-ULP 对齐）
+    ├── QKV 投影（冷权重分块 Cube GEMM，C.panel / C.nd）
+    ├── 融合 Q/K Norm + RoPE + 同页合并 KV 写入
+    ├── 注意力：直读分页 NZ 预填充（paged_auto）/ 确定性固定页块 Split-K 解码与验证（det_splitk）
+    ├── O 投影（直读注意力 ND 输出）+ 残差 RMSNorm
+    └── Gate/Up 投影 → 融合 SwiGLU（40-AIV 双缓冲）→ Down 投影
+    │
+    ▼
+最终 RMSNorm + LM Head（M >= 64 门控 L1 复用）→ 设备端采样 / 图内融合前缀验证与提交
 ```
 
-已有权重时，将 `MODEL` 设为本机 Qwen3-8B BF16 权重目录的绝对路径（包含配置、分词器和 safetensors 分片）。启用混合投机小模型草稿时，再将 `DRAFT_MODEL` 设为 Qwen3-0.6B BF16 权重目录。若尚未下载权重，可通过 [Hugging Face CLI](https://huggingface.co/docs/huggingface_hub/guides/cli#hf-download) 获取：
+- **PyAsc 负责**：嵌入查表、8B 与可选 0.6B 全层前向、分页注意力、普通贪心验证提交，以及贪心与内置 `top_k` / `top_p` 设备端采样。
+- **vLLM 负责**：HTTP/OpenAI 协议、请求队列、KV 缓存块管理、请求状态，以及含 `logprobs`、惩罚项（`presence_penalty` / `frequency_penalty` / `repetition_penalty`）或受限参数（`min_tokens`、`logit_bias`、`bad_words`、`allowed_token_ids`、结构化输出）的常规采样路径。
 
-```bash
-export MODEL="${MODEL:-$(hf download Qwen/Qwen3-8B --quiet)}"
-# 可选：启用混合投机 0.6B 草稿时下载
-export DRAFT_MODEL="${DRAFT_MODEL:-$(hf download Qwen/Qwen3-0.6B --quiet)}"
-```
-
-## 独立推理与精度验证
-
-在样例目录运行核心算子边界检查、全量单测和独立前向对拍：
-
-```bash
-python -m pytest -q tests/test_core_api_boundary.py
-PYTHONPATH="$PWD:${PYTHONPATH:-}" python -m pytest -q tests
-PYTHONPATH="$PWD:${PYTHONPATH:-}" python tests/verify_forward.py "$MODEL" --steps 12
-```
-
-- **全量单元测试与边界守卫**：`pytest -q tests` 在真实 910B4 上通过全部 **773 项**测试（0 失败、0 跳过），覆盖直读分页 NZ 预填充注意力、确定性固定页块 Split-K、冷权重分块 GEMM、向量融合算子、160 行验证桶、平衡调度器、变长投机打包与同步快路径；其中 `tests/test_core_api_boundary.py` 通过静态 AST 规则扫描 `adapters/`、`kernels/`、`models/` 全部 **78 个 Python 文件**，禁止出现 `torch_npu.npu_*`、AcLNn、ATB、`asc.adv.*`、Transformers 模型前向或 PyTorch 高阶矩阵/注意力计算调用，实测 **0 处命中**。
-- **独立前向对拍**：`tests/verify_forward.py` 在相同历史上逐 step 对比 BF16 Transformers eager 参考实现与 PyAsc 独立前向的 logits；在 910B4 上实测 **13/13 步（step 0–12）top-1 完全一致**，全词表 logits 最低余弦相似度 **`0.999333`**。
-- **RMSNorm / QK-norm 精度对齐**：`fused_add_rmsnorm` 与 `fused_qknorm_rope_kv` 使用纯底层 FP32 `asc.sqrt + asc.div`（0-ULP IEEE-754 精确，替代硬件 `asc.rsqrt` 近似）并在归一化前对齐 BF16 残差舍入语义。
-- **0.6B DSL 草稿独立验证**：原生 2:1 GQA 纯底层 DSL 0.6B 草稿对输入长度 133 / 1029 / 1031 的独立参考对拍保持 **18/18** 精确一致。
-- **任务级精度、投机自一致性与长上下文一致性**：
-  - **GSM8K 首 100 题（5-shot 贪心）**：PyAsc 纯 8B 得分 **`92/100`**，PyAsc 混合投机得分 **`92/100`**，纯 8B 与混合的原始输出文本逐字完全一致 **`100/100`**（混合总用时 `24.85 s`），与官方 `vllm-ascend 0.30.0.post2` 默认基线 **`92/100`** 任务级等价。
-  - **投机自一致性**：在全部 11 组共 476 条请求（113,152 个输出 token 位置）上，PyAsc 混合模式、PyAsc 纯 8B 与同目标空提议保持 **`100.00%`**（`476/476`、`113,152/113,152`）逐比特一致。
-  - **16K / 32K / 40K 长上下文一致性**：在 16,384 / 32,768 / 40,000 token 大海捞针与代码续写共 6 组长文本测试中，PyAsc 纯 8B 与混合投机保持 **`6/6`（480/480 token）逐比特完全一致**，3 组大海捞针关键密钥全部精确命中（**`3/3`**）。
-
-> **注：** 跨不同算子栈或归约顺序变化时，BF16 累加舍入差异可能影响高并发批中极少数近边际候选 token 的选择，因此不对跨算子栈（PyAsc vs 官方 `vllm-ascend`）声明逐 token 完全无损；在相同 PyAsc 目标模型内部，投机与非投机路径保持 100% 逐比特自一致，标准任务精度与官方完全对齐。
-
-## 使用 vLLM OOT 插件提供服务
-
-激活 PyAsc 环境后，插件通过 `vllm.general_plugins` 中的 `pyasc_qwen3` 入口注册 `Qwen3ForCausalLM`，由 `adapters.vllm_plugin.serve` 统一拉起。默认使用单卡 BF16、原生 **40,960** 上下文、4608 批 token 预算、32 并发序列、0.80 显存比例并关闭前缀缓存（APC）。
-
-**方式一：完整优化服务（混合投机模式，推荐吞吐配置）**
-
-```bash
-python -m adapters.vllm_plugin.serve "$MODEL" --host 127.0.0.1 --port 8000 \
-    --speculative-config '{"method":"ngram"}' --pyasc-causal-draft "$DRAFT_MODEL"
-```
-
-> 省略 `--pyasc-causal-draft "$DRAFT_MODEL"`（且未设置兼容环境变量 `PYASC_CAUSAL_DRAFT`）时，服务仅启用自适应 n-gram 投机，不加载 0.6B 模型，额外草稿显存为 **`0 B`**。
-
-**方式二：纯 8B 服务（无投机）**
-
-```bash
-python -m adapters.vllm_plugin.serve "$MODEL" --host 127.0.0.1 --port 8000
-```
-
-核心优化与职责划分如下：
+### 关键步骤
 
 - **共享底层 PyAsc 算子与原生 40K 长上下文（两种模式共用）**：
   - **直读分页 NZ 预填充注意力（`paged_auto`）**：直接读取 128-token NZ KV 页（0 KV gather），按有效上下文长度在双头复用 `paged_v2`（`<=2048`）与四头共享 L1 KV + 原地 score/P 槽复用 `paged_v3`（`>2048`，工作区 `17.5 MiB`）之间自动分派，配合每 4 层流同步防止长上下文显存重试。
@@ -103,21 +103,95 @@ python -m adapters.vllm_plugin.serve "$MODEL" --host 127.0.0.1 --port 8000
   - **桶感知变长提议与同步气泡压缩**：使用 `QwenSpecScheduler`、O(1) 增量后缀索引与按验证桶收益动态分配长度的 `bucket_pack` 策略，配合新增的 160 行验证桶（及 `M=160` 单遍冷权重验证 GEMM）；图内融合有效行 `lm_head + greedy + commit`（覆盖至 256 行桶），稳态步经单次合并 H2D、单次紧凑 D2H（`8 × 请求数` 字节）与验证图重叠更新，平均同步开销 `Z − B` 压降至 **`0.725 ms/token`**；验证图与混合图串行复用工作区节省约 `1.35 GiB` 显存。
   - **按需原生 2:1 GQA 0.6B DSL 草稿**：显式传入 `--pyasc-causal-draft` 时加载原生 16 查询头 / 8 KV 头的纯底层 DSL 0.6B 模型（`O`/`Down` `N_TILE=64` 提升 20 核利用率，单图两轮 `_block()` 第二轮仅重算 5 行），仅在独占单路贪心请求且 n-gram 短命中时介入，所有输出均经 8B 模型验证。
 - **纯 8B 模式开启的优化**：使用 `WholePromptScheduler` 平衡调度（为解码行保留预算、软上限 1024 token 并保留整条长提示接纳，显著压缩高并发首字延迟）与异步预填充/解码混合批 ACLGraph。
-- **PyAsc 与 vLLM 职责划分**：
-  - **PyAsc 负责**：嵌入查表、8B 与可选 0.6B 全层前向、分页注意力、普通贪心验证提交，以及贪心与内置 `top_k` / `top_p` 设备端采样。
-  - **vLLM 负责**：HTTP/OpenAI 协议、请求队列、KV 缓存块管理、请求状态，以及含 `logprobs`、惩罚项（`presence_penalty` / `frequency_penalty` / `repetition_penalty`）或受限参数（`min_tokens`、`logit_bias`、`bad_words`、`allowed_token_ids`、结构化输出）的常规采样路径。
 
-> **服务预设开关**：入口默认启用完整优化预设（`--pyasc-preset wave1`）；如需对照未开启该预设的行为，可在启动命令追加 `--pyasc-preset baseline` 或设置 `PYASC_PRESET=baseline`。所有单项环境变量（如 `PYASC_PREFILL_ATTN`、`PYASC_PREFILL_GEMM`、`PYASC_FLASH_VERIFY`、`PYASC_SPEC_POLICY`、`PYASC_SPEC_FAST_LOOP`、`PYASC_DRAFT_ROCKET`）与 `--additional-config` 字段均优先于预设生效。
+### 核心接口
 
-在另一终端可验证服务连通性与冷热重放一致性：
+| 接口 | 用途 |
+| --- | --- |
+| `asc.jit` / `asc.ConstExpr` | 声明 AIC/AIV/MIX 内核并传递编译期分块与布局常量 |
+| `asc.TPipe` / `asc.TBuf` / `asc.TQue` | 管理 AIV 片上 Unified Buffer（UB）内存分配与流水队列 |
+| `asc.GlobalTensor` / `asc.GlobalAddress` | 映射全局内存（GM）输入输出、KV 页表与工作区偏移 |
+| `asc.LocalTensor` / `asc.TPosition` | 显式定位 L1（`A1`/`B1`）、L0A/L0B（`A2`/`B2`）、L0C（`CO1`）与 UB 片上张量 |
+| `asc.data_copy` / `asc.load_data` / `asc.mmad` / `asc.fixpipe` | 执行 GM ↔ L1/UB 搬运（含 ND2NZ）、L1 → L0 加载、Cube 矩阵乘累加与 L0C 写回 |
+| `asc.set_flag` / `asc.wait_flag` / `asc.pipe_barrier` / `asc.cross_core_*` | 显式控制核内流水同步（`MTE1`/`MTE2`/`MTE3`/`M`/`V`/`FIX`/`S`）与 AIC/AIV 跨核同步 |
+| `torch_npu_graph_capture` / `torch_npu_launch_batch` | 捕获/回放图并批量下发解码与投机验证内核，压低主机侧调度开销 |
+
+> **Tensor API（`te`）演进说明**：本样例当前全部使用 PyAsc 底层基础接口（`basic` / `core` / `fwk`）实现。截至当前仓库版本，实验性 Tensor API 扩展（[experimental/te/README.md](../../experimental/te/README.md)）仅声明支持 Ascend 950PR/950DT（需搭配 `asc-devkit` 与 CANN 9.3.0），尚未确立 Ascend 910B 端到端支持；待 `te` 支持 Ascend 910B 后，再单开 PR 逐步评估与迁移。
+
+### 分块、多核、流水线逻辑
+
+- **多核切分**：Ascend 910B4 单卡包含 20 个 AIC（Cube 核）与 40 个 AIV（Vector 核）。预填充与验证/解码 GEMM、MIX 注意力算子按输出分块、请求组或 Split-K 页块切分至 Cube 核及配对 AIV 子核；0.6B 草稿的 `O`/`Down`（`N=1024`）使用 `N_TILE=64` 提升 20 核利用率；SwiGLU 等纯向量算子采用 40-AIV 常驻切分。
+- **片上分块**：矩阵乘按 `GM → L1（A1/B1）→ L0A/L0B（A2/B2）→ L0C（CO1）` 逐级分块（冷权重预填充 GEMM 基于 `C.panel` / `C.nd K256` 覆盖 `M=64..4608`）；注意力预填充按 128-token NZ KV 页流式读取，`paged_v2` / `paged_v3` 将单 AIV 在线 Softmax 状态控制在 192 KB UB 容量内，消除全长 `scores / probs` 回写 GM；解码与验证统一按 32 页（4,096 token）固定逻辑页块切分以保证确定性归并顺序。
+- **双缓冲与流水线同步**：Cube 核通过 L1/L0 双缓冲槽与 `MTE2_MTE1`、`MTE1_M`、`M_MTE1`、`FIX_M` 事件重叠权重加载、矩阵乘与 L0C 写回；MIX 注意力通过双工作区槽与跨核事件重叠 `QK/Softmax` 与上一块 `PV`；Flash-Verify 消除 `PIPE_ALL` 粗粒度屏障，减少流水气泡。
+
+## 编译执行
+
+### 端到端部署与测试流程
+
+以下命令汇总了从环境安装、权重准备、服务启动到接口验证与性能测试的完整流程（以推荐吞吐的**混合投机模式**为例；后续相对路径均以 `examples/pyasc-qwen3` 为基准）：
 
 ```bash
+# 1. 加载 CANN/ATB 环境（若镜像已预加载可跳过），从仓库任意目录安装 PyAsc 与本样例插件
+source /usr/local/Ascend/cann/set_env.sh
+repo_root="$(git rev-parse --show-toplevel)"
+python -m pip install "$repo_root"
+cd "$repo_root/examples/pyasc-qwen3"
+python -m pip install --no-deps -e .
+
+# 2. 指定本地 BF16 权重目录（未下载时可通过 Hugging Face CLI 获取）
+export MODEL="${MODEL:-$(hf download Qwen/Qwen3-8B --quiet)}"
+# 可选：启用混合投机 0.6B 草稿时下载（不启用可省略）
+export DRAFT_MODEL="${DRAFT_MODEL:-$(hf download Qwen/Qwen3-0.6B --quiet)}"
+
+# 3.（终端 A）启动 vLLM-Ascend OOT 服务（混合投机模式，默认原生 40,960 上下文）
+python -m adapters.vllm_plugin.serve "$MODEL" --host 127.0.0.1 --port 8000 \
+    --speculative-config '{"method":"ngram"}' --pyasc-causal-draft "$DRAFT_MODEL"
+
+# 4.（终端 B）服务就绪后验证接口一致性并执行 7 组标准随机压测（首次遇到新形状会触发编译与图捕获）
+cd /path/to/pyasc/examples/pyasc-qwen3
+export MODEL="/path/to/Qwen3-8B"
 curl -fsS http://127.0.0.1:8000/v1/models
 curl -fsS http://127.0.0.1:8000/v1/chat/completions -H 'Content-Type: application/json' \
     -d "{\"model\":\"$MODEL\",\"messages\":[{\"role\":\"user\",\"content\":\"法国的首都是哪里？\"}],\"temperature\":0,\"max_tokens\":32}"
 python tests/verify_service.py --base-url http://127.0.0.1:8000 --model "$MODEL" \
     --long-tokenizer "$MODEL" --wide-windows
+python tests/bench_serve.py --model "$MODEL" --tokenizer "$MODEL" \
+    --base-url http://127.0.0.1:8000 --result-dir results/pyasc
 ```
+
+### 其他运行方式
+
+- **纯 8B 服务 / 仅 n-gram 投机**：插件通过 `vllm.general_plugins` 中的 `pyasc_qwen3` 入口注册 `Qwen3ForCausalLM`，替换第 3 步的启动命令即可切换模式：
+
+  ```bash
+  # 仅自适应 n-gram 投机（不加载 0.6B 草稿，额外草稿显存 0 B；请确保未设置 PYASC_CAUSAL_DRAFT）
+  python -m adapters.vllm_plugin.serve "$MODEL" --host 127.0.0.1 --port 8000 \
+      --speculative-config '{"method":"ngram"}'
+
+  # 纯 8B 服务（无投机）
+  python -m adapters.vllm_plugin.serve "$MODEL" --host 127.0.0.1 --port 8000
+  ```
+
+- **服务预设开关与单项覆盖**：入口默认启用完整优化预设（`--pyasc-preset wave1`）；如需对照未开启该预设的行为，可在启动命令追加 `--pyasc-preset baseline` 或设置 `PYASC_PRESET=baseline`。所有单项环境变量（如 `PYASC_PREFILL_ATTN`、`PYASC_PREFILL_GEMM`、`PYASC_FLASH_VERIFY`、`PYASC_SPEC_POLICY`、`PYASC_SPEC_FAST_LOOP`、`PYASC_DRAFT_ROCKET`）与 `--additional-config` 字段均优先于预设生效。
+
+- **独立推理与精度验证**：在样例目录运行核心算子边界检查、全量单测和独立前向对拍：
+
+  ```bash
+  python -m pytest -q tests/test_core_api_boundary.py
+  PYTHONPATH="$PWD:${PYTHONPATH:-}" python -m pytest -q tests
+  PYTHONPATH="$PWD:${PYTHONPATH:-}" python tests/verify_forward.py "$MODEL" --steps 12
+  ```
+
+  - **全量单元测试与边界守卫**：`pytest -q tests` 在真实 910B4 上通过全部 **773 项**测试（0 失败、0 跳过），覆盖直读分页 NZ 预填充注意力、确定性固定页块 Split-K、冷权重分块 GEMM、向量融合算子、160 行验证桶、平衡调度器、变长投机打包与同步快路径；其中 `tests/test_core_api_boundary.py` 通过静态 AST 规则扫描 `adapters/`、`kernels/`、`models/` 全部 **78 个 Python 文件**，禁止出现 `torch_npu.npu_*`、AcLNn、ATB、`asc.adv.*`、Transformers 模型前向或 PyTorch 高阶矩阵/注意力计算调用，实测 **0 处命中**。
+  - **独立前向对拍**：`tests/verify_forward.py` 在相同历史上逐 step 对比 BF16 Transformers eager 参考实现与 PyAsc 独立前向的 logits；在 910B4 上实测 **13/13 步（step 0–12）top-1 完全一致**，全词表 logits 最低余弦相似度 **`0.999333`**。
+  - **RMSNorm / QK-norm 精度对齐**：`fused_add_rmsnorm` 与 `fused_qknorm_rope_kv` 使用纯底层 FP32 `asc.sqrt + asc.div`（0-ULP IEEE-754 精确，替代硬件 `asc.rsqrt` 近似）并在归一化前对齐 BF16 残差舍入语义。
+  - **0.6B DSL 草稿独立验证**：原生 2:1 GQA 纯底层 DSL 0.6B 草稿对输入长度 133 / 1029 / 1031 的独立参考对拍保持 **18/18** 精确一致。
+  - **任务级精度、投机自一致性与长上下文一致性**：
+    - **GSM8K 首 100 题（5-shot 贪心）**：PyAsc 纯 8B 得分 **`92/100`**，PyAsc 混合投机得分 **`92/100`**，纯 8B 与混合的原始输出文本逐字完全一致 **`100/100`**（混合总用时 `24.85 s`），与官方 `vllm-ascend 0.30.0.post2` 默认基线 **`92/100`** 任务级等价。
+    - **投机自一致性**：在全部 11 组共 476 条请求（113,152 个输出 token 位置）上，PyAsc 混合模式、PyAsc 纯 8B 与同目标空提议保持 **`100.00%`**（`476/476`、`113,152/113,152`）逐比特一致。
+    - **16K / 32K / 40K 长上下文一致性**：在 16,384 / 32,768 / 40,000 token 大海捞针与代码续写共 6 组长文本测试中，PyAsc 纯 8B 与混合投机保持 **`6/6`（480/480 token）逐比特完全一致**，3 组大海捞针关键密钥全部精确命中（**`3/3`**）。
+
+  > **注：** 跨不同算子栈或归约顺序变化时，BF16 累加舍入差异可能影响高并发批中极少数近边际候选 token 的选择，因此不对跨算子栈（PyAsc vs 官方 `vllm-ascend`）声明逐 token 完全无损；在相同 PyAsc 目标模型内部，投机与非投机路径保持 100% 逐比特自一致，标准任务精度与官方完全对齐。
 
 ## 性能测试
 

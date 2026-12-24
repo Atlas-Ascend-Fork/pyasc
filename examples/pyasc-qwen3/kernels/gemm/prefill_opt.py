@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -117,6 +117,7 @@ def l1_reuse_pingpong_kernel(
     x.set_global_buffer(a)
     w.set_global_buffer(weight)
     y.set_global_buffer(output)
+    # A1: [0, 65536) B; B1: [65536, 98304) B; A2/B2: 32768 bf16 (64 KiB); CO1: 32768 fp32 (128 KiB).
     a1 = asc.LocalTensor(asc.bfloat16, asc.TPosition.A1, 0, 32768)
     b1 = asc.LocalTensor(asc.bfloat16, asc.TPosition.B1, 65536, 16384)
     a2 = asc.LocalTensor(asc.bfloat16, asc.TPosition.A2, 0, 32768)
@@ -133,6 +134,7 @@ def l1_reuse_pingpong_kernel(
         asc.wait_flag(asc.HardEvent.FIX_M, 0)
         for step in asc.range(inputs // 64):
             slot = step % 2
+            # Per-slot elements: A = 256*64 = 16384 bf16 (32 KiB), B = 128*64 = 8192 bf16 (16 KiB).
             ao, bo = slot * 16384, slot * 8192
             asc.wait_flag(asc.HardEvent.MTE1_MTE2, slot)
             asc.data_copy(a1[ao:], x[(step * rows + row) * 64:], count=live * 64)
@@ -143,6 +145,7 @@ def l1_reuse_pingpong_kernel(
             asc.wait_flag(asc.HardEvent.M_MTE1, 3 + slot)
             asc.load_data(a2[ao:], a1[ao:], asc.LoadData2DParams(0, live // 4, 1, 0, 0, False, 0))
             # Keep the two L0B slots in different 32 KiB banks.
+            # 32 = 128*64 / 256 contiguous 16x16 fractals.
             asc.load_data(b2[ao:], b1[bo:], asc.LoadData2DParams(0, 32, 1, 0, 0, False, 0))
             asc.set_flag(asc.HardEvent.MTE1_MTE2, slot)
             asc.set_flag(asc.HardEvent.MTE1_M, slot)
@@ -151,6 +154,7 @@ def l1_reuse_pingpong_kernel(
                 co, a2[ao:], b2[ao:],
                 asc.MmadParams(m=upper, n=128, k=64, unit_flag=0, cmatrix_source=False, cmatrix_init_val=(step == 0)))
             if live > 128:
+                # Lower half: CO1 +16384 fp32 (128x128), A2 +8192 bf16 (128x64).
                 asc.mmad(
                     co[16384:], a2[ao + 8192:], b2[ao:],
                     asc.MmadParams(m=live - 128, n=128, k=64, unit_flag=0, cmatrix_source=False,
@@ -184,6 +188,7 @@ def direct_prefill_v2_kernel(
     x.set_global_buffer(a)
     w.set_global_buffer(weight)
     y.set_global_buffer(output)
+    # A2/B2: 32768 bf16 (64 KiB, two 16384-elem banks); CO1: 32768 fp32 (128 KiB, co_slots of 128/co_slots KiB).
     a2 = asc.LocalTensor(asc.bfloat16, asc.TPosition.A2, 0, 32768)
     b2 = asc.LocalTensor(asc.bfloat16, asc.TPosition.B2, 0, 32768)
     co = asc.LocalTensor(asc.float32, asc.TPosition.CO1, 0, 32768)
@@ -212,10 +217,12 @@ def direct_prefill_v2_kernel(
                 asc.load_data(a2[operand:], x[(step * rows + row) * 64:],
                               asc.LoadData2DParams(0, live // 4, 1, 0, 0, False, 0))
                 if tn == 256:
+                    # 64 = 256*64 / 256 fractals; 16384 = 64*256 bf16 per K64 weight panel.
                     asc.load_data(b2[operand:], w[base + step * 16384:], asc.LoadData2DParams(0, 64, 1, 0, 0, False, 0))
                 else:
                     # A half panel is four runs of 8 fractals, separated by
                     # 8 skipped fractals. One contiguous 32-repeat load is wrong.
+                    # 2048 = 128*16 bf16 (half panel), 4096 = 256*16 bf16 (full panel) per K16 stripe.
                     for stripe in asc.static_range(4):
                         asc.load_data(b2[operand + stripe * 2048:], w[base + step * 16384 + stripe * 4096:],
                                       asc.LoadData2DParams(0, 8, 1, 0, 0, False, 0))
@@ -242,11 +249,14 @@ def _stage_activation(a1, x, ao, k, row, rows, live, inputs: asc.ConstExpr[int],
         if chunks == 1:
             asc.data_copy(a1[ao:], x[k * rows + row * 64:], count=live * 64)
         else:
+            # Panel K64 chunks: live*4 blocks of 32 B (live*64 bf16), gap (rows-live)*4 / (tm-live)*4.
             asc.data_copy(a1[ao:], x[k * rows + row * 64:],
                           asc.DataCopyParams(chunks, live * 4, (rows - live) * 4, (tm - live) * 4))
     elif nz_input:
+        # Full-NZ [K/16, M, 16]: 4*chunks K16 stripes of live 32-B blocks, gaps rows-live and tm-live.
         asc.data_copy(a1[ao:], x[k * rows + row * 16:], asc.DataCopyParams(4 * chunks, live, rows - live, tm - live))
     else:
+        # Nd2NzParams: nd_num=1, live x (64*chunks), src_d_value=inputs, dst_nz_c0_stride=tm.
         asc.data_copy(a1[ao:], x[row * inputs + k:], asc.Nd2NzParams(1, live, 64 * chunks, 0, inputs, tm, 1, 0))
 
 
@@ -256,6 +266,7 @@ def _load_activation(a2, a1, operand, src, live, tm: asc.ConstExpr[int], panel_i
         asc.load_data(a2[operand:], a1[src:], asc.LoadData2DParams(0, live // 4, 1, 0, 0, False, 0))
     else:
         # Gather four K16 fractals per row fractal from the L1 NZ pitch.
+        # 1024 = 4*256 bf16 (16x64) per lane; src_stride=tm/16 steps across C0 slices.
         if live == tm:
             for lane in asc.static_range(tm // 16):
                 asc.load_data(a2[operand + lane * 1024:], a1[src + lane * 256:],
@@ -292,6 +303,8 @@ def l1_nd_pingpong_kernel(
     x.set_global_buffer(a)
     w.set_global_buffer(weight)
     y.set_global_buffer(output)
+    # A1: [0, 2*a_size) B (retained + 2 streaming banks, bf16); B1: [2*a_size, 2*a_size + 4*tn*64*chunks) B.
+    # A2/B2: 32768 bf16 (64 KiB) each; CO1: 32768 fp32 (128 KiB, 1x32768 or 2x16384 slots).
     a_size = tm * 64 * (retained + 2 * chunks)
     a1 = asc.LocalTensor(asc.bfloat16, asc.TPosition.A1, 0, a_size)
     b1 = asc.LocalTensor(asc.bfloat16, asc.TPosition.B1, 2 * a_size, 2 * tn * 64 * chunks)
@@ -333,8 +346,10 @@ def l1_nd_pingpong_kernel(
                 else:
                     _stage_activation(a1, x, ao, k, row, rows, live, inputs, chunks, panel_input, nz_input, tm)
                 if tn == 256:
+                    # 16384 = 256*64 bf16 per K64 full weight panel.
                     asc.data_copy(b1[bo:], w[base + k * 256:], count=16384 * chunks)
                 else:
+                    # Half panel: 4*chunks K16 stripes, 128 of 256 blocks (32 B each), src_stride=128.
                     asc.data_copy(b1[bo:], w[base + k * 256:], asc.DataCopyParams(4 * chunks, 128, 128, 0))
                 asc.set_flag(asc.HardEvent.MTE2_MTE1, bank)
                 asc.wait_flag(asc.HardEvent.MTE2_MTE1, bank)
@@ -344,6 +359,7 @@ def l1_nd_pingpong_kernel(
                     operand = slot * 16384
                     asc.wait_flag(asc.HardEvent.M_MTE1, 3 + slot)
                     _load_activation(a2, a1, operand, ao + inner * tm * 64, live, tm, panel_input)
+                    # tn // 4 = tn * 64 / 256 contiguous 16x16 fractals for K64.
                     asc.load_data(b2[operand:], b1[bo + inner * tn * 64:],
                                   asc.LoadData2DParams(0, tn // 4, 1, 0, 0, False, 0))
                     if inner == chunks - 1:
@@ -381,6 +397,7 @@ def _launch(kernel, x, weight, packed_output, tm, tn, group, *options):
     if rows:
         jobs = ((rows + tm - 1) // tm) * (columns // tn)
         stream = ctypes.c_void_p(torch.npu.current_stream().npu_stream)
+        # Cap launch grid at the 20 AIC cores on Ascend 910B4.
         kernel[min(20, jobs), stream](x, weight, y, rows, columns, inputs, packed_output, group, *options)
     return y
 
@@ -413,6 +430,7 @@ def direct_prefill_v2(x, weight, *, packed_output: bool = False, tm=128, tn=256,
 def _staged(x, weight, packed_output, input_layout, group, k_l1, reuse, tm, tn):
     if k_l1 not in (64, 128, 256) or x.size(-1) % k_l1:
         raise ValueError("Expected complete 64, 128 or 256 channel L1 tiles")
+    # rows <= 16384 keeps uint16 DataCopyParams src_stride = (rows - live) * 4 <= 65472.
     if k_l1 > 64 and input_layout == "panel" and x.size(0) > 16384:
         raise ValueError("Panel stride exceeds the DMA field")
     if input_layout not in ("nd", "nz", "panel"):
@@ -426,6 +444,7 @@ def _staged(x, weight, packed_output, input_layout, group, k_l1, reuse, tm, tn):
     # retained K batches. L0A/B always ping-pong at K64, even for K256.
     available = 262144 - 2 * (tm + tn) * k_l1
     retained = min(available // (tm * k_l1), x.size(1) // k_l1) * chunks if reuse > 1 else 0
+    # Two 64 KiB (16384 fp32) CO1 slots when tm*tn fits in half of the 128 KiB accumulator.
     co_slots = 2 if tm * tn <= 16384 else 1
     return _launch(l1_nd_pingpong_kernel, x, weight, packed_output, tm, tn * siblings, group, input_layout == "panel",
                    input_layout == "nz", chunks, siblings, retained, tm, tn, co_slots)

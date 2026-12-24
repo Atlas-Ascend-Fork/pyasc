@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -25,6 +25,7 @@ from models.qwen3_8b.decode_fwd import cube_splits, decode_attention
 from models.qwen3_8b.decode_step import prepare_decode_workspace, verify_attention
 from models.qwen3_8b.prefill_fwd import prefill_chunk
 
+# Valid split-K divisors of 20 AIC cores on Ascend 910B4 (max 5 supported by merge_verify_kernel).
 DECODE_SPLITS = int(os.getenv("PYASC_FLASH_DECODE_SPLITS", "1"))
 if DECODE_SPLITS not in (1, 2, 4, 5):
     raise ValueError("PYASC_FLASH_DECODE_SPLITS must be 1, 2, 4 or 5")
@@ -55,6 +56,7 @@ class PyAscAttentionBackend(AscendAttentionBackend):
 
         cfg = get_current_vllm_config()
         spec = cfg.speculative_config
+        # Fused TND accepts <= 16 rows/req; 63 drafts + 1 bonus = 64 max; > 31 requires pyasc_adaptive_drafts.
         if (spec is None or spec.method != "ngram" or not 16 <= spec.num_speculative_tokens <= 63
                 or not vllm_version_is("0.23.0")):
             return builder
@@ -72,6 +74,7 @@ class PyAscAttentionBackend(AscendAttentionBackend):
         if page_size == 128:
             # vLLM allocates and moves complete pages. The plugin owns the layout
             # within each page for every read and write.
+            # NZ page shape: [num_pages, kv_heads=8, head_dim/16=8, page_size=128, C0=16].
             key = key.view(-1, 8, 8, 128, 16)
             value = value.view_as(key)
         pos = positions[:actual].contiguous()
@@ -114,6 +117,7 @@ class PyAscAttentionBackend(AscendAttentionBackend):
         if groups is not None:
             from kernels.attention.grouped_verify import grouped_verify
             query = prepare(0, actual)
+            # Qwen3-8B hidden width: 32 Q heads * 128 head_dim = 4096.
             output[:actual].copy_(grouped_verify(query, key, value, *groups).view(actual, 4096))
             return
         plan = getattr(meta, "pyasc_ragged_plan", None)
@@ -149,6 +153,7 @@ class PyAscAttentionBackend(AscendAttentionBackend):
                     from .verification_graph import pack_verify_groups
 
                     groups = torch.tensor(pack_verify_groups(stops[:owner], d), device=slots.device, dtype=torch.int32)
+                    # Packed layout: 4-int32 header at [:4], followed by 4-int32 Flash-Verify descriptors at [4:].
                     meta.pyasc_decode_groups = (groups[4:].view(-1, 4), groups[:4])
                     scratch = meta.pyasc_verify_workspace = prepare_decode_workspace(d, meta.block_tables)
                 write_decodes(0, d, meta.block_tables[:owner])
@@ -170,6 +175,7 @@ class PyAscAttentionBackend(AscendAttentionBackend):
                         next_owner += 1
                     # One physical NZ pitch spans the complete projection.
                     # Mixed, ragged and padded outputs remain token-major.
+                    # 64-token Cube tile alignment; 8192 cap keeps uint16 DMA stride (actual - 1) * 8 <= 65535.
                     nz = (allow_nz and PREFILL_ATTN == "baseline" and start == 0 and stop == actual == len(output)
                           and count % 64 == 0 and prefix % 64 == 0 and actual <= 8192)
                     # Padded graph rows have no physical KV slots. Read fresh

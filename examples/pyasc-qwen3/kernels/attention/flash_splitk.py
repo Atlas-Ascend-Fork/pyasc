@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -37,6 +37,10 @@ def _cube(q, k, v, table, scores, probs, partial, owner, row, head, stride, end,
     sc.set_global_buffer(scores)
     pr.set_global_buffer(probs)
     pv.set_global_buffer(partial)
+    # L1 (114688 B = 112 KiB), L0A (49152 B = 48 KiB), L0B (65536 B = 64 KiB), L0C (65536 B = 64 KiB).
+    # Offsets are bytes, counts are elements (sized to match shared flash_verify helpers):
+    #   qa: A1 [0..16384 B), 8192 bf16; pa: A1 [16384..49152 B), 2 x 8192 bf16; kv: B1 [49152..114688 B), 2 x 16384 bf16
+    #   qa2/pa2 mirror qa/pa in L0A; kv2 mirrors kv in L0B; co: CO1 [0..65536 B), 2 x 8192 fp32
     qa = asc.LocalTensor(asc.bfloat16, asc.TPosition.A1, 0, 8192)
     pa = asc.LocalTensor(asc.bfloat16, asc.TPosition.A1, 16384, 16384)
     kv = asc.LocalTensor(asc.bfloat16, asc.TPosition.B1, 49152, 32768)
@@ -44,6 +48,7 @@ def _cube(q, k, v, table, scores, probs, partial, owner, row, head, stride, end,
     pa2 = asc.LocalTensor(asc.bfloat16, asc.TPosition.A2, 16384, 16384)
     kv2 = asc.LocalTensor(asc.bfloat16, asc.TPosition.B2, 0, 32768)
     co = asc.LocalTensor(asc.float32, asc.TPosition.CO1, 0, 16384)
+    # Single-token decode: row_count=1, m_fracts=1, m_aligned=16, grouped=False, gqa_ratio=4.
     _load_q_to_l0a(qa, qa2, query, row, 1, head, 1, 16, False, 4)
     page_count = (end + 127) // 128
     # Two score slots. Wait for tile i-1 before recycling its slot at i+1.
@@ -56,8 +61,10 @@ def _cube(q, k, v, table, scores, probs, partial, owner, row, head, stride, end,
             last = first + pages
             if last > page_count:
                 last = page_count
+            # 4 Q heads x pages * 128 tokens per score slot; q_rows=4, m_aligned=16.
             _qk_tile(qa2, kv, kv2, co, key, blocks, sc[slot * 4 * pages * 128:], owner, head, stride, first, last, end,
                      4, 16, (last - first) * 128)
+            # Cross-core flags (mode_id=2 intra-core AIC<->AIV): 0/2 = QK ready, 1/3 = probs ready, 4/6 = PV ready.
             asc.cross_core_set_flag(slot * 2, mode_id=2, pipe=asc.PipeID.PIPE_FIX)
         if i > begin:
             prev = i - 1
@@ -69,6 +76,7 @@ def _cube(q, k, v, table, scores, probs, partial, owner, row, head, stride, end,
                 if p1 > page_count:
                     p1 = page_count
                 dest = ps if fast else prev
+                # 512 = 4 Q heads x head_dim=128 fp32 per PV tile.
                 _pv_tile(pa, pa2, kv, kv2, co, pr[ps * 4 * pages * 128:], value, blocks, pv[(base + dest) * 512:],
                          owner, head, stride, p0, p1, end, 4, 1, 16, (p1 - p0) * 128, False)
                 if fast:
@@ -83,12 +91,18 @@ def _vector(buf, scores, probs, maxima, stats, group, part, end, begin, stop, ba
     sc, pr, seeds, states = asc.GlobalTensor(), asc.GlobalTensor(), asc.GlobalTensor(), asc.GlobalTensor()
     sc.set_global_buffer(scores)
     pr.set_global_buffer(probs)
+    # seeds: 32 fp32/prefix job (2 subcores x 2 Q heads x 8-lane max); states: 64 fp32/tile (high[0..32), den[32..64)).
     seeds.set_global_buffer(maxima + group * 2 * (splits - 1) * 32 + sub * 16)
     states.set_global_buffer(stats + base * 64 + sub * 16)
+    # UB layout (24576 B = 6144 fp32, from _split_kernel): x fp32[0..2048) (8192 B, 2 heads x max 1024 cols),
+    # high [2048..2064) (64 B), den [2064..2080) (64 B), alpha [2080..2112) (128 B), reduced [2112..3136) (4096 B),
+    # scalars [3136..3152) (64 B), nxt [3152..3216) (256 B), factor [3216..3280) (256 B),
+    # scratch [3280..4096) (3264 B), prob bf16[8192..10240) = byte [16384..20480) (4096 B); 4096 B spare tail.
     x = buf.get(asc.float32)
     high, den, alpha = x[2048:], x[2064:], x[2080:]
     reduced, scalars, nxt, factor, scratch = x[2112:], x[3136:], x[3152:], x[3216:], x[3280:]
     prob = buf.get(asc.bfloat16)[8192:]
+    # -1e30 initial max sentinel; 16 = 2 Q heads x 8 replicated fp32 lanes (one 32B block/head).
     asc.duplicate(high, -1e30, count=16)
     asc.pipe_barrier(asc.PipeID.PIPE_V)
     if not prefix_only:
@@ -115,6 +129,7 @@ def _vector(buf, scores, probs, maxima, stats, group, part, end, begin, stop, ba
             for h in asc.static_range(2):
                 reduce_row(scalars, x[h * width:], scratch, width, True)
                 asc.pipe_barrier(asc.PipeID.PIPE_V)
+                # BrcbRepeatParams(dst_blk_stride=1, dst_rep_stride=8): broadcast 8 scalars to 8 x 32B blocks.
                 asc.brcb(nxt, scalars, 1, asc.BrcbRepeatParams(1, 8))
                 asc.pipe_barrier(asc.PipeID.PIPE_V)
                 asc.max(high[h * 8:], high[h * 8:], nxt, count=8)
@@ -156,12 +171,14 @@ def _split_kernel(q: asc.GlobalAddress, k: asc.GlobalAddress, v: asc.GlobalAddre
     indices, lengths = asc.GlobalTensor(), asc.GlobalTensor()
     indices.set_global_buffer(slots)
     lengths.set_global_buffer(positions)
+    # Prefix pass halves each of the (splits - 1) preceding splits into 2 jobs; 2 slots x 4 Q heads x tile width.
     per_group = 2 * (splits - 1) if prefix_only else splits
     divisor = 2 * splits if prefix_only else splits
     offset = core * 2 * 4 * pages * 128
     if asc.ascend_is_aiv():
         pipe = asc.TPipe()
         buf = asc.TBuf(asc.TPosition.VECCALC)
+        # 24576 B = 24 KiB (6144 fp32); partitioned in _vector.
         pipe.init_buffer(buf, 24576)
         for job in asc.range(core, rows * 8 * per_group, CUBE_CORES):
             group = job // per_group
@@ -195,22 +212,27 @@ def _merge(slots: asc.GlobalAddress, positions: asc.GlobalAddress, partial: asc.
                                          asc.GlobalTensor())
     indices.set_global_buffer(slots)
     lengths.set_global_buffer(positions)
+    # 4 Q heads/KV-head group; partial = 512 fp32/tile (4x128), stats = 64 fp32/tile (2 x 4 x 8), 32 Q heads/row.
     base = head // 4 * capacity
     pv.set_global_buffer(partial + base * 512 + head % 4 * 128)
     states.set_global_buffer(stats + base * 64 + head % 4 * 8)
     dst.set_global_buffer(output + head * 128)
     end = _visible_end(lengths, indices, head // 32, scheduled)
     tiles = (end + pages * 128 - 1) // (pages * 128)
-    # At most 160 tiles even at 2 pages/tile. One AIV owns each Q head.
+    # At most 160 tiles even at 2 pages/tile (320 pages = 40960 tokens max in flash_decode). One AIV per Q head.
     bound = 320 // pages
     pipe = asc.TPipe()
     buf = asc.TBuf(asc.TPosition.VECCALC)
+    # UB layout ((bound * 152 + 256) * 4 B; 152 = 128 + 8 + 8 + 8 fp32/tile, max 98304 B = 96 KiB at bound=160):
+    # x [0..128b), high [128b..136b), den [136b..144b), alpha [144b..152b), acc [152b..152b+128),
+    # out bf16[(152b+128)*2..(152b+128)*2+128) (256 B) + 256 B pad (b = bound).
     pipe.init_buffer(buf, (bound * 152 + 256) * 4)
     x = buf.get(asc.float32)
     high, den, alpha = x[bound * 128:], x[bound * 136:], x[bound * 144:]
     acc = x[bound * 152:]
     out = buf.get(asc.bfloat16)[(bound * 152 + 128) * 2:]
     if tiles > 0:
+        # DataCopyParams in 32B blocks (8 fp32/block): pv 16 blocks (skip 3 siblings = 48); stats 1 block (skip 7).
         asc.data_copy(x, pv, asc.DataCopyParams(tiles, 16, 48, 0))
         asc.data_copy(high, states, asc.DataCopyParams(tiles, 1, 7, 0))
         asc.data_copy(den, states[32:], asc.DataCopyParams(tiles, 1, 7, 0))
@@ -223,6 +245,7 @@ def _merge(slots: asc.GlobalAddress, positions: asc.GlobalAddress, partial: asc.
             asc.pipe_barrier(asc.PipeID.PIPE_V)
             for i in asc.range(1, tiles):
                 a = alpha[(i - 1) * 8:]
+                # mask=64, repeat_times=2 covers 128 fp32; (1,0,1,8,0,8) broadcasts one 8-fp32 block across acc.
                 asc.mul(acc, a, acc, 64, 2, asc.BinaryRepeatParams(1, 0, 1, 8, 0, 8))
                 asc.mul(den, den, a, count=8)
                 asc.pipe_barrier(asc.PipeID.PIPE_V)
@@ -230,6 +253,7 @@ def _merge(slots: asc.GlobalAddress, positions: asc.GlobalAddress, partial: asc.
                 asc.add(den, den, den[i * 8:], count=8)
                 asc.pipe_barrier(asc.PipeID.PIPE_V)
         asc.pipe_barrier(asc.PipeID.PIPE_V)
+        # (1,1,0,8,8,0) broadcasts the 8-fp32 den block across both 64-lane repeats (128 fp32).
         asc.div(acc, acc, den, 64, 2, asc.BinaryRepeatParams(1, 1, 0, 8, 8, 0))
         asc.pipe_barrier(asc.PipeID.PIPE_V)
         asc.cast(out, acc, asc.RoundMode.CAST_RINT, count=128)
@@ -248,7 +272,11 @@ def _vector_fast(buf, scores, probs, pv_tiles, partial, job, end, begin, stop, p
     sc.set_global_buffer(scores)
     pr.set_global_buffer(probs)
     pv.set_global_buffer(pv_tiles)
+    # 136 = 128 numerator + 8-fp32 (32B block) [max, sum] per (job, Q head).
     dst.set_global_buffer(partial + (job * 4 + sub * 2) * 136)
+    # UB layout (20480 B = 5120 fp32, from _split_fast): fp32[0..3280) matches _vector, then scratch [3280..3584)
+    # (1216 B), tile [3584..3840) (1024 B, 2x128 PV), acc [3840..4096) (1024 B, 2x128),
+    # prob bf16[8192..10240) = byte [16384..20480) (4096 B, 2x1024 bf16).
     x = buf.get(asc.float32)
     high, den, alpha = x[2048:], x[2064:], x[2080:]  # two alpha slots of 2 * 8 lanes
     reduced, scalars, nxt, factor, scratch = x[2112:], x[3136:], x[3152:], x[3216:], x[3280:]
@@ -296,6 +324,7 @@ def _vector_fast(buf, scores, probs, pv_tiles, partial, job, end, begin, stop, p
         high.set_value(h * 8 + 1, den.get_value(h * 8))
     fence(asc.HardEvent.S_MTE3)
     fence(asc.HardEvent.V_MTE3)
+    # 32B blocks (8 fp32): 16-block numerator skipping 1 stat block; 1-block [max, sum] skipping next 16-block num.
     asc.data_copy(dst, acc, asc.DataCopyParams(2, 16, 0, 1))
     asc.data_copy(dst[128:], high, asc.DataCopyParams(2, 1, 0, 16))
     asc.pipe_barrier(asc.PipeID.PIPE_ALL)
@@ -314,6 +343,7 @@ def _split_fast(q: asc.GlobalAddress, k: asc.GlobalAddress, v: asc.GlobalAddress
     if asc.ascend_is_aiv():
         pipe = asc.TPipe()
         buf = asc.TBuf(asc.TPosition.VECCALC)
+        # 5120 * 4 = 20480 B (20 KiB); partitioned in _vector_fast.
         pipe.init_buffer(buf, 5120 * 4)
         for job in asc.range(core, rows * 8 * splits, CUBE_CORES):
             group = job // splits
@@ -322,6 +352,7 @@ def _split_fast(q: asc.GlobalAddress, k: asc.GlobalAddress, v: asc.GlobalAddress
             tiles = (end + pages * 128 - 1) // (pages * 128)
             begin = tiles * part // splits
             stop = tiles * (part + 1) // splits
+            # 1024 = 2 ping-pong slots x 4 Q heads x head_dim=128 fp32 PV scratch per core.
             _vector_fast(buf, scores + offset, probs + offset, pv_tiles + core * 1024, partial, job, end, begin, stop,
                          pages)
     if asc.ascend_is_aic():
@@ -348,14 +379,16 @@ def _merge_fast(partial: asc.GlobalAddress, output: asc.GlobalAddress, splits: a
     dst.set_global_buffer(output + head * 128)
     pipe = asc.TPipe()
     buf = asc.TBuf(asc.TPosition.VECCALC)
-    # Up to five splits: 5*136 packed words, 5*64 broadcast words,
-    # then 8 for the peak, 5*8 weights and a BF16 output vector.
+    # Up to five splits (4608 B = 1152 fp32): x [0..680) (5*136), expanded [680..1000) (5*64),
+    # peak [1000..1008) (8), weights [1008..1048) (5*8), out bf16[2176..2304) = byte [4352..4608) (256 B).
     pipe.init_buffer(buf, 1152 * 4)
     x = buf.get(asc.float32)
     expanded, peak, weights = x[680:], x[1000:], x[1008:]
     out = buf.get(asc.bfloat16)[2176:]
+    # 32B blocks (8 fp32): 17 blocks (136 fp32) per split; src_stride=51 skips 3 sibling Q heads (3 * 17).
     asc.data_copy(x, src, asc.DataCopyParams(splits, 17, 51, 0))
     fence(asc.HardEvent.MTE2_V)
+    # Broadcast each split's 8-fp32 stat tail to 8 x 32B blocks (64 fp32): [0..8) = max, [8..16) = sum.
     for s in asc.static_range(splits):
         asc.brcb(expanded[s * 64:], x[s * 136 + 128:], 1, asc.BrcbRepeatParams(1, 8))
     asc.pipe_barrier(asc.PipeID.PIPE_V)
@@ -393,6 +426,7 @@ def run_splitk(q, k, v, table, slots, positions, out, tile_pages, splits, schedu
     probs = q.new_empty(scores.shape)
     stream = ctypes.c_void_p(torch.npu.current_stream().npu_stream)
     if not ordered:
+        # 2 ping-pong slots x 4 Q heads x 128 fp32 PV tiles; 32 Q heads x splits x 136 fp32 packed partials.
         pv_tiles = q.new_empty(CUBE_CORES * 2 * 4 * 128, dtype=torch.float32)
         partial = q.new_empty(rows * 32 * splits * 136, dtype=torch.float32)
         _split_fast[CUBE_CORES, stream](
@@ -416,6 +450,7 @@ def run_splitk(q, k, v, table, slots, positions, out, tile_pages, splits, schedu
         return out
 
     capacity = (table.size(1) + tile_pages - 1) // tile_pages
+    # 8 KV heads: maxima 2*(splits-1) x 32 fp32, partial capacity x 512 fp32 (4x128), stats capacity x 64 fp32.
     maxima = q.new_empty(rows * 8 * 2 * (splits - 1) * 32, dtype=torch.float32)
     partial = q.new_empty(rows * 8 * capacity * 512, dtype=torch.float32)
     stats = q.new_empty(rows * 8 * capacity * 64, dtype=torch.float32)

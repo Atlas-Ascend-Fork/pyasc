@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -34,9 +34,12 @@ def pack_ragged(
     q.set_global_buffer(query)
     pipe = asc.TPipe()
     buf = asc.TBuf(asc.TPosition.VECCALC)
+    # UB layout (16384 B): raw [0:8192] BF16 (64 rows x 128 head_dim x 2 B).
     pipe.init_buffer(buf, 64 * 128 * 2)
     raw = buf.get(asc.bfloat16)
     lane = asc.get_block_idx()
+    # 32 Q heads per tile across 40 AIV cores (Ascend 910B4). Plan[0] = tile count; each record is 8 int32s:
+    # (kind, source, dst, stride, start, count, offset, owner). kind=0: Q (32 heads); kind=1: K (0..7), V (8..15).
     jobs = plan.get_value(0) * 32
     for job in asc.range(lane, jobs, 40):
         idx, head = 1 + job // 32 * 8, job % 32
@@ -55,9 +58,11 @@ def pack_ragged(
                 asc.wait_flag(asc.HardEvent.V_MTE2, 0)
             if kind == 0:
                 if count > 0:
+                    # DataCopyParams: count rows x 8 blocks (128 BF16), src_stride = (32 - 1) * 8 = 248 blocks.
                     asc.data_copy(raw[offset * 128:], q[(source * 32 + head) * 128:],
                                   asc.DataCopyParams(count, 8, 248, 0))
             else:
+                # 128-token NZ KV page: 8 KV heads/page, 8 * 128 * 16 = 16384 BF16/page-head, 16 BF16/row in C0.
                 page = pages.get_value(owner * table_stride + source // 128)
                 addr = (page * 8 + head % 8) * 16384 + (source % 128) * 16
                 if count > 0:
@@ -93,7 +98,9 @@ def scatter_ragged(src: asc.GlobalAddress, dst: asc.GlobalAddress, indices: asc.
     index, a, b = asc.GlobalTensor(), asc.GlobalTensor(), asc.GlobalTensor()
     index.set_global_buffer(indices)
     origin = index.get_value(row)
+    # Negative indices (-1) mark reserved/decode rows to skip.
     if origin >= 0:
+        # One token across 32 Q heads: 32 * 128 = 4096 BF16 (8192 B).
         a.set_global_buffer(src + origin * 4096)
         b.set_global_buffer(dst + row * 4096)
         pipe = asc.TPipe()
@@ -112,6 +119,7 @@ def scatter_ragged(src: asc.GlobalAddress, dst: asc.GlobalAddress, indices: asc.
 def ragged_attention(query, key, value, table, plan, out):
     tiles, tasks, bounds, scatter, qcap, kcap = plan
     stream = ctypes.c_void_p(torch.npu.current_stream().npu_stream)
+    # Packed BF16 buffers: Q = 32 * 128 = 4096 elems/row, K/V = 8 * 128 = 1024 elems/row; 40 AIV cores.
     q = query.new_empty(qcap * 4096, dtype=torch.bfloat16)
     k = q.new_empty(kcap * 1024)
     v = torch.empty_like(k)
@@ -122,10 +130,13 @@ def ragged_attention(query, key, value, table, plan, out):
 def finish_attention(q, k, v, plan, out):
     _, tasks, bounds, scatter, qcap, kcap = plan[:6]
     stream = ctypes.c_void_p(torch.npu.current_stream().npu_stream)
+    # Scratch for 20 AIC cores x 2 slots: 128 Q rows x 512 KV_TILE (score 10 MiB, prob 5 MiB), partial 2.5 MiB.
     score = q.new_empty(20 * 2 * 128 * 512, dtype=torch.float32)
     prob = q.new_empty(score.shape, dtype=torch.bfloat16)
     partial = q.new_empty(20 * 2 * 128 * 128, dtype=torch.float32)
     packed = out.new_empty((qcap, 4096))
+    # Trailing args: seq_len=128 (overridden), head_dim=128, scale=128**-0.5, block_rows=128, chunks=1, prefix=0,
+    # task_plan=tasks, ragged=True, nz_rows=0, q_heads=32.
     fused_infer_attention_kernel[20, stream](
         q,
         k,
@@ -161,6 +172,7 @@ def prepare_and_attend(packed, qw, kw, rope, positions, slots, key, value, table
     v = torch.empty_like(k)
     # Populate only old KV and the 64-row padding tiles before writing new rows.
     pack_ragged[40, stream](packed, key, value, table, tiles, q, k, v, table.stride(0))
+    # Trailing args: rows_per_request=0, dense=False, nz=True, query_only=False, ragged=True, q_heads=32.
     prepare_rows[len(packed), stream](packed, q, key, value, qw, kw, rope, positions, slots, k, v, destinations, 0,
                                       False, True, False, True, 32)
     finish_attention(q, k, v, plan, out)

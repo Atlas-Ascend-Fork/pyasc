@@ -1,4 +1,4 @@
-# Copyright (c) 2025 Huawei Technologies Co., Ltd.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -35,11 +35,13 @@ def tiled_projection(a, weight, panel, *, weight_nd=False, packed_input=False, p
         raise ValueError("Expected 16-aligned projection dimensions and weight panels")
     if (packed_input or packed_output) and m % 16:
         raise ValueError("Packed activations require a multiple of 16 rows")
+    # Cap tiles at 128 (16-aligned): 128x128 bf16 = 32 KiB fits L0A/L0B, fp32 = 64 KiB fits CO1.
     tm = min(128, (m + 15) // 16 * 16)
     width = next(size for size in (128, 64, 32, 16) if (panel or n) % size == 0)
     step = next(size for size in (128, 64, 32, 16) if k % size == 0)
     weight = weight.contiguous()
     # Bound the grid and the DMA stride for NZ activations. Split on complete rows.
+    # 65520 = 4095 * 16 (largest 16-aligned uint16 DMA stride); 65535 is the uint16 grid limit.
     limit = min(65520, (65535 // (n // width)) * tm)
     if limit < 16:
         raise ValueError("Projection exceeds the supported output width")

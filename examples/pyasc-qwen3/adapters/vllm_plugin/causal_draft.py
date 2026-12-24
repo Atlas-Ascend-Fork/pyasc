@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -36,15 +36,19 @@ def draft_projection(x, weight, panel=256, *, rocket=False):
         # read strided subpanels and retain the original K=64 MMAD order.
         if rocket and panel == 256:
             n, k = weight.shape
+            # Qwen3-0.6B o_proj (1024x2048), down_proj (1024x3072), gate_up (6144x1024):
+            # width * step = 64*256 = 128*128 = 16384 bf16 (one 32 KiB ping-pong L0B bank).
             if n == 1024 and k in (2048, 3072):
                 return direct(x.contiguous(), weight, n, 64, 256, True, panel, mma_k=64)
             if (n, k) == (6144, 1024):
                 return direct(x.contiguous(), weight, n, 128, 128, True, panel, mma_k=64)
+        # step = 16384 // panel keeps panel * step <= 16384 bf16 (32 KiB L0B bank) for m <= 32.
         return direct(x.contiguous(), weight, weight.size(0), panel, 16384 // panel, True, panel)
     return tiled_projection(x, weight, panel)
 
 
 def _draft_groups(rows, split):
+    # Flash-Verify descriptor [owner, start, count, 0] and header [num_groups, rows, commit_stride=1, num_reqs=0].
     first = rows // 2 if split else rows
     groups = [[0, 0, first, 0]]
     if split:
@@ -108,12 +112,14 @@ class QwenCausalDraft:
             head = self.embeddings if cfg.get("tie_word_embeddings") else read("lm_head.weight")
             self.head = pack_weight(head, 128)
             self.norm = read("model.norm.weight")
+            # Qwen3-0.6B has 28 layers; 128-wide lm_head panel, 256-wide body panels.
             for i in range(28):
                 prefix = f"model.layers.{i}."
                 att = prefix + "self_attn."
                 mlp = prefix + "mlp."
                 q = read(att + "q_proj.weight")
                 if self.gqa_ratio == 4:
+                    # Duplicate 16 native Q heads (16x128) -> 32 heads (4096) for legacy 4:1 GQA layout.
                     q = q.view(16, 128, 1024).repeat_interleave(2, dim=0).view(4096, 1024)
                 qkv = torch.cat((q, read(att + "k_proj.weight"), read(att + "v_proj.weight")))
                 gate_up = torch.cat((read(mlp + "gate_proj.weight"), read(mlp + "up_proj.weight")))
@@ -141,6 +147,7 @@ class QwenCausalDraft:
 
     def _init_runtime(self, max_positions, rope_theta):
         self.rope = Qwen3Config(max_positions, rope_theta).rotary_table(self.capacity, "npu")
+        # 128-token NZ KV pages: [layers=28, pages, kv_heads=8, head_dim/16=8, page_size=128, C0=16].
         pages = self.capacity // 128
         self.table = torch.arange(pages, device="npu", dtype=torch.int32).view(1, -1)
         shape = (28, pages, 8, 8, 128, 16)
@@ -179,6 +186,7 @@ class QwenCausalDraft:
         # At most ceil(capacity / chunk_width) chunk launches per restore.
         self._chunks = _DraftInputs(self.chunk_width, self.capacity // self.chunk_width + 1)
         self.chunk_tokens, self.chunk_start = self._chunks.tokens, self._chunks.start
+        # Two 16-row Flash-Verify descriptors covering chunk_width=32, plus 4-int32 header [2, 32, 1, 0].
         self._chunk_group_desc = torch.tensor([[0, 0, 16, 0], [0, 16, 16, 0]], device="npu", dtype=torch.int32)
         self._chunk_group_meta = torch.tensor([2, self.chunk_width, 1, 0], device="npu", dtype=torch.int32)
         with torch_npu_launch_batch(synchronize=False):
@@ -223,6 +231,7 @@ class QwenCausalDraft:
                                     prefix, attention="baseline", gqa_ratio=self.gqa_ratio)
             if self.gqa_ratio == 4:
                 att = att[:, ::2].contiguous()
+            # 16 native Q heads * 128 head_dim = 2048.
             heads = att.view(rows, 2048)
             x, residual = fused_add_rmsnorm(draft_projection(heads, out, rocket=self.rocket), residual, post)
             activated = fused_swiglu(draft_projection(x, gate, rocket=self.rocket))

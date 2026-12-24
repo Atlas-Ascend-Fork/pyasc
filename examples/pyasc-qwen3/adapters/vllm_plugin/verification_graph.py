@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -45,6 +45,7 @@ def is_plain_greedy(runner):
 
 def pack_verify_groups(stops, bucket, *, row_owners=False):
     """Pack consecutive request rows into <=16-position Flash-Verify descriptors."""
+    # Layout: 4-int32 header [num_groups, actual, commit_stride=1, num_reqs=0] + [owner, start, count, 0] entries.
     desc = []
     previous = 0
     for owner, end in enumerate(stops):
@@ -58,6 +59,7 @@ def pack_verify_groups(stops, bucket, *, row_owners=False):
 
 def _fill_verify_groups(host_np, stops, bucket, *, row_owners=False):
     """Populate a pinned int32 host staging array in place and return its written length."""
+    # Reserve words [0..4) for header [num_groups, actual, commit_stride=1, num_reqs=0]; (idx - 4) >> 2 = count // 4.
     idx = 4
     previous = 0
     for owner, end in enumerate(stops):
@@ -86,6 +88,7 @@ def _commit_stride(metadata, spec, batch, actual):
             or metadata.cu_num_draft_tokens.data_ptr() != spec.data_ptr() or len(metadata.logits_indices) != actual
             or not 0 <= metadata.max_spec_len <= 63):
         return 0
+    # Round (max_spec_len + 1) up to 8 int32 (32 B DMA block): ceil((k + 1) / 8) * 8 = (k + 8) // 8 * 8.
     return (metadata.max_spec_len + 8) // 8 * 8
 
 
@@ -223,6 +226,7 @@ class VerificationGraphs:
                 buffers = (ids.new_zeros(bucket), positions.new_zeros(bucket), meta.slot_mapping.new_full(
                     (bucket, ), -1), blocks.new_zeros((bucket, blocks.size(1))))
             if self.grouped:
+                # 4-int32 header + up to `bucket` 4-int32 descriptors (worst case: 1 row per descriptor).
                 host_buf = torch.zeros(4 + bucket * 4, dtype=torch.int32, pin_memory=ids.device.type != "cpu")
                 if packed is None:
                     buffers += (ids.new_zeros(4 + bucket * 4, dtype=torch.int32), )
@@ -292,6 +296,7 @@ class VerificationGraphs:
             model = full_model.model
             lm_head = getattr(full_model, "lm_head", None)
             weight = getattr(lm_head, "weight", None)
+            # Qwen3-8B lm_head shape: [vocab_size=151936, hidden_size=4096].
             active_head = (self.grouped and (bucket > 64 or (p6.HEAD and bucket == 64))
                            and getattr(weight, "shape", None) == (151936, 4096))
             capture_greedy = (bucket <= self.head_max and (bucket <= 64 or active_head) and lm_head is not None

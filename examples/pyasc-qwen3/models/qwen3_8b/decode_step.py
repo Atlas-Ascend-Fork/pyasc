@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -24,6 +24,7 @@ def prepare_verify_workspace(bucket, device, mode, *, max_pages=None, chunk_page
     from kernels.attention.flash_verify_opt import allocate_workspace
 
     if mode == "v2":
+        # 8 pages x 128 tokens/page = 1024 KV tokens per tile.
         return allocate_workspace(bucket, device, tile_pages=8)
     if mode == "det_splitk":
         from kernels.attention.flash_verify_opt import allocate_det_workspace
@@ -31,6 +32,7 @@ def prepare_verify_workspace(bucket, device, mode, *, max_pages=None, chunk_page
         return allocate_det_workspace(bucket, device, max_pages, chunk_pages=chunk_pages)
     if mode == "auto":
         # Table width is fixed for a captured graph. Never specialize on live positions.
+        # Skip split-K above 128 rows or <= 8 pages (1024 tokens); splits=2/5 divide 20 AIC / 40 AIV cores (max 5).
         if bucket > 128 or (max_pages is not None and max_pages <= 8):
             return allocate_workspace(bucket, device)
         if bucket <= 8:

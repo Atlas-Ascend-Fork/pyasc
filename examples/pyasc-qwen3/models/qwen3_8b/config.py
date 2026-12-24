@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -35,6 +35,7 @@ class Qwen3Config:
     def rotary_table(self, length, device):
         if not 0 < length <= self.max_position_embeddings:
             raise ValueError("Rotary table length exceeds model context or is empty")
+        # head_dim = 128 (64 frequency pairs); store 64 cosines followed by 64 sines in BF16.
         inv_freq = self.rope_theta**(-torch.arange(0, 128, 2, dtype=torch.float32) / 128)
         angles = torch.arange(length, dtype=torch.float32)[:, None] * inv_freq
         return torch.cat((angles.cos(), angles.sin()), dim=1).to(device=device, dtype=torch.bfloat16)

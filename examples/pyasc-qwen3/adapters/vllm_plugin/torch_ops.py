@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -53,6 +53,7 @@ def attention_o(packed: torch.Tensor, positions: torch.Tensor, qw: torch.Tensor,
     from .attention_backend import attention
 
     with launch_context():
+        # Qwen3-8B hidden_size = 4096 (32 Q heads * 128 head_dim).
         output = packed.new_empty((len(packed), 4096))
         nz = attention(packed, positions, qw, kw, rope, layer_name, output, allow_nz=True)
         return projection(output, weight, packed_input=bool(nz))
@@ -69,6 +70,7 @@ def project(x: torch.Tensor, w: torch.Tensor, after_norm: bool = False) -> torch
     from kernels.gemm.prefill_matmul import prefill_matmul
 
     with launch_context():
+        # Decode GEMV covers 1..64 rows; larger batches use prefill GEMM.
         if 0 < len(x) <= 64:
             return decode_matmul(x, w, nz=True)
         return prefill_matmul(x, w, nz=True, packed_input=after_norm and supports_packed_norm(len(x)))
@@ -130,6 +132,7 @@ def embed(ids: torch.Tensor, w: torch.Tensor) -> torch.Tensor:
 
 @embed.register_fake
 def _(ids, w):
+    # Qwen3-8B hidden_size = 4096.
     return w.new_empty((*ids.shape, 4096))
 
 
@@ -181,6 +184,7 @@ def dsl_mlp(x: torch.Tensor, gate: torch.Tensor, down: torch.Tensor) -> torch.Te
             activated = fused_swiglu(joined, packed=True, panel_output=True)
             return serving_linear(activated, down, panel_input=True)
         joined = serving_linear(x, gate, packed_input=packed, packed_output=packed)
+        # Small decode/verify buckets (8, 16, 32) supported by decode_panel_swiglu -> direct_prefill.
         if not FFN_L0_SUBTILE_PIPE and len(x) in (8, 16, 32):
             from kernels.gemm.direct_prefill import direct_prefill
 

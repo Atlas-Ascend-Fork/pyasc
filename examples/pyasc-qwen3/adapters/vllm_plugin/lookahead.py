@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -46,6 +46,7 @@ class VerificationGraph:
 
     def __init__(self, model, ids, positions, meta, rows):
         self.model = model.model
+        # Capture lm_head inside the graph starting at the 6-draft + 1-current = 7-row bucket.
         self.head = model.lm_head if rows >= 7 else None
         self.ids = ids.new_empty(rows)
         self.positions = positions.new_empty(rows)
@@ -103,6 +104,7 @@ class Lookahead:
     def observe(self, token):
         for n in range(1, len(self.history) + 1):
             self.transitions[tuple(self.history[-n:])] = token
+        # Retain at most the last 4 tokens (up to 4-gram transition keys).
         self.history = (self.history + [token])[-4:]
 
     def predict(self, history):
@@ -148,6 +150,7 @@ class Lookahead:
             self.accepted = 0
         # A rejected earlier draft invalidates every hidden row that depended on it.
         self.pending.clear()
+        # 128-token KV pages; cap deeper buckets (6/15/31 -> 7/16/32 rows) to <= 64 pages (8192 tokens).
         if slot < 0 or slot % 128 != position % 128:
             return None
         depth = 2

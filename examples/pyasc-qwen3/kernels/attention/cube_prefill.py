@@ -53,6 +53,8 @@ def _accumulate_partial(partial_queue, partial_gm, acc_state, exp_max_state, slo
     if is_first:
         asc.adds(acc_state, partial_local, 0.0, count=sub_rows * head_dim)
     else:
+        # BinaryRepeatParams(dst_blk, src0_blk, src1_blk, dst_rep, src0_rep, src1_rep): src0_blk=0 broadcasts
+        # 1 block (8 FP32) of alpha across 64 dims; dst/src1_rep=16 blocks (128 FP32), src0_rep=1 block/row.
         params = asc.BinaryRepeatParams(1, 0, 1, 16, 1, 16)
         alpha = exp_max_state[slot * max_sub_rows * 8:]
         for half in asc.static_range(2):
@@ -67,6 +69,7 @@ def _accumulate_partial(partial_queue, partial_gm, acc_state, exp_max_state, slo
 def _normalize_and_store(norm_buf, sum_state, acc_state, out_gm, row, head, sub_rows, head_dim,
                          nz_rows: asc.ConstExpr[int], q_heads: asc.ConstExpr[int] = 32):
     out_tile = norm_buf.get(asc.bfloat16)
+    # src1_blk=0 broadcasts 8-FP32 row sum across each 64-FP32 half-row; 16 blocks = 128 FP32/row.
     params = asc.BinaryRepeatParams(1, 1, 0, 16, 16, 1)
     for half in asc.static_range(2):
         asc.div(acc_state[half * 64:], acc_state[half * 64:], sum_state, 64, sub_rows, params)
@@ -77,16 +80,19 @@ def _normalize_and_store(norm_buf, sum_state, acc_state, out_gm, row, head, sub_
         # to transpose 32/64 rows of eight BF16 blocks, without extra UB.
         asc.pipe_barrier(asc.PipeID.PIPE_V)
         stripes = acc_state.reinterpret_cast(asc.float16)
+        # CopyRepeatParams in 32 B blocks: 128 FP16 = 8 blocks/row, 64-row stripe pitch (dst_stride=64).
         order = asc.CopyRepeatParams(dst_stride=64, src_stride=1, dst_repeat_size=1, src_repeat_size=8)
         asc.copy(stripes, out_tile.reinterpret_cast(asc.float16), 128, sub_rows, order)
         asc.set_flag(asc.HardEvent.V_MTE3, 3)
         asc.wait_flag(asc.HardEvent.V_MTE3, 3)
         offset = head * head_dim * nz_rows + row * 16
+        # 8 NZ C0-stripes (16 BF16 = 32 B/block), sub_rows blocks/stripe; skip 64-sub_rows (UB) / nz_rows-sub_rows (GM).
         asc.data_copy(out_gm[offset:], stripes.reinterpret_cast(asc.bfloat16),
                       asc.DataCopyParams(8, sub_rows, 64 - sub_rows, nz_rows - sub_rows))
     else:
         asc.set_flag(asc.HardEvent.V_MTE3, 3)
         asc.wait_flag(asc.HardEvent.V_MTE3, 3)
+        # Token-major store: sub_rows x 8 blocks (128 BF16), skipping (q_heads - 1) * 8 blocks between tokens.
         asc.data_copy(out_gm[(row * q_heads + head) * head_dim:], out_tile,
                       asc.DataCopyParams(sub_rows, 8, 0, (q_heads - 1) * 8))
     asc.set_flag(asc.HardEvent.MTE3_V, 3)
@@ -105,6 +111,7 @@ def _run_softmax_rows(score_queue, mask_queue, prob_queue, score_src, prob_dst, 
     asc.pipe_barrier(asc.PipeID.PIPE_V)
     if use_mask:
         mask_local = mask_queue.alloc_tensor(asc.float32)
+        # DataCopyParams lengths/strides are in 32 B UB blocks (FP32 = 4 B).
         mask_params = asc.DataCopyParams(block_count=rows, block_len=kv_rows * asc.float32.sizeof() // 32,
                                          src_stride=(seq_len - kv_rows) * asc.float32.sizeof() // 32, dst_stride=0)
         asc.data_copy(mask_local, mask_src, mask_params)
@@ -148,6 +155,7 @@ def _process_aiv_tile(score_queue, mask_queue, partial_queue, prob_queue, score_
                           prob_gm[slot_base * kv_tile + gm_row * kv_rows:], mask_gm[mask_offset:], sum_state[done * 8:],
                           max_state[done * 8:], exp_max_state[(slot * max_sub_rows + done) * 8:], shared_tmp, rows,
                           kv_rows, kv_tile, scale, inner, use_mask)
+    # mode_id=2 on cross_core_set_flag signals intra-core AIC<->AIV sync (MIX_AIC_1_2).
     asc.cross_core_set_flag(PROB_READY_FLAG_BASE + slot * FLAGS_PER_SLOT, mode_id=2, pipe=asc.PipeID.PIPE_MTE3)
     if inner >= 1:
         pv_inner, pv_slot = inner - 1, (inner - 1) % PIPE_SLOTS
@@ -217,6 +225,9 @@ def _aiv_path(pipe, mask, out, score_addr, prob_addr, partial_addr, core_idx, ta
     sum_buf, max_buf = (asc.TBuf(asc.TPosition.VECCALC), asc.TBuf(asc.TPosition.VECCALC))
     exp_max_buf, acc_buf = (asc.TBuf(asc.TPosition.VECCALC), asc.TBuf(asc.TPosition.VECCALC))
     norm_buf, tmp_buf = (asc.TBuf(asc.TPosition.VECCALC), asc.TBuf(asc.TPosition.VECCALC))
+    # UB layout for block_rows=128 (max_sub_rows=64), head_dim=128 (176128 B = 172 KiB total; tile_bytes=16384 B):
+    #   score/mask queues: 32768 B each (FP32); partial_queue: 32768 B; prob_queue: 16384 B (BF16);
+    #   sum/max: 2048 B each (8 broadcast FP32/row); exp_max: 4096 B; acc: 32768 B; norm: 16384 B; tmp: 4096 B.
     max_sub_rows = (block_rows + 1) // 2
     tile_bytes = SOFTMAX_ROWS * KV_TILE * asc.bfloat16.sizeof()
     pipe.init_buffer(que=score_queue, num=1, len=2 * tile_bytes)
@@ -243,6 +254,7 @@ def _aiv_path(pipe, mask, out, score_addr, prob_addr, partial_addr, core_idx, ta
     for job in asc.range(task_begin, task_end):
         task_idx = job
         if ragged:
+            # Ragged task_plan record: 6 int32s = (task_idx, qbase, kvbase, seq_len, prefix, chunks_per_head).
             task_idx = descriptors.get_value(job * 6)
             qbase = descriptors.get_value(job * 6 + 1)
             seq_len = descriptors.get_value(job * 6 + 3)
@@ -349,6 +361,7 @@ def _aic_path(q, k, v, score_addr, prob_addr, partial_addr, core_idx, task_begin
     for job in asc.range(task_begin, task_end):
         task_idx = job
         if ragged:
+            # Ragged task_plan: 6 int32s/job; kvbase * 1024 = kvbase * 8 KV heads * 128 head_dim.
             task_idx = descriptors.get_value(job * 6)
             qbase = descriptors.get_value(job * 6 + 1)
             kvbase = descriptors.get_value(job * 6 + 2)
@@ -401,17 +414,20 @@ def causal_mask_kernel(mask: asc.GlobalAddress, kv_tile: asc.ConstExpr[int]):
     gm.set_global_buffer(mask + row * kv_tile)
     pipe = asc.TPipe()
     buf = asc.TBuf(asc.TPosition.VECCALC)
+    # UB layout: kv_tile FP32 = kv_tile * 4 B (2048 B for 512, 4096 B for 1024).
     pipe.init_buffer(buf, kv_tile * 4)
     values = buf.get(asc.float32)
     bits = values.reinterpret_cast(asc.int32)
     # 0xff800000 encodes negative infinity in FP32.
     asc.duplicate(bits, -8388608, count=kv_tile)
+    # row = block_rows(128) + (q_pos - kv_start); visible count is (q_pos - kv_start) + 1 = row - 127.
     limit = row - 127
     if limit < 0:
         limit = row * 0
     if limit > kv_tile:
         limit = row * 0 + kv_tile
     asc.pipe_barrier(asc.PipeID.PIPE_V)
+    # Round down to 16 FP32 (64 B) for vector duplicate; fill the 0..15 scalar tail below.
     aligned = limit // 16 * 16
     if aligned > 0:
         asc.duplicate(bits, 0, count=aligned)
@@ -442,6 +458,7 @@ def _geometry(rows, prefix, device, batch=1, kv_tile=KV_TILE, *, q_heads=32):
     block_rows = 128
     chunks = (rows + block_rows - 1) // block_rows
     tasks = batch * q_heads * chunks
+    # Cap at 20 AIC cores (Ascend 910B4).
     cores = min(20, tasks)
     costs = [
         min(block_rows, rows - i % chunks * block_rows) *
@@ -465,9 +482,11 @@ def read_page_rows(raw, address, offset, valid, nz: asc.ConstExpr):
     src = asc.GlobalTensor()
     src.set_global_buffer(address + offset)
     if nz:
+        # NZ page [8 stripes, 128 tokens, 16 BF16]: 2048 BF16/stripe; copy 1 block (32 B)/row, dst gap = 7 blocks.
         for d in asc.static_range(8):
             asc.data_copy(raw[d * 16:], src[d * 2048:], asc.DataCopyParams(valid, 1, 0, 7))
     else:
+        # ND page [page_size, 8 KV heads, 128 BF16]: 8 blocks/row, src gap = (8 - 1) * 8 = 56 blocks.
         asc.data_copy(raw, src, asc.DataCopyParams(valid, 8, 56, 0))
 
 
@@ -479,6 +498,7 @@ def pack_heads(query: asc.GlobalAddress, key: asc.GlobalAddress, value: asc.Glob
     lane = asc.get_block_idx() + lane_offset
     qtiles = qstride // tile_rows
     ktiles = kstride // tile_rows
+    # 16 KV tiles = 8 K heads + 8 V heads per request; head_dim=128 (BF16 = 2 B).
     per_request = q_heads * qtiles + 16 * ktiles
     request = lane // per_request
     lane = lane % per_request
@@ -486,6 +506,7 @@ def pack_heads(query: asc.GlobalAddress, key: asc.GlobalAddress, value: asc.Glob
     table.set_global_buffer(pages + request * table_stride)
     pipe = asc.TPipe()
     buf = asc.TBuf(asc.TPosition.VECCALC)
+    # UB layout: raw [0:tile_rows*128] BF16 (tile_rows * 256 B: 16384 B for 64 rows, 4096 B for 16 rows).
     pipe.init_buffer(buf, tile_rows * 128 * 2)
     raw = buf.get(asc.bfloat16)
     valid = lane - lane
@@ -509,6 +530,7 @@ def pack_heads(query: asc.GlobalAddress, key: asc.GlobalAddress, value: asc.Glob
                 valid = lane - lane + tile_rows
             page = table.get_value(start // page_size)
             offset = ((page * page_size + start % page_size) * 8 + h) * 128
+            # NZ page-head: 8 * 128 * 16 = 16384 BF16, 16 BF16 per row within the first C0-stripe.
             if nz:
                 offset = (page * 8 + h) * 16384 + start % 128 * 16
             if head < 8:
@@ -549,6 +571,8 @@ def _convert_heads(src: asc.GlobalAddress, dst: asc.GlobalAddress, size: int):
     y.set_global_buffer(dst)
     pipe = asc.TPipe()
     buf = asc.TBuf(asc.TPosition.VECCALC)
+    # UB layout (8192 B; 1024-elem chunk): raw [0:1024] FP16 (2048 B at byte 0),
+    # values [512:1536] FP32 (4096 B at byte 2048), rounded [3072:4096] BF16 (2048 B at byte 6144).
     pipe.init_buffer(buf, 8192)
     raw = buf.get(asc.float16)
     values = buf.get(asc.float32)[512:]
@@ -577,6 +601,7 @@ def _bf16_heads(heads):
     out = torch.empty_like(heads, dtype=torch.bfloat16)
     if heads.numel():
         stream = ctypes.c_void_p(torch.npu.current_stream().npu_stream)
+        # Up to 40 AIV cores (Ascend 910B4), 1024 elems per core iteration.
         _convert_heads[min(40, (heads.numel() + 1023) // 1024), stream](heads, out, heads.numel())
     return out
 
@@ -629,6 +654,7 @@ def _gather_and_attend(q, key, value, blocks, prefix, output, packed_query, atte
     query_source = key if packed_query else q  # Unused BF16 source when only KV tiles are scheduled.
     tiles = batch * (q_heads * qstride + 16 * kstride) // tile_rows
     table_stride = blocks.stride(0) if blocks.ndim == 2 else 0
+    # Cap grid size at 65535 (uint16 launch limit per kernel call).
     for begin in range(0, tiles, 65535):
         pack_heads[min(tiles - begin, 65535),
                    stream](query_source, key, value, blocks, qh, kh, vh, n + leading, qstride, prefix + n, kstride,
@@ -650,6 +676,7 @@ def attend_packed_heads(qh, kh, vh, n, prefix=0, leading=0, output=None, *, nz_o
         raise ValueError("Expected 8 KV heads and 16 or 32 query heads per request")
     batch, rows = qh.size(0) // q_heads, qh.size(1)
     stream = ctypes.c_void_p(torch.npu.current_stream().npu_stream)
+    # NZ output requires 64-aligned unpadded rows up to 8192 total tokens.
     if nz_output and (n != rows or leading or n % 64 or not 0 < batch * n <= 8192 or
                       (output is not None and not output.is_contiguous())):
         raise ValueError("NZ attention requires an entire aligned, unpadded output")
@@ -660,6 +687,8 @@ def attend_packed_heads(qh, kh, vh, n, prefix=0, leading=0, output=None, *, nz_o
     shape = (batch * n, q_heads, 128)
     result = qh.new_empty(shape) if output is None else output.view(shape)
     out = result if n == rows else result.new_empty((batch, rows, q_heads, 128))
+    # Trailing args: seq_len=rows, head_dim=128, scale=128**-0.5, block_rows=128, chunks, prefix, task_plan=bounds,
+    # ragged=False, nz_rows=(batch*n if nz_output else 0), q_heads.
     fused_infer_attention_kernel[cores, stream](
         qh,
         kh,
