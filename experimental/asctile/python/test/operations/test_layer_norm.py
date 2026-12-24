@@ -110,10 +110,10 @@ def test_layer_norm_1d(dtype, output_rstd, core_num, size, require_c310, platfor
         if output_rstd or config.platform_to_arch(platform) == config.CompilationArch.C220:
             expected_var[i] = 1.0 / torch.sqrt(tile_var + epsilon)
     torch.testing.assert_close(out, expected, **tolerances[dtype])
-    recieve_mean = mean[::mv_repeat]
-    recieve_var = var[::mv_repeat]
-    torch.testing.assert_close(expected_mean, recieve_mean, **tolerances[dtype])
-    torch.testing.assert_close(expected_var, recieve_var, **tolerances[dtype])
+    receive_mean = mean[::mv_repeat]
+    receive_var = var[::mv_repeat]
+    torch.testing.assert_close(expected_mean, receive_mean, **tolerances[dtype])
+    torch.testing.assert_close(expected_var, receive_var, **tolerances[dtype])
 
 
 @pytest.mark.parametrize("dtype", [torch.float16, torch.bfloat16, torch.float32])

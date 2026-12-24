@@ -57,12 +57,12 @@ def use_npu(custom_lib_prefix: Optional[str] = None) -> None:
     state.custom_lib_prefix = custom_lib_prefix
 
 
-def set_soc_version(soc_verison: config.Platform):
-    state.soc_verison = soc_verison
+def set_soc_version(soc_version: config.Platform):
+    state.soc_version = soc_version
 
 
 def get_soc_version() -> config.Platform:
-    return state.soc_verison
+    return state.soc_version
 
 
 def is_initialized() -> bool:
