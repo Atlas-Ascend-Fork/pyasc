@@ -197,7 +197,7 @@ def main():
     bench_script = example_dir / "bench_swiglu.py"
     op_types = {"pyasc": "swiglu_kernel", "ascendc": "swi_glu_kernel", "torch_npu": "SwiGlu"}
     ascendc_demo = example_dir / "ascendc" / "build" / "demo"
-    out_dir = args.output or (example_dir / "prof_results" / time.strftime("msprof_op_%Y%m%d_%H%M%S"))
+    out_dir = (args.output or (example_dir / "prof_results" / time.strftime("msprof_op_%Y%m%d_%H%M%S"))).resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
 
     rows = []

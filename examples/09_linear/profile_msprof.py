@@ -269,7 +269,7 @@ def main():
         "torch_npu": "MatMulV2",
     }
     timestamp = time.strftime("msprof_op_%Y%m%d_%H%M%S")
-    out_dir = args.output or (example_dir / "prof_results" / timestamp)
+    out_dir = (args.output or (example_dir / "prof_results" / timestamp)).resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
     shapes = ALL_SHAPES
     extra_args = shlex.split(args.ascendc_extra_args)
