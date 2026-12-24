@@ -266,7 +266,7 @@ def jit(fn: Callable[P, T]) -> JITFunction[P, T]:
 @overload
 def jit(**options) -> Callable[[Callable[P, T]], JITFunction[P, T]]:
     """Instantiate JIT function and provide options (see CodegenOptions, CompileOptions, LaunchOptions)"""
-    """for exmaple, use @jit(debug = True) to pass True to CompileOptions.debug"""
+    """for example, use @jit(debug = True) to pass True to CompileOptions.debug"""
     ...
 
 
