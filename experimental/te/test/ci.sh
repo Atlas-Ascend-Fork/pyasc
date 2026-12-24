@@ -15,6 +15,7 @@ EXTENSION_NAME=$(basename "${EXTENSION_DIR}")
 TEST="all"
 BUILD_DIR=""
 DRY_RUN="false"
+REUSE_BUILD_DIR="false"
 JOB_NUM="${JOB_NUM:--j1}"
 
 require_option_value() {
@@ -38,6 +39,10 @@ while [[ $# -gt 0 ]]; do
         require_option_value "$1" "$#" "${2:-}"
         BUILD_DIR="$2"
         shift 2
+        ;;
+    --reuse-build-dir)
+        REUSE_BUILD_DIR="true"
+        shift
         ;;
     --dry-run)
         DRY_RUN="true"
@@ -69,7 +74,9 @@ function run_command() {
     fi
 }
 
-run_command rm -rf "${BUILD_DIR}"
+if [[ "${REUSE_BUILD_DIR}" != "true" ]]; then
+    run_command rm -rf "${BUILD_DIR}"
+fi
 run_command mkdir -p "${BUILD_DIR}"
 
 if [[ "${TEST}" == "python_ut" ]]; then
@@ -84,9 +91,20 @@ else
     LIT_EXECUTABLE="${LLVM_INSTALL_PATH}/bin/llvm-lit"
 fi
 
-run_command cmake -S "${REPO_ROOT}" -B "${LIT_BUILD_DIR}" ${CUSTOM_OPTION} \
+CMAKE_GENERATOR_ARGS=()
+BUILD_TOOL="make"
+if command -v ninja >/dev/null 2>&1; then
+    CMAKE_GENERATOR_ARGS=(-G Ninja)
+    BUILD_TOOL="ninja"
+fi
+
+run_command cmake -S "${REPO_ROOT}" -B "${LIT_BUILD_DIR}" "${CMAKE_GENERATOR_ARGS[@]}" ${CUSTOM_OPTION} \
     "-DLLVM_PREFIX_PATH=${LLVM_INSTALL_PATH}" \
     "-DLLVM_EXTERNAL_LIT=${LIT_EXECUTABLE}" \
     -DCANN_ASC_USE_EXPERIMENTAL=ON \
     "-DCANN_ASC_EXPERIMENTAL_EXTENSIONS=${EXTENSION_NAME}"
-run_command make -C "${LIT_BUILD_DIR}" "${JOB_NUM}" check-te
+if [[ "${BUILD_TOOL}" == "ninja" ]]; then
+    run_command ninja -C "${LIT_BUILD_DIR}" "${JOB_NUM}" check-te
+else
+    run_command make -C "${LIT_BUILD_DIR}" "${JOB_NUM}" check-te
+fi
