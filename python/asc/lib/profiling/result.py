@@ -57,4 +57,7 @@ def task_time_median(tasks: Iterable[ProfilingTask], name: Optional[str] = None,
     values = values[skip:]
     if len(values) == 0:
         raise RuntimeError(f"There is no timings for task {name!r}")
-    return np.round(np.median(np.array(values, dtype=np.float64)), 3).item()
+    durations = np.asarray(values, dtype=np.float64)
+    if not np.isfinite(durations).all() or (durations < 0).any():
+        raise ValueError(f"Measured durations for task {name!r} must be finite and non-negative")
+    return np.round(np.median(durations), 3).item()
