@@ -155,8 +155,11 @@ class Profiler:
             if item.name.startswith("task_time_"):
                 self.populate_tasks(item, "task_id", "kernel_name", "kernel_type", "task_time(us)", tasks)
                 break
-        self.results[run_id] = ProfilingResult(tasks, run_id, stored_at=datetime.now())
-        return self.results[run_id]
+        result = ProfilingResult(tasks, run_id, stored_at=datetime.now())
+        # last_result uses insertion order, including when an existing run is refreshed.
+        self.results.pop(run_id, None)
+        self.results[run_id] = result
+        return result
 
     def store_last_result(self) -> ProfilingResult:
         if not os.path.isdir(self.result_path):
