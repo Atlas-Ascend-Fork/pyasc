@@ -54,7 +54,7 @@ list(APPEND MLIR_CLANG_TEST_DEPS
 )
 set(LLVM_LIT_OUTPUT_DIR ${CMAKE_CURRENT_BINARY_DIR})
 message(STATUS "LLVM_EXTERNAL_LIT: ${LLVM_EXTERNAL_LIT}")
-add_lit_testsuite(check-ascir "Runing the AscIR regression tests"
+add_lit_testsuite(check-ascir "Running the AscIR regression tests"
   ${CMAKE_CURRENT_BINARY_DIR}
   DEPENDS ${MLIR_CLANG_TEST_DEPS}
   ARGS --xunit-xml-output ${CMAKE_CURRENT_BINARY_DIR}/ascir_lit_test_report.xml
