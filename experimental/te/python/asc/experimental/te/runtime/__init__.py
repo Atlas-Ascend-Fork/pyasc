@@ -48,7 +48,7 @@ _TE_EXECUTION_EVIDENCE = "asc.te_execution_evidence"
 _TE_EXECUTION_TARGET = "asc.te_execution_target"
 _TE_MIXED_PROTOCOL = "asc.te_mixed_protocol"
 # Add a protocol only alongside its participant/data-handoff verifier and lowering.
-_TE_SUPPORTED_MIXED_PROTOCOLS: frozenset[str] = frozenset({"cube_vector_epilogue_v1"})
+_TE_SUPPORTED_MIXED_PROTOCOLS: frozenset[str] = frozenset({"cube_vector_epilogue_v1", "tile_pipeline_v1"})
 
 # Native Tensor API debug calls. Anything here makes the launcher append its
 # dump buffer, so the kernel ABI must grow the matching ``dump_addr`` argument.
@@ -115,12 +115,20 @@ def annotate_te_execution_domains(module, target: str = "") -> None:
     def visit(operation, participant=None):
         nonlocal saw_action
         op = _op(operation)
+        if op.name == "te.pipeline_store":
+            if participant is not None or target != "3510":
+                raise RuntimeError("pipeline_store requires a top-level dav-3510 program")
+            saw_action = True
+            mixed_protocols.add("tile_pipeline_v1")
+            for role in ("AIC", "AIV"):
+                evidence.setdefault(role, set()).add("te.pipeline_store")
+            return
         if op.name == "te.mixed_tile":
             saw_action = True
             if target != "3510":
                 raise RuntimeError("Tensor API mixed_tile requires the dav-3510 target.")
             protocol = op.get_str_attr("protocol") or ""
-            if protocol not in _TE_SUPPORTED_MIXED_PROTOCOLS:
+            if protocol != "cube_vector_epilogue_v1":
                 raise RuntimeError(f"Tensor API mixed_tile has unsupported protocol {protocol!r}.")
             if participant is not None or op.get_num_regions() != 2:
                 raise RuntimeError("Tensor API mixed_tile requires two top-level Cube/Vector participant regions.")
@@ -169,6 +177,8 @@ def annotate_te_execution_domains(module, target: str = "") -> None:
     # Repeated lowering/translation must not erase facts after actions are opaque.
     if not saw_action and root.has_attr(_TE_EXECUTION_DOMAINS):
         return
+    if len(mixed_protocols) > 1:
+        raise RuntimeError("incompatible mixed protocols")
     if mixed_protocols and unscoped_actions:
         raise RuntimeError("Tensor API mixed_tile requires hardware actions inside participant regions; "
                            f"unscoped actions: {', '.join(sorted(unscoped_actions))}.")
@@ -188,6 +198,10 @@ def annotate_te_execution_domains(module, target: str = "") -> None:
 class TeCompileOptions(CompileOptions):
     """Tensor API compile knobs layered on the upstream ``CompileOptions``."""
 
+    # Scheduling is opt-in. Existing kernels own their own event IDs.
+    te_schedule: str = "manual"
+    te_noalias: bool = False
+    te_ring_pages: int = 0
     npu_arch: Optional[str] = None
     compilation_arch: Optional[CompilationArch] = None
 
@@ -765,6 +779,26 @@ class TeJITFunction(JITFunction):
     compiler: Type[TeCompiler] = TeCompiler
     _te_inprocess = True
 
+    def _run_with_options(self, launch_options, args, kwargs):
+        if not kwargs.get("te_ring_pages", self.default_options.get("te_ring_pages", 0)):
+            return super()._run_with_options(launch_options, args, kwargs)
+        import json
+        from ..pipeline import validate_launch
+        prereqs, actual = self.create_compile_prereqs(*args, **kwargs)
+        key = self._gen_cache_factors(prereqs)
+        if not hasattr(self, "_pipeline_contracts"):
+            self._pipeline_contracts = {}
+        if key not in self._pipeline_contracts:
+            mod = self._run_codegen_te(prereqs)
+            try:
+                self._pipeline_contracts[key] = json.loads(mod.op.get_str_attr("asc.te_pipeline_plan"))
+            finally:
+                self._te_trace.close()
+                self._te_trace = None
+        validate_launch(self._pipeline_contracts[key], actual, launch_options.core_num)
+        kernel, cache_key = self._compile_and_cache(prereqs)
+        self._run_launcher(kernel, launch_options, actual, cache_key)
+
     def _gen_cache_factors(self, prereqs):
         from asc.lib.utils import get_ascend_path
         from .cache import environment_key
@@ -792,7 +826,7 @@ class TeJITFunction(JITFunction):
         npu_arch = resolve_npu_arch(prereqs.compile_options)
         return self._run_codegen_te_native(
             Specialization(prereqs.arg_types, prereqs.constexprs),
-            prereqs.codegen_options,
+            prereqs.compile_options,
             npu_arch=npu_arch,
         )
 
@@ -854,7 +888,7 @@ class TeJITFunction(JITFunction):
         self._te_trace = trace
         try:
             trace.finalize()
-            lower_te_to_emitasc(trace.module, materialize_layout=False, target=npu_arch_id(npu_arch))
+            lower_te_to_emitasc(trace.module, materialize_layout=False, target=npu_arch_id(npu_arch), options=options)
             if not trace.module.verify():
                 raise RuntimeError("te_native: te-to-emitasc lowering failed verify()")
         except Exception:
