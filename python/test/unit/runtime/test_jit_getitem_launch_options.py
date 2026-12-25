@@ -29,6 +29,10 @@ def _make_jit(launched_options):
             _run_with_options = jit_module.JITFunction._run_with_options
         if hasattr(jit_module.JITFunction, "create_compile_prereqs"):
             create_compile_prereqs = jit_module.JITFunction.create_compile_prereqs
+        if hasattr(jit_module.JITFunction, "_get_signature"):
+            _get_signature = jit_module.JITFunction._get_signature
+        if hasattr(jit_module.JITFunction, "_signature_mapping_matches"):
+            _signature_mapping_matches = staticmethod(jit_module.JITFunction._signature_mapping_matches)
         extract_kwargs = staticmethod(jit_module.JITFunction.extract_kwargs)
         get_arg_type = staticmethod(jit_module.JITFunction.get_arg_type)
         infer_runtime_arg_types = jit_module.JITFunction.infer_runtime_arg_types

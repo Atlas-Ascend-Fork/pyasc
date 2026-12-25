@@ -8,6 +8,7 @@
 
 import pickle
 import inspect
+from types import FunctionType
 from dataclasses import dataclass, fields
 from typing import Any, Callable, Dict, List, Optional, Tuple, Type, TypeVar, overload, Union
 
@@ -155,7 +156,7 @@ class JITFunction(Function[P, T]):
         kwargs = merge_dict(self.default_options, kwargs)
         codegen_options = self.extract_kwargs(self.codegen.options_cls, kwargs)
         compile_options = self.extract_kwargs(self.compiler.options_cls, kwargs)
-        bound_args = inspect.signature(self.fn).bind(*args, **kwargs)
+        bound_args = self._get_signature().bind(*args, **kwargs)
         bound_args.apply_defaults()
         annotations = get_annotations(self.fn)
         runtime_args, constexprs = self.split_args(bound_args.arguments, annotations)
@@ -240,6 +241,54 @@ class JITFunction(Function[P, T]):
 
         launcher = self.launcher(options)
         launcher.run(kernel, self.fn.__name__, runtime_args, not enable_cache, save_launched_kernel)
+
+    @staticmethod
+    def _signature_mapping_matches(current: Optional[dict], snapshot: dict) -> bool:
+        if current is None:
+            return not snapshot
+        return len(current) == len(snapshot) and all(key in snapshot and snapshot[key] is value
+                                                     for key, value in current.items())
+
+    def _get_signature(self) -> inspect.Signature:
+        fn = self.fn
+        # Custom function attributes can affect inspect.signature (e.g. wrapped
+        # functions, explicit signatures, text signatures or partial methods).
+        # Keep their original inspection behavior instead of caching them.
+        if type(fn) is not FunctionType:
+            return inspect.signature(fn)
+        attributes = fn.__dict__
+        if type(attributes) is not dict or attributes:
+            return inspect.signature(fn)
+        code, defaults = fn.__code__, fn.__defaults__
+        kwdefaults, annotations = fn.__kwdefaults__, fn.__annotations__
+        if ((defaults is not None and type(defaults) is not tuple)
+                or (kwdefaults is not None and type(kwdefaults) is not dict) or type(annotations) is not dict):
+            return inspect.signature(fn)
+        if ((kwdefaults and any(type(key) is not str for key in kwdefaults))
+                or any(type(key) is not str for key in annotations)):
+            return inspect.signature(fn)
+        cached = getattr(self, "_signature_cache", None)
+        if (cached is not None and cached[0] is fn and cached[1] is code and cached[2] is defaults
+                and self._signature_mapping_matches(kwdefaults, cached[3])
+                and self._signature_mapping_matches(annotations, cached[4])):
+            return cached[5]
+        # Capture metadata before parsing. Changes made while parsing must not
+        # pair an old signature with a new snapshot and hide cache invalidation.
+        kwdefaults_snapshot = {} if kwdefaults is None else kwdefaults.copy()
+        annotations_snapshot = annotations.copy()
+        signature = inspect.signature(fn)
+        current_kwdefaults, current_annotations = fn.__kwdefaults__, fn.__annotations__
+        if (self.fn is fn and fn.__dict__ is attributes and not attributes and fn.__code__ is code
+                and fn.__defaults__ is defaults and (current_kwdefaults is None or type(current_kwdefaults) is dict)
+                and type(current_annotations) is dict
+                and (not current_kwdefaults or all(type(key) is str for key in current_kwdefaults))
+                and all(type(key) is str for key in current_annotations)
+                and self._signature_mapping_matches(current_kwdefaults, kwdefaults_snapshot)
+                and self._signature_mapping_matches(current_annotations, annotations_snapshot)):
+            self._signature_cache = (fn, code, defaults, kwdefaults_snapshot, annotations_snapshot, signature)
+        else:
+            self._signature_cache = None
+        return signature
 
     def infer_runtime_arg_types(self, runtime_args: Dict[str, Any], annotations: Dict[str,
                                                                                       Any]) -> Dict[str, BaseArgType]:
