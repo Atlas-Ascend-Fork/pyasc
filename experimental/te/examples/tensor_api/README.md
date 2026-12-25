@@ -39,6 +39,8 @@ identified in the individual READMEs.
 - `25_vector_arithmetic` — f16/f32 `add`, `mul`, `sub`, `div`, `max`, and `min`, including tails, aliases, and padding (160 numerical cases).
 - `26_cube_vector_gm_baseline` — GEMM followed by a Vector bias/scale epilogue, composed through GM with two ordered kernels.
 - `27_cube_vector_mixed` — three GEMM epilogues and three L1 handoffs in a single-slot AIC/AIV MIX protocol.
+- [28_buffer_schedule](28_buffer_schedule) — infer dependencies and vary the schedule without changing the row loop.
+- [29_fused_pipeline](29_fused_pipeline) — fused BF16 reductions, bidirectional transfer rings and joint progress.
 
 The introductory Cube samples use 16×16 tiles (INT8 uses 16×32×32 for C0 = 32;
 the pipeline sample uses K = 64 so `K_LOOP` stays 4). The L1 handoff and
