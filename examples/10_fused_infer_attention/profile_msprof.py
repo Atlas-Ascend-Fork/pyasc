@@ -180,8 +180,8 @@ def write_summary(path, rows):
                 f"{(p['task_avg_us'] if p else 0):.6f}",
                 f"{(a['task_avg_us'] if a else 0):.6f}",
                 f"{(t['task_avg_us'] if t else 0):.6f}",
-                f"{((p['task_avg_us'] / a['task_avg_us']) if p and a else 0):.6f}",
-                f"{((p['task_avg_us'] / t['task_avg_us']) if p and t else 0):.6f}",
+                f"{((p['task_avg_us'] / a['task_avg_us']) if p and a and a['task_avg_us'] else 0):.6f}",
+                f"{((p['task_avg_us'] / t['task_avg_us']) if p and t and t['task_avg_us'] else 0):.6f}",
             ])
 
 

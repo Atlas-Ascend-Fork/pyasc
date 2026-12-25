@@ -149,7 +149,7 @@ def format_duration(row):
 # Inputs: numerator and denominator profile-result dictionaries.
 # Output: a six-decimal ratio string or an empty string.
 def format_ratio(left, right):
-    if not left or not right:
+    if not left or not right or right["task_avg_us"] == 0:
         return ""
     return f"{left['task_avg_us'] / right['task_avg_us']:.6f}"
 
