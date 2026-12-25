@@ -30,6 +30,39 @@ class Te_InferOp<string mnemonic, list<Trait> traits = []>
 class Te_InferActionOp<string mnemonic, list<Trait> traits = []>
     : Te_Op<mnemonic, !listconcat([DeclareOpInterfaceMethods<InferTypeOpInterface>], traits)>;
 
+// Tile dataflow. Ranked tensor values describe one window, never an
+// allocation of the complete intermediate. Scheduling is independent of names.
+def Te_TileInputOp : Te_Op<"tile_input"> {
+  let arguments = (ins Arg<AnyMemRef, "global source", [MemRead]>:$source, BoolAttr:$shared);
+  let results = (outs AnyRankedTensor:$result);
+}
+
+def Te_TileContractOp : Te_Op<"tile_contract", [Pure]> {
+  let arguments = (ins AnyRankedTensor:$lhs, AnyRankedTensor:$rhs, BoolAttr:$transpose_rhs);
+  let results = (outs AnyRankedTensor:$result);
+}
+
+def Te_TileScaleOp : Te_Op<"tile_scale", [Pure]> {
+  let arguments = (ins AnyRankedTensor:$input, F32Attr:$scale);
+  let results = (outs AnyRankedTensor:$result);
+}
+
+class Te_TileUnary<string mnemonic> : Te_Op<mnemonic, [Pure]> {
+  let arguments = (ins AnyRankedTensor:$input);
+  let results = (outs AnyRankedTensor:$result);
+}
+
+def Te_TileCausalOp : Te_TileUnary<"tile_causal">;
+def Te_TileSoftmaxOp : Te_TileUnary<"tile_softmax">;
+def Te_TileSiluOp : Te_TileUnary<"tile_silu">;
+def Te_TileDivideOp : Te_TileUnary<"tile_divide_by_length">;
+
+def Te_PipelineStoreOp : Te_Op<"pipeline_store"> {
+  let arguments = (ins Arg<AnyMemRef, "global destination", [MemWrite]>:$dst,
+                       AnyRankedTensor:$input, I32:$pages, I32:$groups,
+                       I32:$cube_lag, I32:$vector_lag);
+}
+
 //===----------------------------------------------------------------------===//
 // Constructors (spec section 4.4)
 //===----------------------------------------------------------------------===//

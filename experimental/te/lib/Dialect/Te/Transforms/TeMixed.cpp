@@ -13,6 +13,7 @@
 #include "ascir/Dialect/EmitAsc/IR/EmitAsc.h"
 #include "te/Dialect/Te/IR/Te.h"
 #include "te/Dialect/Te/IR/TeRouteTable.h"
+#include "te/Dialect/Te/Transforms/BufferSchedule.h"
 #include "te/Dialect/Te/Transforms/Passes.h"
 #include "te/Dialect/Te/Utils/FrameLayout.h"
 #include "te/Dialect/Te/Utils/LayoutAlgebra.h"
@@ -409,6 +410,7 @@ void lowerStage(MixedTileOp stage)
     auto publish = cast<PublishOp>(stage.getCube().front().getTerminator()->getPrevNode());
     Value dst = publish.getDst(), src = publish.getSrc();
     bool l0c = cast<te::TensorType>(src.getType()).getEngine().getValue() == AddressSpace::L0C;
+    auto [first, last] = inferHandoff(stage, dst);
     publish.erase();
     stage.getCube().front().getTerminator()->erase();
     while (!stage.getCube().front().empty())
@@ -421,12 +423,31 @@ void lowerStage(MixedTileOp stage)
     Operation* vector = guard(builder, loc, "ascendc.if_aiv");
     Block* vectorBlock = &vector->getRegion(0).front();
     builder.setInsertionPointToEnd(vectorBlock);
-    call(builder, loc, "PyAscTeMixedAcquire", {stage.getReadyFlag()});
+    if (!first)
+        call(builder, loc, "PyAscTeMixedAcquire", {stage.getReadyFlag()});
     stage.getVector().front().getTerminator()->erase();
     while (!stage.getVector().front().empty())
         stage.getVector().front().front().moveBefore(vectorBlock, vectorBlock->end());
     builder.setInsertionPointToEnd(vectorBlock);
+    if (first) {
+        builder.setInsertionPoint(first);
+        call(builder, loc, "PyAscTeMixedAcquire", {stage.getReadyFlag()});
+        builder.setInsertionPointAfter(last);
+    }
     call(builder, loc, "PyAscTeMixedRelease", {stage.getReleaseFlag(), stage.getAckFlag()});
+    if (last) {
+        bool tail = last->getNextNode() != &vectorBlock->back();
+        builder.setInsertionPointToEnd(vectorBlock);
+        // The suffix can overlap the next producer but may use local slots
+        // again on the following iteration. Drain it before the backedge.
+        if (tail) {
+            auto type = emitc::OpaqueType::get(builder.getContext(), "pipe_t");
+            auto attr = emitc::OpaqueAttr::get(builder.getContext(), "pipe_t::PIPE_ALL");
+            auto selector = ascir::createOp<emitc::ConstantOp>(builder, loc, type, attr);
+            ascir::createOp<emitasc::CallOpaqueOp>(builder, loc, TypeRange{}, "sync_pipe", ArrayAttr(),
+                                                 ValueRange{selector});
+        }
+    }
     terminate(builder, loc);
 
     builder.setInsertionPoint(stage);
@@ -440,6 +461,7 @@ void lowerStage(MixedTileOp stage)
 struct TeLowerMixedPass : public mlir::te::impl::TeLowerMixedBase<TeLowerMixedPass> {
     void runOnOperation() override
     {
+        if (failed(lowerPipeline(getOperation(), target))) return signalPassFailure();
         SmallVector<MixedTileOp> stages;
         getOperation().walk([&](MixedTileOp stage) { stages.push_back(stage); });
         bool invalid = false;

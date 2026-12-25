@@ -10,6 +10,8 @@ add_mlir_dialect_library(MLIRTeTransforms
   FoldFrameLayout.cpp
   MaterializeLayout.cpp
   RemoveRedundantSync.cpp
+  ScheduleBuffers.cpp
+  TilePipeline.cpp
   TeToEmitAsc.cpp
   TeMixed.cpp
 

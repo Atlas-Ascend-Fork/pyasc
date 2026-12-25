@@ -23,6 +23,7 @@ namespace te {
 std::unique_ptr<Pass> createTeFoldFrameLayoutPass();
 std::unique_ptr<Pass> createTeMaterializeLayoutPass();
 std::unique_ptr<Pass> createTeRemoveRedundantSyncPass();
+std::unique_ptr<Pass> createTeScheduleBuffersPass();
 std::unique_ptr<Pass> createTeToEmitAscPass();
 std::unique_ptr<Pass> createTeLowerMixedPass();
 
