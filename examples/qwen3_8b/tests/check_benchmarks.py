@@ -30,7 +30,9 @@ def read_case(path, case):
     concurrency, prompt, output = case
     data = json.loads(path.read_text())
     count = data["completed"]
-    if (not count or data["failed"] or count != data["num_prompts"] or data["total_input_tokens"] != count * prompt
+    if isinstance(count, bool) or not isinstance(count, int) or count <= 0 or count % concurrency:
+        raise ValueError(f"Expected complete waves of {concurrency} requests in {path}, got {count!r}")
+    if (data["failed"] or count != data["num_prompts"] or data["total_input_tokens"] != count * prompt
             or data["total_output_tokens"] != count * output or data["max_concurrency"] != concurrency):
         raise ValueError(f"Invalid request or token counts in {path}")
     numbers = tuple(data[k] for k in METRICS)
