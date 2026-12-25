@@ -52,10 +52,9 @@ func.func @transpose_l1_non_copy_user(%arg0: tensor<32x64xf32, #asctile.global>)
   %c0_i32 = arith.constant 0 : i32
   %cst = arith.constant 0.000000e+00 : f32
   %load = asctile.load %arg0[%c0_i32, %c0_i32], %cst : tensor<32x64xf32, #asctile.global>, tensor<32x64xf32, #asctile.local<L1>>
-  // expected-error@+1 {{Transpose op on L1 should be used by copy operations only.}}
   %transpose = asctile.transpose %load, [1 : i32, 0 : i32] : tensor<32x64xf32, #asctile.local<L1>> to tensor<64x32xf32, #asctile.local<L1>>
   %copy = asctile.copy %transpose[%c0_i32, %c0_i32] : tensor<64x32xf32, #asctile.local<L1>>, tensor<64x32xf32, #asctile.local<L0A>>
-  // expected-note@+1 {{unexpected user op}}
+  // expected-error@+1 {{Transpose op on L1 should be used by copy or loop-carried copies only.}}
   return %copy, %transpose : tensor<64x32xf32, #asctile.local<L0A>>, tensor<64x32xf32, #asctile.local<L1>>
 }
 

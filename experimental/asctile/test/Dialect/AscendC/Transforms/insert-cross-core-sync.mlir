@@ -281,10 +281,6 @@ func.func @consumer_uses_tensor_in_nested_loop(%arg0: !ascendc.local_tensor<16x1
 // CHECK-NEXT:    }
 // CHECK-NEXT:    scf.yield %arg1 : !ascendc.local_tensor<16x16xf16>
 // CHECK-NEXT:  }
-// CHECK-NEXT:  ascendc.if_aiv {
-// CHECK-NEXT:    %c0_i32_0 = arith.constant 0 : i32
-// CHECK-NEXT:    ascendc.cross_core_wait_flag %c0_i32_0, 4, pipe_mte3 : i32
-// CHECK-NEXT:  }
 // CHECK-NEXT:  %3 = scf.for %arg3 = %c0_i32 to %c2_i32 step %c1_i32 iter_args(%arg4 = %arg1) -> (!ascendc.local_tensor<16x16xf16>)  : i32 {
 // CHECK-NEXT:    ascendc.if_aiv {
 // CHECK-NEXT:      %c0_i32_0 = arith.constant 0 : i32
@@ -302,6 +298,10 @@ func.func @consumer_uses_tensor_in_nested_loop(%arg0: !ascendc.local_tensor<16x1
 // CHECK-NEXT:      ascendc.yield %1 : !ascendc.local_tensor<16x16xf32>
 // CHECK-NEXT:    }
 // CHECK-NEXT:    scf.yield %arg1 : !ascendc.local_tensor<16x16xf16>
+// CHECK-NEXT:  }
+// CHECK-NEXT:  ascendc.if_aiv {
+// CHECK-NEXT:    %c0_i32_0 = arith.constant 0 : i32
+// CHECK-NEXT:    ascendc.cross_core_wait_flag %c0_i32_0, 4, pipe_mte3 : i32
 // CHECK-NEXT:  }
 // CHECK-NEXT:  return %1 : !ascendc.local_tensor<16x16xf32>
 // CHECK-NEXT:}
@@ -622,6 +622,79 @@ func.func @nested_loop_prime_drain_at_inner(%arg0: !ascendc.local_tensor<16x16xf
     }
   }
   return %co1 : !ascendc.local_tensor<16x16xf32>
+}
+
+// CHECK-LABEL: func.func @nested_loop_outer_trigger_brackets_outer({{.*}}) -> !ascendc.local_tensor<8xf32> attributes {ascendc.cross_core_flag_id = 1 : i32} {
+// CHECK:       ascendc.if_aiv {
+// CHECK-NEXT:      %c0_i32_0 = arith.constant 0 : i32
+// CHECK-NEXT:      ascendc.cross_core_set_flag %c0_i32_0, 4, pipe_v : i32
+// CHECK-NEXT:    }
+// CHECK-NEXT:    scf.for %arg2 = %c0_i32 to %c2_i32 step %c1_i32  : i32 {
+// CHECK-NEXT:      scf.for %arg3 = %c0_i32 to %c2_i32 step %c1_i32  : i32 {
+// CHECK-NEXT:        ascendc.if_aic {
+// CHECK-NEXT:          %c0_i32_0 = arith.constant 0 : i32
+// CHECK-NEXT:          ascendc.cross_core_wait_flag %c0_i32_0, 4, pipe_fix : i32
+// CHECK-NEXT:          ascendc.fixpipe %1, %0, %arg0, %arg1 {direction = #ascendc.copy_direction<co1, veccalc>} : !ascendc.local_tensor<8xf32>, !ascendc.local_tensor<8xf32>, !ascendc.fixpipe_params_v220, !ascendc.fixpipe_config
+// CHECK-NEXT:          %c0_i32_1 = arith.constant 0 : i32
+// CHECK-NEXT:          ascendc.cross_core_set_flag %c0_i32_1, 4, pipe_fix : i32
+// CHECK-NEXT:        }
+// CHECK-NEXT:        ascendc.if_aiv {
+// CHECK-NEXT:          %c0_i32_0 = arith.constant 0 : i32
+// CHECK-NEXT:          ascendc.cross_core_wait_flag %c0_i32_0, 4, pipe_v : i32
+// CHECK-NEXT:          ascendc.add_l3 %2, %1, %1 : !ascendc.local_tensor<8xf32>, !ascendc.local_tensor<8xf32>, !ascendc.local_tensor<8xf32>
+// CHECK-NEXT:          %c0_i32_1 = arith.constant 0 : i32
+// CHECK-NEXT:          ascendc.cross_core_set_flag %c0_i32_1, 4, pipe_v : i32
+// CHECK-NEXT:        }
+// CHECK-NEXT:      }
+// CHECK-NEXT:      ascendc.if_aic {
+// CHECK-NEXT:        %c0_i32_0 = arith.constant 0 : i32
+// CHECK-NEXT:        ascendc.cross_core_wait_flag %c0_i32_0, 4, pipe_fix : i32
+// CHECK-NEXT:        ascendc.fixpipe %1, %0, %arg0, %arg1 {direction = #ascendc.copy_direction<co1, veccalc>} : !ascendc.local_tensor<8xf32>, !ascendc.local_tensor<8xf32>, !ascendc.fixpipe_params_v220, !ascendc.fixpipe_config
+// CHECK-NEXT:        %c0_i32_1 = arith.constant 0 : i32
+// CHECK-NEXT:        ascendc.cross_core_set_flag %c0_i32_1, 4, pipe_fix : i32
+// CHECK-NEXT:      }
+// CHECK-NEXT:      ascendc.if_aiv {
+// CHECK-NEXT:        %c0_i32_0 = arith.constant 0 : i32
+// CHECK-NEXT:        ascendc.cross_core_wait_flag %c0_i32_0, 4, pipe_v : i32
+// CHECK-NEXT:        ascendc.add_l3 %2, %1, %1 : !ascendc.local_tensor<8xf32>, !ascendc.local_tensor<8xf32>, !ascendc.local_tensor<8xf32>
+// CHECK-NEXT:        %c0_i32_1 = arith.constant 0 : i32
+// CHECK-NEXT:        ascendc.cross_core_set_flag %c0_i32_1, 4, pipe_v : i32
+// CHECK-NEXT:      }
+// CHECK-NEXT:    }
+// CHECK-NEXT:    ascendc.if_aic {
+// CHECK-NEXT:      %c0_i32_0 = arith.constant 0 : i32
+// CHECK-NEXT:      ascendc.cross_core_wait_flag %c0_i32_0, 4, pipe_fix : i32
+// CHECK-NEXT:    }
+// CHECK-NEXT:    return %2 : !ascendc.local_tensor<8xf32>
+// CHECK-NEXT:}
+func.func @nested_loop_outer_trigger_brackets_outer(%arg0: !ascendc.fixpipe_params_v220, %arg1: !ascendc.fixpipe_config) -> !ascendc.local_tensor<8xf32> {
+  %co1 = ascendc.local_tensor_v3 co1, 0, 64 : !ascendc.local_tensor<8xf32>
+  %ub = ascendc.local_tensor_v3 veccalc, 0, 64 : !ascendc.local_tensor<8xf32>
+  %result = ascendc.local_tensor_v3 veccalc, 0, 64 : !ascendc.local_tensor<8xf32>
+  %c0 = arith.constant 0 : i32
+  %c1 = arith.constant 1 : i32
+  %c2 = arith.constant 2 : i32
+  scf.for %i = %c0 to %c2 step %c1 : i32 {
+    scf.for %j = %c0 to %c2 step %c1 : i32 {
+      ascendc.if_aic {
+        ascendc.fixpipe %ub, %co1, %arg0, %arg1 {direction = #ascendc.copy_direction<co1, veccalc>} : !ascendc.local_tensor<8xf32>, !ascendc.local_tensor<8xf32>, !ascendc.fixpipe_params_v220, !ascendc.fixpipe_config
+        ascendc.yield
+      }
+      ascendc.if_aiv {
+        ascendc.add_l3 %result, %ub, %ub : !ascendc.local_tensor<8xf32>, !ascendc.local_tensor<8xf32>, !ascendc.local_tensor<8xf32>
+        ascendc.yield
+      }
+    }
+    ascendc.if_aic {
+      ascendc.fixpipe %ub, %co1, %arg0, %arg1 {direction = #ascendc.copy_direction<co1, veccalc>} : !ascendc.local_tensor<8xf32>, !ascendc.local_tensor<8xf32>, !ascendc.fixpipe_params_v220, !ascendc.fixpipe_config
+      ascendc.yield
+    }
+    ascendc.if_aiv {
+      ascendc.add_l3 %result, %ub, %ub : !ascendc.local_tensor<8xf32>, !ascendc.local_tensor<8xf32>, !ascendc.local_tensor<8xf32>
+      ascendc.yield
+    }
+  }
+  return %result : !ascendc.local_tensor<8xf32>
 }
 
 // CHECK-LABEL: func.func @consumer_traces_through_if_then_yield({{.*}}) -> !ascendc.local_tensor<8xf32> attributes {ascendc.cross_core_flag_id = 1 : i32} {

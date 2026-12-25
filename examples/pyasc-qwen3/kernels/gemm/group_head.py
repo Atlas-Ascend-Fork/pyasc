@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -28,5 +28,6 @@ def head(x, w):
     if 0 < m <= 32 and (n, k) == (151936, 4096) and x.dtype == w.dtype == torch.bfloat16:
         from .raw_decode import direct
 
+        # Qwen3-8B lm_head (151936x4096): width=64, step=256 (64*256 = 16384 bf16 = 32 KiB L0B bank).
         return direct(x.contiguous(), w, n, 64, 256, True, PANEL)
     return tiled_projection(x, w, PANEL)

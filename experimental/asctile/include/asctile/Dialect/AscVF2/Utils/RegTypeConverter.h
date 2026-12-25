@@ -15,16 +15,22 @@
 
 #include "ascir/Dialect/Asc/IR/Asc.h"
 
+#include "mlir/IR/AffineMap.h"
 #include "mlir/IR/BuiltinTypes.h"
 #include "mlir/Transforms/DialectConversion.h"
 #include "llvm/Config/llvm-config.h"
 
+#include <climits>
 #include <optional>
 
 namespace mlir {
 namespace ascvf2 {
 
 struct RegTypeConverter : TypeConverter {
+    // Mask buffers keep one byte per i1 element (the AscVF layout): the hardware mask store writes register-sized
+    // units at element-granular addresses, so no bit packing happens in memory.
+    static constexpr unsigned maskPackSize = CHAR_BIT;
+
     RegTypeConverter()
     {
         addConversion([](Type type) { return std::optional<Type>{type}; });
@@ -35,6 +41,13 @@ struct RegTypeConverter : TypeConverter {
             if (type.getElementType().isInteger(1))
                 return std::optional<Type>{ascendc::MaskRegType::get(type.getContext())};
             return std::optional<Type>{ascendc::RegTensorType::get(type.getContext(), type.getElementType())};
+        });
+        addConversion([](MemRefType type) -> std::optional<Type> {
+            if (!type.getElementType().isInteger(1) || !type.hasStaticShape())
+                return std::optional<Type>{};
+            return std::optional<Type>{MemRefType::get(
+                {type.getNumElements()}, IntegerType::get(type.getContext(), maskPackSize),
+                AffineMap::getMultiDimIdentityMap(1, type.getContext()), type.getMemorySpace())};
         });
         addSourceMaterialization(addUnrealizedCast);
         addTargetMaterialization(addUnrealizedCast);

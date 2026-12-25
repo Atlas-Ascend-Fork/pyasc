@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -44,11 +44,13 @@ def _load_right(b1, right, pages, zeros, table_base, head, page, remaining, page
                 width: asc.ConstExpr[int]):
     if paged:
         physical = pages.get_value(table_base + page).cast(asc.int64)
+        # 8 KV heads/page; one NZ page-head is [8 stripes, 128 tokens, 16 BF16] = 16384 BF16 = TILE (32 KiB).
         addr = (physical * 8 + head) * TILE
         if remaining < width:
             # The final 1..63 positions of a rounded chunk have no defined
             # KV. Never multiply by stale V (even zero times NaN is NaN).
             gap = width - remaining
+            # DataCopyParams(block_count, block_len, src_stride, dst_stride) in 32 B blocks (16 BF16/row in a stripe).
             asc.data_copy(b1, right[addr:], asc.DataCopyParams(8, remaining, 128 - remaining, gap))
             asc.data_copy(b1[remaining * 16:], zeros, asc.DataCopyParams(8, gap, 0, remaining))
         else:
@@ -56,8 +58,10 @@ def _load_right(b1, right, pages, zeros, table_base, head, page, remaining, page
                 asc.data_copy(b1, right[addr:], count=TILE)
             else:
                 # Compact the eight NZ stripes for n=64 / k=64 MMAD.
+                # 8 stripes x 64 blocks (32 B each), skipping the upper 64 rows of each 128-row page stripe.
                 asc.data_copy(b1, right[addr:], asc.DataCopyParams(8, 64, 64, 0))
     else:
+        # Nd2NzParams: nd_num=1, n=width, d=128, src_nd_stride=0, src_d=128, dst_nz_c0_stride=width, n_stride=1, 0.
         asc.data_copy(b1, right[table_base + page * TILE:], asc.Nd2NzParams(1, width, 128, 0, 128, width, 1, 0))
 
 
@@ -79,6 +83,7 @@ def qk_columns(q1, a2, b1, b2, co, dest, rows, cols, idx, slot, width: asc.Const
                release_l1: asc.ConstExpr[bool]):
     if idx == 0:
         copy_a_l0(a2, q1, 128)
+    # Copy width*128/256 = width//2 contiguous 16x16 BF16 fractals from NZ B1 to L0B (no transpose; Q @ K^T).
     asc.load_data(b2, b1, asc.LoadData2DParams(0, width // 2, 1, 0, 0, False, 0))
     if release_l1:
         asc.set_flag(asc.HardEvent.MTE1_MTE2, 3 + slot)
@@ -94,6 +99,7 @@ def qk_columns(q1, a2, b1, b2, co, dest, rows, cols, idx, slot, width: asc.Const
 @asc.jit
 def pv_depth(a1, a2, b1, b2, co, rows, idx, slot, width: asc.ConstExpr[int], release_l1: asc.ConstExpr[bool]):
     copy_a_l0(a2, a1, width)
+    # Transpose width//16 K-groups x 8 N-stripes of 16x16 BF16 (256 elems/fractal, 2048 elems/K-group) into L0B.
     for group in asc.static_range(width // 16):
         asc.load_data(b2[group * 2048:], b1[group * 256:], asc.LoadData2DParams(0, 8, width // 16, 0, 0, True, 0))
     if release_l1:
@@ -115,6 +121,7 @@ def _step(q1, a1, a2, b1, b2, co, prob, right, dest, pages, zeros, table_base, h
     page = first + idx
     asc.wait_flag(asc.HardEvent.MTE1_MTE2, 3 + slot)
     if pv:
+        # Nd2NzParams: nd_num=1, n=rows, d=width, src_nd_stride=0, src_d=cols, dst_nz_c0_stride=128, n_stride=1, 0.
         asc.data_copy(a1[off:], prob[idx * 128:], asc.Nd2NzParams(1, rows, width, 0, cols, 128, 1, 0))
     _load_right(b1[off:], right, pages, zeros, table_base, head, page, length - page * 128, paged, width)
     asc.set_flag(asc.HardEvent.MTE2_MTE1, 3 + slot)
@@ -131,6 +138,7 @@ def product(q1, prob, right, dest, pages, zeros, table_base, head, first, length
             paged: asc.ConstExpr[bool]):
     # L1 byte offsets: P [0,64 KiB), K/V [64,128 KiB), Q [128,160 KiB).
     # L0A/B each hold two BF16 tiles. L0C holds two FP32 tiles.
+    # L1: A1 [0, 65536) B, B1 [65536, 131072) B, each 2 * TILE = 32768 BF16; L0C: 2 * TILE = 32768 FP32 (128 KiB).
     a1 = asc.LocalTensor(asc.bfloat16, asc.TPosition.A1, 0, 2 * TILE)
     b1 = asc.LocalTensor(asc.bfloat16, asc.TPosition.B1, 65536, 2 * TILE)
     a2 = asc.LocalTensor(asc.bfloat16, asc.TPosition.A2, 0, 2 * TILE)

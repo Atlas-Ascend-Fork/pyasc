@@ -53,6 +53,7 @@ Creation operations
     :toctree: generated
     :nosignatures:
 
+    arange
     cast
     concat
     full
@@ -73,7 +74,6 @@ Memory operations
     copy_in
     copy_out
     gather
-    reindex
     scatter
 
 
@@ -144,6 +144,7 @@ Matrix multiplication operations
 
     matmul
     matmul_acc
+    bind_scale
 
 
 Indexing operations
@@ -154,6 +155,7 @@ Indexing operations
     :nosignatures:
 
     mask
+    reindex
     where
 
 
@@ -219,6 +221,7 @@ Low-level tweaking operations
     :toctree: generated
     :nosignatures:
 
+    buffer
     empty
     empty_like
     inline

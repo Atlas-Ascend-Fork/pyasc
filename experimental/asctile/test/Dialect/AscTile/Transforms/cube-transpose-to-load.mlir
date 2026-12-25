@@ -224,3 +224,21 @@ func.func @partial_transpose_l0b_bf16(%arg0: tensor<64x32xbf16, #asctile.global>
   %copy_n = asctile.copy %load[%c0_i32, %c0_i32] : tensor<64x32xbf16, #asctile.local<L1>>, tensor<64x32xbf16, #asctile.local<L0B>>
   return %transpose, %copy_n : tensor<32x64xbf16, #asctile.local<L0B>>, tensor<64x32xbf16, #asctile.local<L0B>>
 }
+
+// CHECK-LABEL: func.func @transpose_l1_b_loop_carried(
+// CHECK-SAME: %[[TENSOR:.*]]: tensor<64x32xf32, #asctile.global>
+// CHECK: %[[LOAD:.*]] = asctile.load %[[TENSOR]][%c0_i32, %c0_i32], %cst {asctile.transpose_b_l1} : tensor<64x32xf32, #asctile.global>, tensor<32x64xf32, #asctile.local<L1>>
+// CHECK: scf.for
+// CHECK: asctile.copy %{{.*}}[%c0_i32, %c0_i32] {asctile.transpose_b_l1} : tensor<32x64xf32, #asctile.local<L1>>, tensor<32x64xf32, #asctile.local<L0B>>
+func.func @transpose_l1_b_loop_carried(%arg0: tensor<64x32xf32, #asctile.global>, %lb: index, %ub: index,
+                                       %step: index) -> tensor<32x64xf32, #asctile.local<L1>> {
+  %c0_i32 = arith.constant 0 : i32
+  %cst = arith.constant 0.000000e+00 : f32
+  %load = asctile.load %arg0[%c0_i32, %c0_i32], %cst : tensor<64x32xf32, #asctile.global>, tensor<64x32xf32, #asctile.local<L1>>
+  %transpose = asctile.transpose %load, [1 : i32, 0 : i32] : tensor<64x32xf32, #asctile.local<L1>> to tensor<32x64xf32, #asctile.local<L1>>
+  %0 = scf.for %iv = %lb to %ub step %step iter_args(%k = %transpose) -> tensor<32x64xf32, #asctile.local<L1>> {
+    %copy = asctile.copy %k[%c0_i32, %c0_i32] : tensor<32x64xf32, #asctile.local<L1>>, tensor<32x64xf32, #asctile.local<L0B>>
+    scf.yield %k : tensor<32x64xf32, #asctile.local<L1>>
+  }
+  return %0 : tensor<32x64xf32, #asctile.local<L1>>
+}

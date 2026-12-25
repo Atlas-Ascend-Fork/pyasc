@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -37,6 +37,7 @@ class PackedStep:
         rows, columns = table.shape
         self.rows = rows
         # Offsets in int32 words, aligned even for int64 runner storage.
+        # 4 + 4*capacity = 4-int32 header + capacity 4-int32 descriptors; align sections to 8 int32 (32 B DMA block).
         offset = 0
         layout = []
         for size, dtype in ((capacity, ids.dtype), (capacity, positions.dtype), (capacity, slots.dtype),
@@ -58,6 +59,7 @@ class PackedStep:
         self.ids, self.positions, self.slots, self.groups, self.stops, pages = (view.numpy()
                                                                                 for view in views(self.host))
         self.pages = pages.reshape(rows, columns)
+        # Round rows up to 4 so _commit_pairs writes whole 32 B DMA blocks (4 x 2 int32 = 8 int32).
         self.pairs = torch.empty(((rows + 3) // 4 * 4, 2), device=device, dtype=torch.int32)
         self.result = torch.empty((rows, 2), dtype=torch.int32, pin_memory=pin)
         self.ready = torch.npu.Event() if pin else None
@@ -73,6 +75,7 @@ class PackedStep:
         n = len(drafts)
         widths = tuple(map(len, drafts))
         actual = n + sum(widths)
+        # At most 63 drafts + 1 bonus = 64 rows per request (matches commit_greedy_active capacity).
         if not 0 < n <= self.rows or not actual <= bucket <= self.capacity or max(widths) > 63:
             raise ValueError("Invalid dense verifier layout")
         if self.layout != (bucket, widths):
@@ -90,6 +93,7 @@ class PackedStep:
             self.slots[actual:bucket] = -1
         pos = self.positions[:actual]
         np.add(starts[self.owners], self.relative, out=pos)
+        # 128 = 2**7 tokens per KV page (>> 7 = page index, & 127 = offset within page).
         self.slots[:actual] = (self.pages[self.owners, pos >> 7] << 7) + (pos & 127)
         self.ids[self.begins] = last_tokens
         if actual != n:

@@ -37,12 +37,7 @@ struct ExpandMathPass : public asclower::impl::ExpandMathBase<ExpandMathPass> {
         func::FuncOp funcOp = getOperation();
         MLIRContext* context = &getContext();
         RewritePatternSet patterns(context);
-#if LLVM_VERSION_MAJOR >= 22
         math::populateExpansionPatterns(patterns, {"rsqrt", "exp2"});
-#else
-        populateExpandRsqrtPattern(patterns);
-        populateExpandExp2FPattern(patterns);
-#endif
         if (ascir::applyPatternsAndFoldGreedily(funcOp, std::move(patterns)).failed())
             signalPassFailure();
     }

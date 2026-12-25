@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -28,6 +28,7 @@ from .cube_prefill import (
 )
 from .raw_prefill_tiles_opt import TILE, drain_slots, prime_slots, product
 
+# Attention scale 1 / sqrt(head_dim) for head_dim=128.
 SCALE = 128**-0.5
 
 
@@ -35,6 +36,7 @@ SCALE = 128**-0.5
 def _task(query, key, value, pages, zeros, scores, probs, partial, job, rows, chunks, prefix, table_stride, length,
           packed: asc.ConstExpr[bool], paged: asc.ConstExpr[bool], kv_tile: asc.ConstExpr[int]):
     head = job // chunks
+    # 128 Q rows per chunk; 4:1 GQA with 8 KV heads and 32 Q heads per request, head_dim=128.
     start = job % chunks * 128
     live = rows - start
     if live > 128:
@@ -48,11 +50,14 @@ def _task(query, key, value, pages, zeros, scores, probs, partial, job, rows, ch
         table_base = head // 4 * (prefix + rows) * 128
 
     # Q is fetched once per job. Its first B1 publish also orders this DMA.
+    # L1 A1 [131072, 163840) B = [128 KiB, 160 KiB), TILE = 16384 BF16 (32 KiB); P/KV occupy [0, 128 KiB).
     q1 = asc.LocalTensor(asc.bfloat16, asc.TPosition.A1, 131072, TILE)
     if packed:
+        # Nd2NzParams: nd_num=1, n=live, d=128, src_nd_stride=0, src_d=128, dst_nz_c0_stride=128, n_stride=1, 0.
         asc.data_copy(q1, query[(head * rows + start) * 128:], asc.Nd2NzParams(1, live, 128, 0, 128, 128, 1, 0))
     else:
         row = head // 32 * rows + start
+        # Token-major Q: src_d_value = 32 Q heads * 128 head_dim = 4096.
         asc.data_copy(q1, query[(row * 32 + head % 32) * 128:], asc.Nd2NzParams(1, live, 128, 0, 4096, 128, 1, 0))
 
     # Produce QK(i) and consume P(i-1). The extra iteration flushes the
@@ -64,6 +69,7 @@ def _task(query, key, value, pages, zeros, scores, probs, partial, job, rows, ch
             cols = end - inner * kv_tile
             if cols > kv_tile:
                 cols = inner * 0 + kv_tile
+            # 128 tokens/page; score/prob slot stride is 128 * kv_tile. mode_id=2 signals intra-core AIC->AIV.
             product(q1, probs, key, scores[slot * 128 * kv_tile:], pages, zeros, table_base, kv_head,
                     inner * (kv_tile // 128), length, live, cols, False, paged)
             asc.cross_core_set_flag(QK_READY_FLAG_BASE + slot * FLAGS_PER_SLOT, mode_id=2, pipe=asc.PipeID.PIPE_FIX)
@@ -103,6 +109,7 @@ def prefill_kernel(q: asc.GlobalAddress, k: asc.GlobalAddress, v: asc.GlobalAddr
     if asc.ascend_is_aiv():
         pipe = asc.TPipe()
         if begin < stop:
+            # Args: head_dim=128, scale=SCALE, block_rows=128, ..., ragged=False, kv_tile, nz_rows=0, q_heads=32.
             _aiv_path(pipe, mask, out, score_addr, prob_addr, partial_addr, core, begin, stop, rows, 128, SCALE, 128,
                       chunks, prefix, plan, False, kv_tile, 0, 32)
     if asc.ascend_is_aic():
@@ -137,6 +144,7 @@ def _launch(q, key, value, blocks, batch, rows, n, prefix, leading, output, pack
     # At most 63 missing KV rows. Aligned paths never dereference pad.
     pad = q.new_zeros(64 * 128) if paged and length % 64 else q
     # Per-call scratch stays stream/graph local. No allocation scales with prefix.
+    # Per-core GM scratch: scores/probs = PIPE_SLOTS * 128 * kv_tile, partial = PIPE_SLOTS * 16384 FP32.
     scores = q.new_empty(cores * PIPE_SLOTS * 128 * kv_tile, dtype=torch.float32)
     probs = q.new_empty(scores.shape)
     partial = q.new_empty(cores * PIPE_SLOTS * TILE, dtype=torch.float32)

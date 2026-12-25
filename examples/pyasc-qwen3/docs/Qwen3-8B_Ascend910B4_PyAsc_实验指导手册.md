@@ -75,7 +75,7 @@ export DRAFT_MODEL="${DRAFT_MODEL:-$(hf download Qwen/Qwen3-0.6B --quiet)}"
 | **A · 官方默认** | 官方对照环境 | `vllm serve "$MODEL" --host 127.0.0.1 --port 8000` |
 | **K15 · 官方 n-gram** | 官方对照环境 | `vllm serve "$MODEL" --host 127.0.0.1 --port 8000 --speculative-config '{"method":"ngram","num_speculative_tokens":15,"prompt_lookup_min":1,"prompt_lookup_max":4}'` |
 
-PyAsc 服务默认启用 `wave1`。追加 `--pyasc-preset baseline` 或在命令前设置 `PYASC_PRESET=baseline` 可回退预设。命令行预设优先，两种预设均保留显式的单项覆盖。切换时清理无关的环境变量和 `--additional-config`，重启服务捕图。预设开关与单项覆盖规则见 [README](../README.md)「使用 vLLM OOT 插件提供服务」一节。
+PyAsc 服务默认启用 `wave1`。追加 `--pyasc-preset baseline` 或在命令前设置 `PYASC_PRESET=baseline` 可回退预设。命令行预设优先，两种预设均保留显式的单项覆盖。切换时清理无关的环境变量和 `--additional-config`，重启服务捕图。预设开关与单项覆盖规则见 [README](../README.md)「编译执行」→「其他运行方式」一节。
 
 #### 里程碑与复现入口
 

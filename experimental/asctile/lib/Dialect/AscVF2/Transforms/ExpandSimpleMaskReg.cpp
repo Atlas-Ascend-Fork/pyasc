@@ -14,6 +14,7 @@
 
 #include "ascir/Dialect/Asc/IR/Asc.h"
 #include "ascir/Dialect/EmitAsc/IR/EmitAsc.h"
+#include "ascir/Support/MLIRCompat.h"
 
 #include "mlir/Dialect/Arith/IR/Arith.h"
 #include "mlir/Dialect/Func/IR/FuncOps.h"
@@ -64,9 +65,6 @@ struct ExpandSimpleMaskReg : public OpRewritePattern<ascvf2::SimpleMaskRegOp> {
 
     LogicalResult matchAndRewrite(ascvf2::SimpleMaskRegOp op, PatternRewriter& rewriter) const override
     {
-        if (!isa<ascendc::MaskRegType>(op.getResult().getType()))
-            return failure();
-
         Type elementType = op.getElementType();
         FailureOr<unsigned> hardwareWidth = ascvf2::getVFVectorWidth(op, elementType);
         if (failed(hardwareWidth))
@@ -103,7 +101,7 @@ struct ExpandSimpleMaskRegPass : public ascvf2::impl::ExpandSimpleMaskRegBase<Ex
 
         RewritePatternSet patterns(&getContext());
         patterns.add<ExpandSimpleMaskReg>(&getContext());
-        if (failed(applyPatternsAndFoldGreedily(func, std::move(patterns))))
+        if (failed(ascir::applyPatternsAndFoldGreedily(func, std::move(patterns))))
             signalPassFailure();
     }
 };

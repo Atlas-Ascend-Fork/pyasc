@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -20,6 +20,7 @@ def sort_tiles(values: asc.GlobalAddress, ids: asc.GlobalAddress, best: asc.Glob
                tiles: int, shared_ids: asc.ConstExpr[bool], first_tile: int):
     tile = first_tile + asc.get_block_idx()
     src, indices, dst, out_ids = asc.GlobalTensor(), asc.GlobalTensor(), asc.GlobalTensor(), asc.GlobalTensor()
+    # Reduce each 1024-element input tile to its top 32 (score, id) candidates.
     src.set_global_buffer(values + tile * 1024)
     if shared_ids:
         indices.set_global_buffer(ids + (tile % tiles) * 1024)
@@ -29,6 +30,9 @@ def sort_tiles(values: asc.GlobalAddress, ids: asc.GlobalAddress, best: asc.Glob
     out_ids.set_global_buffer(best_ids + tile * 32)
     pipe = asc.TPipe()
     buf = asc.TBuf(asc.TPosition.VECCALC)
+    # UB layout (32768 B = 8192 fp32 words): fp32 x[0..1024) (4096 B), u32 idx[1024..2048) (4096 B),
+    # fp32 ordered[2048..4096) (8192 B; 32x32 (score, id) pairs = 2048 words),
+    # fp32 scratch[4096..8192) (16384 B; stage-1 uses 2048 words, aliases raw bf16[0..1024) = 2048 B on load).
     pipe.init_buffer(buf, 32768)
     x = buf.get(asc.float32)
     idx = buf.get(asc.uint32)[1024:]
@@ -40,31 +44,39 @@ def sort_tiles(values: asc.GlobalAddress, ids: asc.GlobalAddress, best: asc.Glob
     else:
         asc.data_copy(x, src, count=1024)
     asc.data_copy(idx.reinterpret_cast(asc.int32), indices, count=1024)
+    # Sync MTE2 -> V on HardEvent ID 0.
     asc.set_flag(asc.HardEvent.MTE2_V, 0)
     asc.wait_flag(asc.HardEvent.MTE2_V, 0)
     if src.dtype == asc.bfloat16:
         asc.cast(x, raw, asc.RoundMode.CAST_NONE, count=1024)
         asc.pipe_barrier(asc.PipeID.PIPE_V)
+    # 32 repeats x 32 (fp32, u32) pairs = 1024 elems -> 32 sorted lists of 64 words (256 B) each.
     asc.sort32(ordered, x, idx, 32)
     asc.pipe_barrier(asc.PipeID.PIPE_V)
     # Merge four sorted lists at a time. Only their first 32 candidates can survive.
+    # Stage 1: 8 groups x 4 lists (64 words = 32 pairs each; 256 words/group); valid_bit=15 (0b1111), repeat=1.
     for group in asc.static_range(8):
         lists = ordered[group * 256:]
         sources = asc.MrgSortSrcList(asc.float32, lists, lists[64:], lists[128:], lists[192:])
         asc.mrg_sort(scratch[group * 256:], sources, asc.MrgSort4Info([32, 32, 32, 32], False, 15, 1))
     asc.pipe_barrier(asc.PipeID.PIPE_V)
+    # Stage 2: 2 groups x 4 merged lists (spaced by 256 words = 1024 words/group), keeping top 32 pairs each.
     for group in asc.static_range(2):
         lists = scratch[group * 1024:]
         sources = asc.MrgSortSrcList(asc.float32, lists, lists[256:], lists[512:], lists[768:])
         asc.mrg_sort(ordered[group * 256:], sources, asc.MrgSort4Info([32, 32, 32, 32], False, 15, 1))
     asc.pipe_barrier(asc.PipeID.PIPE_V)
+    # Stage 3: merge final 2 lists (ordered[0:], ordered[256:]); valid_bit=3 (0b0011, first 2 inputs active).
     sources = asc.MrgSortSrcList(asc.float32, ordered, ordered[256:], ordered, ordered)
     asc.mrg_sort(scratch, sources, asc.MrgSort4Info([32, 32, 0, 0], False, 3, 1))
     asc.pipe_barrier(asc.PipeID.PIPE_V)
     # The hardware merge interleaves each FP32 score with its uint32 token ID.
+    # GatherMaskParams(src0_blk_stride=1, repeat=1 = 256 B = 32 pairs, src0_rep_stride=8 blocks, src1_rep_stride=0).
+    # Normal mode (reduce_mode=False, mask=0): pattern 1 = even lanes (scores), pattern 2 = odd lanes (uint32 IDs).
     params = asc.GatherMaskParams(1, 1, 8, 0)
     asc.gather_mask(x, scratch, 1, False, 0, params)
     asc.gather_mask(idx, scratch.reinterpret_cast(asc.uint32), 2, False, 0, params)
+    # Sync V -> MTE3 on HardEvent ID 0, then write 32 scores and 32 int32 IDs.
     asc.set_flag(asc.HardEvent.V_MTE3, 0)
     asc.wait_flag(asc.HardEvent.V_MTE3, 0)
     asc.data_copy(dst, x, count=32)
@@ -78,6 +90,7 @@ def draw(values: asc.GlobalAddress, ids: asc.GlobalAddress, kval: asc.GlobalAddr
     row = first_row + asc.get_block_idx()
     x, order, k, p, u, dst = (asc.GlobalTensor(), asc.GlobalTensor(), asc.GlobalTensor(), asc.GlobalTensor(),
                               asc.GlobalTensor(), asc.GlobalTensor())
+    # 32 candidates/row; 16-elem output stride (64 B int32 / 128 B int64) isolates scalar GM cache lines.
     x.set_global_buffer(values + row * 32)
     order.set_global_buffer(ids + row * 32)
     k.set_global_buffer(kval)
@@ -86,6 +99,7 @@ def draw(values: asc.GlobalAddress, ids: asc.GlobalAddress, kval: asc.GlobalAddr
     dst.set_global_buffer(out + row * 16)
     pipe = asc.TPipe()
     buf = asc.TBuf(asc.TPosition.VECCALC)
+    # UB layout (128 B): fp32 local[0..32) (32 * 4 B); sync MTE2 -> V and V -> S on HardEvent ID 0.
     pipe.init_buffer(buf, 128)
     local = buf.get(asc.float32)
     asc.data_copy(local, x, count=32)
@@ -129,6 +143,7 @@ def sample_top32(logits, k, p, uniforms, *, inv_temp=1.0, output_dtype=torch.int
         return logits.new_empty((0, ), dtype=output_dtype)
     stream = ctypes.c_void_p(torch.npu.current_stream().npu_stream)
     shared = True
+    # Iterative 1024 -> 32 tile reduction; chunk launches to Ascend's 16-bit max grid blockDim (65535).
     ids = token_ids((width + 1023) // 1024 * 1024, logits.device)
     while True:
         tiles = (width + 1023) // 1024
@@ -146,6 +161,7 @@ def sample_top32(logits, k, p, uniforms, *, inv_temp=1.0, output_dtype=torch.int
             break
         logits, ids = values, index
         width, shared = values.size(1), False
+    # 16-elem output row stride avoids scalar GM cache-line sharing across cores.
     out = ids.new_empty((batch, 16), dtype=output_dtype)
     for first in range(0, batch, 65535):
         count = min(65535, batch - first)

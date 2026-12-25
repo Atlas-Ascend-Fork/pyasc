@@ -6,14 +6,16 @@
 # INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
 # See LICENSE in the root of the software repository for the full text of the License.
 """Host-only dependency hashes must follow Python closure name precedence."""
-import ast
-import importlib.util
-from pathlib import Path
 import sys
-import types
-from typing import Any
 
 import pytest
+
+from asc.codegen.function import Function
+
+
+@pytest.fixture
+def function_class():
+    return Function
 
 
 def value():
@@ -27,46 +29,6 @@ def make_kernel(captured, function_class):
         return value
 
     return function_class(kernel)
-
-
-def load_module(monkeypatch, name, path):
-    spec = importlib.util.spec_from_file_location(name, path)
-    module = importlib.util.module_from_spec(spec)
-    monkeypatch.setitem(sys.modules, name, module)
-    spec.loader.exec_module(module)
-    return module
-
-
-@pytest.fixture
-def function_class(monkeypatch):
-    # Load the actual Host modules without initializing the native asc package.
-    root = Path(__file__).resolve().parents[3] / "asc"
-    if "asc._C.libpyasc" in sys.modules or any((root / "_C").glob("libpyasc*.so")):
-        # CI with the compiled extension uses the regular package imports.
-        from asc.codegen.function import Function
-        return Function
-    for suffix in ("", ".common", ".language", ".language.core", ".codegen"):
-        name = "asc" + suffix
-        module = types.ModuleType(name)
-        module.__path__ = [str(root.joinpath(*suffix.strip(".").split(".")))]
-        monkeypatch.setitem(sys.modules, name, module)
-    load_module(monkeypatch, "asc.common.compat", root / "common/compat.py")
-    load_module(monkeypatch, "asc.language.core.constexpr", root / "language/core/constexpr.py")
-    load_module(monkeypatch, "asc.codegen.name_scope", root / "codegen/name_scope.py")
-    utils_path = root / "language/core/utils.py"
-    tree = ast.parse(utils_path.read_text())
-    nodes = [
-        node for node in tree.body
-        if (isinstance(node, ast.FunctionDef) and node.name == "jit_allowed") or (isinstance(node, ast.Assign) and any(
-            isinstance(target, ast.Name) and target.id == "JIT_INTERNAL" for target in node.targets))
-    ]
-    utils = types.ModuleType("asc.language.core.utils")
-    utils.Any = Any
-    exec(compile(ast.Module(body=nodes, type_ignores=[]), str(utils_path), "exec"), utils.__dict__)
-    monkeypatch.setitem(sys.modules, utils.__name__, utils)
-    function = load_module(monkeypatch, "asc.codegen.function", root / "codegen/function.py")
-    load_module(monkeypatch, "asc.codegen.dependencies_finder", root / "codegen/dependencies_finder.py")
-    return function.Function
 
 
 def test_unreferenced_global_callable_does_not_reject_legal_closure(function_class):

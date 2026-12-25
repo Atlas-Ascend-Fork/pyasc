@@ -156,13 +156,14 @@ func.func @prepare_split_over_loop(%arg0: tensor<64xf32, #asctile.local<L0C>>, %
 // CHECK-LABEL: func.func @prepare_split_over_different_yields(
 // CHECK:       %0 = scf.for %arg3 = %c0 to %c4 step %c1 iter_args(%arg4 = %arg1) -> (tensor<32x128xf32, #asctile.local<UB>>) {
 // CHECK-NEXT:    %2 = asctile.cv_strategy <split_by_m> -> tensor<32x64xf32, #asctile.local<UB>> {
-// CHECK-NEXT:      %5 = asctile.copy %arg0[%c0_i32, %c0_i32] {asctile.need_split = #asctile.distrib_mode<split_by_m>, asctile.split_shape = array<i64: 16, 64>}
-// CHECK-NEXT:      %6 = math.absf %5 {asctile.need_split = #asctile.distrib_mode<split_by_m>, asctile.split_shape = array<i64: 16, 64>}
-// CHECK-NEXT:      asctile.yield %6 : tensor<32x64xf32, #asctile.local<UB>> {asctile.need_split = #asctile.distrib_mode<split_by_m>, asctile.split_shape = array<i64>}
+// CHECK-NEXT:      %6 = asctile.copy %arg0[%c0_i32, %c0_i32] {asctile.need_split = #asctile.distrib_mode<split_by_m>, asctile.split_shape = array<i64: 16, 64>}
+// CHECK-NEXT:      %7 = math.absf %6 {asctile.need_split = #asctile.distrib_mode<split_by_m>, asctile.split_shape = array<i64: 16, 64>}
+// CHECK-NEXT:      asctile.yield %7 : tensor<32x64xf32, #asctile.local<UB>> {asctile.need_split = #asctile.distrib_mode<split_by_m>, asctile.split_shape = array<i64>}
 // CHECK-NEXT:    }
 // CHECK-NEXT:    %3 = math.absf %2 {asctile.need_split = #asctile.distrib_mode<split_by_m>, asctile.split_shape = array<i64: 16, 64>}
-// CHECK-NEXT:    %4 = asctile.broadcast %3 {asctile.need_split = #asctile.distrib_mode<split_by_m>, asctile.split_shape = array<i64: 16, 128>}
-// CHECK-NEXT:    scf.yield {asctile.need_split = #asctile.distrib_mode<split_by_m>, asctile.split_shape = array<i64>} %4
+// CHECK-NEXT:    %4 = asctile.reduce <sum> %3 {asctile.need_split = #asctile.distrib_mode<split_by_m>, asctile.split_shape = array<i64: 16, 1>, dims = [1 : i32]}
+// CHECK-NEXT:    %5 = asctile.broadcast %4 {asctile.need_split = #asctile.distrib_mode<split_by_m>, asctile.split_shape = array<i64: 16, 128>}
+// CHECK-NEXT:    scf.yield {asctile.need_split = #asctile.distrib_mode<split_by_m>, asctile.split_shape = array<i64>} %5
 // CHECK-NEXT:  }
 // CHECK-NEXT:  %1 = arith.addf %0, %arg1 {asctile.need_split = #asctile.distrib_mode<split_by_m>, asctile.split_shape = array<i64: 16, 128>}
 // CHECK-NEXT:  asctile.store %1, %arg2[%c0_i32, %c0_i32] {asctile.need_split = #asctile.distrib_mode<split_by_m>, asctile.split_shape = array<i64: 16, 128>}
@@ -178,8 +179,9 @@ func.func @prepare_split_over_different_yields(%arg0: tensor<32x64xf32, #asctile
       asctile.yield %3 : tensor<32x64xf32, #asctile.local<UB>>
     }
     %4 = math.absf %1 : tensor<32x64xf32, #asctile.local<UB>>
-    %5 = asctile.broadcast %4 : tensor<32x64xf32, #asctile.local<UB>> to tensor<32x128xf32, #asctile.local<UB>>
-    scf.yield %5 : tensor<32x128xf32, #asctile.local<UB>>
+    %5 = asctile.reduce <sum> %4 {dims = [1 : i32]} : tensor<32x64xf32, #asctile.local<UB>>, tensor<32x1xf32, #asctile.local<UB>>
+    %6 = asctile.broadcast %5 : tensor<32x1xf32, #asctile.local<UB>> to tensor<32x128xf32, #asctile.local<UB>>
+    scf.yield %6 : tensor<32x128xf32, #asctile.local<UB>>
   }
   %6 = arith.addf %0, %arg1 : tensor<32x128xf32, #asctile.local<UB>>
   asctile.store %6, %arg2[%c0_i32, %c0_i32] : tensor<32x128xf32, #asctile.local<UB>>, tensor<32x128xf32, #asctile.global>

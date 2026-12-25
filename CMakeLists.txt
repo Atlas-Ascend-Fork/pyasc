@@ -14,7 +14,10 @@ if(POLICY CMP0116)
   cmake_policy(SET CMP0116 OLD)
 endif()
 
-project(AscIR LANGUAGES CXX)
+# LLVM's FindFFI performs a C source check. Enable C even though the project
+# only has C++ sources, otherwise a clang build fails with
+# "check_source_compiles: C: needs to be enabled before use".
+project(AscIR LANGUAGES C CXX)
 
 message(STATUS "C++ compiler: ${CMAKE_CXX_COMPILER}")
 message(STATUS "Linker: ${CMAKE_LINKER}")
@@ -96,14 +99,18 @@ endif()
 option(ASCIR_COVERAGE "Enable code coverage collection" OFF)
 if (ASCIR_COVERAGE)
   message(STATUS "Code coverage collection is enabled")
+  # Line coverage comes from the instrumentation data, not from debug info.
+  # Dropping -g keeps the large generated TypeSwitch translation units (for
+  # example Target/AscendC/Translation.cpp) from ballooning to several GiB and
+  # dramatically reduces their compile and link time.
   if (CMAKE_CXX_COMPILER_ID MATCHES "Clang")
-    add_compile_options("-g" "-O0" "-fprofile-instr-generate" "-fcoverage-mapping")
+    add_compile_options("-O0" "-fprofile-instr-generate" "-fcoverage-mapping")
     add_link_options("-fprofile-instr-generate")
     if (NOT CMAKE_LINKER MATCHES "lld")
       add_link_options("-Wl,-z,nostart-stop-gc")
     endif()
   elseif (CMAKE_CXX_COMPILER_ID MATCHES "GNU")
-    add_compile_options("-g" "-O0" "-fprofile-arcs" "-ftest-coverage" "-fprofile-update=atomic" "--coverage")
+    add_compile_options("-O0" "-fprofile-arcs" "-ftest-coverage" "-fprofile-update=atomic" "--coverage")
     add_link_options("-lgcov" "--coverage")
   endif()
 endif()

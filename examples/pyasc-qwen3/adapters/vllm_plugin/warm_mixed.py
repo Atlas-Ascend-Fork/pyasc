@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -48,6 +48,7 @@ class ShortDecodeGraph:
                 pages = self.table.size(1)
                 # Ascend builds seq_lens_list on the host, including this token.
                 # Never read live device positions or specialize the full graph.
+                # Each page-table column spans one 128-token KV page.
                 if (meta.num_prefills == 0 and meta.num_actual_tokens == meta.max_query_len == 1 and meta.seq_lens_list
                         and 0 < meta.seq_lens_list[0] <= pages * 128 and meta.block_tables.size(1) >= pages
                         and all(m is meta for m in metas.values())):
@@ -77,6 +78,7 @@ def warm_mixed_sampling(weight, max_drafts):
                 projection(hidden[:rows], weight)
     if VERIFY_CLEAN and max_drafts:
         # A mixed step samples strided IDs outside the packed commit graph.
+        # 64 rows (63 drafts + 1 bonus), stride 16 int32 (64 B cache line); sweep 8-int32 aligned strides 8..64.
         ids = weight.new_zeros((64, 16), dtype=torch.int32)[:, 0]
         idx = torch.arange(64, dtype=torch.int32, device=weight.device)
         for stride in range(8, min(max_drafts, 63) + 9, 8):
@@ -123,6 +125,7 @@ def warm_mixed_graphs(runner):
             if not mixed:
                 return original(num_tokens_padded, input_ids, positions, *args, **kwargs)
             for prefill in model.ragged_graphs.prefill_buckets:
+                # One representative decode count per reserved-decode bucket: 0, <=16 (-> 16), and >16 (-> 32).
                 for decodes in (0, 1, 17):
                     # A fully occupied token budget has fewer live prefill rows
                     # when decode requests are active. It uses the same bucket.
@@ -150,6 +153,7 @@ def warm_mixed_graphs(runner):
             # in the middle of a decode step.
             lengths = [n for n in model.prefill_graphs.lengths if 1024 <= n <= min(max_len, budget)]
             for count in lengths:
+                # Match PrefillGraphs limits: at most 4 prompts and 4096 total prefill tokens.
                 group_limit = min(4, max_seqs, 4096 // count)
                 for prompters in range(1, group_limit + 1):
                     total = prompters * count

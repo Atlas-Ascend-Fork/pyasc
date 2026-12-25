@@ -13,6 +13,7 @@
 
 #include "ascir/Dialect/Asc/IR/Asc.h"
 #include "ascir/Dialect/Utils/ConstantOpBuilder.h"
+#include "ascir/Support/MLIRCompat.h"
 
 #include "mlir/Dialect/Arith/IR/Arith.h"
 #include "mlir/Dialect/Func/IR/FuncOps.h"
@@ -120,7 +121,7 @@ struct DisplaceConcatPass : public asclower::impl::DisplaceConcatBase<DisplaceCo
         MLIRContext* context = &getContext();
         RewritePatternSet patterns(context);
         patterns.add<ConcatToNoop>(context);
-        if (applyPatternsAndFoldGreedily(getOperation(), std::move(patterns)).failed())
+        if (ascir::applyPatternsAndFoldGreedily(getOperation(), std::move(patterns)).failed())
             signalPassFailure();
     }
 

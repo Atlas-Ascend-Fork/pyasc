@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -19,6 +19,7 @@ from .suffix_index import SuffixIndex
 def _draft_rooms(proposer, batch, eligible, count):
     # The scheduler allocates real pages *after* proposals. Constrain logical
     # positions to the runner's table and leave room for the target bonus.
+    # Each block_table column spans one 128-token KV page.
     capacity = min(proposer.max_model_len, batch.token_ids_cpu.shape[1],
                    batch.block_table.block_tables[0].block_table.np.shape[1] * 128)
     rooms = [0] * count
@@ -123,6 +124,7 @@ class AdaptiveNgramProposer(AscendNgramProposer):
             adaptive = rooms is not None and self.policy == "adaptive"
             if adaptive:
                 self.gate.observe(state, int(batch.num_tokens_no_spec[0]), len(sampled_token_ids[0]))
+            # Fall back to Qwen3-0.6B only for short n-gram matches (<= 4) once >= 8 tokens are generated.
             if (state is not None and eligible == [0] and req_id not in self.shared_draft_requests and len(ngram) <= 4
                     and batch.sampling_metadata.all_greedy):
                 size = int(batch.num_tokens_no_spec[0])

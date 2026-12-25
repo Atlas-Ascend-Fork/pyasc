@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -24,6 +24,7 @@ VERIFY_MS = {
 if 160 in VERIFY_BUCKETS:
     VERIFY_MS[160] = (VERIFY_MS[128] + VERIFY_MS[192]) / 2
 for _size in VERIFY_BUCKETS:
+    # Extrapolate linearly above 256 using the 64-row (192 -> 256) measured slope in ms.
     if _size > 256:
         VERIFY_MS[_size] = round(44. + (_size - 256) * (44. - 40.413) / 64, 3)
 
@@ -47,6 +48,7 @@ def baseline_drafts(proposer, num_requests, valid_ngram_requests, num_tokens_no_
     result = [[] for _ in range(num_requests)]
     small_batch = num_requests <= proposer.wide_draft_max_reqs
     limit = proposer.k if num_speculative_tokens is None else min(proposer.k, num_speculative_tokens)
+    # Multi-req wide drafts cap at 31 (+1 bonus = 32); large non-wide batches start at 12 drafts/req.
     wide_window = proposer.k > 31
     if wide_window and num_requests != 1:
         limit = min(limit, 31)
@@ -72,6 +74,7 @@ def baseline_drafts(proposer, num_requests, valid_ngram_requests, num_tokens_no_
         return result
 
     base = num_requests + sum(map(len, result))
+    # Target ceil(1.25 * base) = (5 * base + 3) // 4 rows, rounded up to the next verifier bucket.
     desired = min(VERIFY_BUCKETS[-1], (5 * base + 3) // 4)
     capacity = next(size for size in VERIFY_BUCKETS if size >= desired)
     remaining = capacity - base
@@ -160,6 +163,7 @@ def packed_drafts(proposer, num_requests, eligible, sizes, histories, num_specul
                   indices=None):
     """Only read committed history. Each nonempty result is one contiguous draft."""
     limit = proposer.k if num_speculative_tokens is None else min(proposer.k, num_speculative_tokens)
+    # Max 63 drafts (+1 bonus = 64) for a single request; 31 (+1 = 32) when batching multiple requests.
     limit = min(limit, 63 if num_requests == 1 else 31)
     matches = np.zeros(num_requests, dtype=np.int32)
     limits = np.zeros(num_requests, dtype=np.int32)
@@ -220,6 +224,7 @@ class CausalGate:
         elif self.pending is not None and size == self.pending + emitted and emitted:
             # A one-token commit after a small-model proposal means zero accepted.
             self.misses = self.misses + 1 if emitted == 1 else 0
+            # After 4+ consecutive zero-accept drafts, back off by 1..4 steps.
             if self.misses >= 4:
                 self.skip = min(4, self.misses - 3)
         self.pending = None

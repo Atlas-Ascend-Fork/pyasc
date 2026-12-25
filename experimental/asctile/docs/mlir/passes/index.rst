@@ -12,6 +12,8 @@ Passes
 .. toctree::
    :maxdepth: 1
 
+   ascbuf.md
+   ascbuftoascendc.md
    ascendc.md
    ascendcext.md
    asctile.md

@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -45,6 +45,7 @@ class FastSyncInputPrep:
     def _ensure_spec_buffers(self, needed):
         if self.spec_cpu is not None and self.spec_cpu.numel() >= needed:
             return
+        # Minimum 16384 int32 (64 KiB) staging buffer avoids repeated reallocations on early steps.
         size = max(needed, 16384)
         pin = bool(getattr(self.runner, "pin_memory", False))
         self.spec_cpu = torch.empty(size, dtype=torch.int32, pin_memory=pin)
@@ -55,6 +56,7 @@ class FastSyncInputPrep:
         # Freeze an address before dummy runs. A later reallocation disables
         # graph commit so captured pointers cannot read stale metadata.
         self._capture_commit = True
+        # Packed spec metadata holds 3*R + S + 2*(S - R) = R + 3*S <= 4 * max_bucket int32 words.
         self._ensure_spec_buffers(4 * VerificationGraphs.buckets[-1])
         return self.spec_gpu
 
@@ -140,6 +142,7 @@ class FastSyncInputPrep:
                 pad_to = bucket
 
         # Populate input_ids, positions, and slot_mapping on CPU and issue async H2D copies.
+        # 128 = 2**7 tokens per KV page (>> 7 = page index, & 127 = offset); slot -1 skips KV writes.
         r.input_ids.np[:total] = r.input_batch.token_ids_cpu[req_indices, positions_np]
         blk_num = bt.block_table.np[req_indices, positions_np >> 7]
         bt.slot_mapping.np[:total] = (blk_num << 7) + (positions_np & 127)
@@ -207,6 +210,7 @@ class FastSyncInputPrep:
             num_computed = r.input_batch.num_computed_tokens_cpu
             num_prompt = r.input_batch.num_prompt_tokens
             dec_draft_np = r.num_decode_draft_tokens.np
+            # Sentinel -1 marks requests still in prefill (excluded from decode draft counts).
             dec_draft_np.fill(-1)
             for req_id, draft_ids in sched_spec.items():
                 req_idx = req_id_to_index[req_id]

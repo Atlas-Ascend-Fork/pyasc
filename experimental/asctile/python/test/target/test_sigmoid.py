@@ -15,7 +15,7 @@ import torch
 from .helpers import parametrize_is_static
 
 
-@asctile.jit(reuse_alloc=1, vf_fusion=True)
+@asctile.jit(reuse_alloc=True, vf_fusion=True)
 def sigmoid(x_ptr: asctile.GlobalAddress, out_ptr: asctile.GlobalAddress, input_length: int,
             tile_size: asctile.ConstExpr[int], unroll_factor: asctile.ConstExpr, l2_enable: asctile.ConstExpr):
     x_gm = asctile.global_tensor(x_ptr, [input_length], l2_cache=l2_enable[0])

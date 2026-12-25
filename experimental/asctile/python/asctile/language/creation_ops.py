@@ -17,7 +17,7 @@ from asc.language.core.utils import global_builder, require_jit
 
 from .local_tensor import LocalTensor, RoundMode
 from .tensor_location import TensorLocation
-from .utils import cast_tensor_location as cast_loc, check_bias, constant_tile, splat_tile
+from .utils import cast_tensor_location as cast_loc, check_bias, constant_tile, infer_common_dtype, splat_tile
 from .validation import check_dtype, check_type, verify_shape
 
 
@@ -125,6 +125,57 @@ def zeros(shape: Iterable[int], dtype: DataType = KT.int32) -> LocalTensor:
             result = asctile.zeros([32, 16], dtype=asctile.float16)
     """
     return full(shape, 0, dtype)
+
+
+@require_jit
+def arange(size: int, start: RuntimeNumeric = 0, step: RuntimeNumeric = 1,
+           dtype: Optional[DataType] = None) -> LocalTensor:
+    """
+    Create a 1D tensor containing an arithmetic sequence.
+
+    ``result[i] = start + i * step`` for ``0 <= i < size``.
+
+    The supported data types are: ``int16``, ``int32``, ``int64`` (C310 only), ``float16``, ``float32``.
+
+    Args:
+        size: The length of the sequence. A positive int known at compile-time.
+        start: The first value of the sequence.
+        step: The difference between consecutive values.
+        dtype: The data type of the tensor. If None, inferred from ``start``/``step``.
+
+    Returns:
+        LocalTensor: A new rank-1 tensor in UB containing ``start + i * step``.
+
+    Raises:
+        TypeError: If arguments have invalid types.
+        RuntimeError: If ``size`` is not positive or ``dtype`` is not supported.
+
+    Examples:
+        Create a sequence ``[0, 1, 2, ...]`` with the default int32 dtype: ::
+
+            idx = asctile.arange(64)
+
+        Create a float sequence with an explicit step and dtype: ::
+
+            values = asctile.arange(128, start=1.0, step=0.5, dtype=asctile.float32)
+    """
+    check_type("start", start, RuntimeNumeric)
+    check_type("step", step, RuntimeNumeric)
+    check_type("dtype", dtype, Optional[DataType])
+    check_type("size", size, int)
+    if size <= 0:
+        raise RuntimeError(f"'size' must be positive, got {size}")
+
+    support_dtypes = (KT.int16, KT.int32, KT.int64, KT.float16, KT.float32)
+    resolved = dtype if dtype is not None else infer_common_dtype(start, step)
+    check_dtype("dtype", resolved, support_dtypes)
+
+    ir_type = asctile.ir.get_asctile_LocalTensorType([size], resolved.to_ir(), TensorLocation.UB)
+    builder = global_builder.get_ir_builder()
+    handle = builder.create_asctile_ArangeOp(ir_type,
+                                             materialize_ir_value(start, resolved).to_ir(),
+                                             materialize_ir_value(step, resolved).to_ir())
+    return cast_loc(LocalTensor.from_ir(handle))
 
 
 @require_jit

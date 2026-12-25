@@ -11,6 +11,8 @@
 #include "asctile/Dialect/AscTile/IR/AscTile.h"
 #include "asctile/Dialect/AscTile/Transforms/Passes.h"
 
+#include "ascir/Support/MLIRCompat.h"
+
 #include "mlir/Dialect/Arith/IR/Arith.h"
 #include "mlir/Dialect/Func/IR/FuncOps.h"
 #include "mlir/Dialect/Tensor/IR/Tensor.h"
@@ -56,7 +58,7 @@ struct LocationCastToCopyPass : public asctile::impl::LocationCastToCopyBase<Loc
         MLIRContext* context = &getContext();
         RewritePatternSet patterns(context);
         patterns.add<CastToCopy>(context);
-        if (applyPatternsAndFoldGreedily(funcOp, std::move(patterns)).failed())
+        if (ascir::applyPatternsAndFoldGreedily(funcOp, std::move(patterns)).failed())
             signalPassFailure();
     }
 };

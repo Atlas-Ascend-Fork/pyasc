@@ -231,7 +231,7 @@ For 2D and higher tiles in `UB`, the last dimension must be aligned to 32 bytes.
 | Unary math and normalization | `abs`, `ceil`, `floor`, `negative`, `relu`, `sqrt`, `rsqrt`, `exp`, `exp2`, `log`, `log2`, trigonometric/hyperbolic functions, `erf`, `softmax`, `rms_norm`, `layer_norm`, `bitwise_not` |
 | Reductions | `reduce_sum`, `reduce_max`, `reduce_min`, `reduce_prod`; `sum`, `max`, `min`, and `prod` methods with optional axes and `keep_dims` |
 | Shape | `broadcast_shapes`, `broadcast_tensors`, `broadcast_to`, `reshape`, `ravel`, `expand_dims`, `squeeze`, `transpose` |
-| Creation and casts | `full`, `full_like`, `zeros`, `zeros_like`, `zeros_acc`, `concat`, `cast`, `LocalTensor.to` |
+| Creation and casts | `arange`, `full`, `full_like`, `zeros`, `zeros_like`, `zeros_acc`, `concat`, `cast`, `LocalTensor.to` |
 | Matrix multiplication | `matmul`, `matmul_acc`; `zeros_acc` creates the L0C accumulator and can initialize it with a `BT` bias |
 | Masking and selection | `mask`, `where` |
 | Atomics | `atomic_add`, `atomic_max`, `atomic_min` |
@@ -398,7 +398,7 @@ Once `asctile` operations are gone, the backend pipeline takes over. Extension-s
 |-------|-----------|
 | **Initial cleanup** | `PrivatizeFunc`, `Inliner`, `SymbolDCE`, `Canonicalizer` |
 | **Lowering glue** | `PromoteCVBlock`, `FillAscOperands`, `FixupMmadAccParams`, `InputOutputTensor`, `RefineCubePosition` |
-| **Memory** | `ReuseUBAllocation` (`reuse_alloc=1`), `ComputeReuseGroup`, `HoistTensorAllocation`, `ReuseTensorAllocation` (`reuse_alloc=2`), `DispatchAlloc`, `UnifyBiasTensor`, `UnifyPipe` |
+| **Memory** | `ComputeReuseGroup`, `HoistTensorAllocation`, `ReuseTensorAllocation`, `DispatchAlloc`, `UnifyBiasTensor`, `UnifyPipe` |
 | **Optimization** | `UnrollLoop`, `Canonicalizer`, `CSE`, `LICM`, `SCCP` |
 | **Cross-core and pipe sync** | `InsertCrossCoreSync`, `InsertCrossCoreSyncGM`, `EraseSync`, `HoistQueBind`; `InsertQueSync` on C220, or `InsertBufIdSync`, `InsertBiasBufIdSync`, and `FuseBufIdSync` on C310 |
 | **Postprocessing** | `InlineVFGroup`, `WrapVecScope`, `DeclarePyStruct`, `GenerateBoilerplate`, `InsertSubBlockGuard` (`cv_ratio=1`), `DefineCubeOnly` (`matmul_cube_only=True`), `LegalizeKernelArgs`, `DetectKernelType`, `InsertInitDump`, `VerifySync` (`verify_sync=True`), `StripDebugInfo` (`strip_loc=True`), `ComputeMemoryConsumption` |
@@ -432,8 +432,7 @@ Two strategies, selected per compilation:
 
 **UB pressure reduction (both modes):**
 - `HoistTensorAllocation` — move allocations above loops so one allocation covers all iterations.
-- `ReuseUBAllocation` (`reuse_alloc=1`) — legacy liveness-based reuse, applied both to input/output tensors and ordinary tiles.
-- `ReuseTensorAllocation` (`reuse_alloc=2`) — modern reuse based on reuse groups; recommended for most kernels.
+- `ReuseTensorAllocation` — buffer reuse based on liveness and reuse groups; recommended for most kernels.
 - `ComputeMemoryConsumption` — sums all live tile sizes per `TPosition` and fails the compilation if UB limits are exceeded.
 
 ### 7.3 Synchronization
@@ -480,14 +479,14 @@ vector_add[8](x, y, out, x.numel(), 128)
 ### Softmax (row-wise)
 
 ```python
-@asctile.jit(reuse_alloc=2, vf_fusion=2)
+@asctile.jit(reuse_alloc=True, vf_fusion=2)
 def row_wise_softmax(rows: asctile.LocalTensor) -> asctile.LocalTensor:
     row_max = asctile.reduce_max(rows, 1, keep_dims=True)
     shifted = rows - row_max
     exp_vals = asctile.exp(shifted)
     return exp_vals / asctile.reduce_sum(exp_vals, 1, keep_dims=True)
 
-@asctile.jit(reuse_alloc=2, vf_fusion=2)
+@asctile.jit(reuse_alloc=True, vf_fusion=2)
 def fused_softmax(input_ptr, output_ptr, num_rows, num_cols, tile_shape: asctile.ConstExpr):
     in_gm = asctile.global_tensor(input_ptr, [num_rows, num_cols])
     out_gm = asctile.global_tensor(output_ptr, [num_rows, num_cols])
@@ -551,7 +550,7 @@ The observations from that document inform the design decisions in §10.
 | `cv_ratio` | `Literal[1, 2]`, default `1` | Number of vector sub-cores per cube sub-core; drives CV grouping and `InsertSubBlockGuard` |
 | `debug` | `bool`, default `False` | Keep `device_print`/`device_assert`; when false, `RemoveDebugOps` deletes them |
 | `insert_sync` | `bool`, default `True` | Run AscTile's MLIR synchronization-insertion pipeline |
-| `reuse_alloc` | `Literal[0, 1, 2]`, default `0` | `0`: disabled; `1`: legacy `ReuseUBAllocation`; `2`: modern `ReuseTensorAllocation` (recommended) |
+| `reuse_alloc` | `bool`, default `False` | Enable `ReuseTensorAllocation` framework |
 | `static_alloc` | `Optional[bool]`, default `None` | `True`: force static allocation; `False`: force TPipe-backed allocation; `None`: let `DispatchAlloc` choose |
 | `vf_fusion` | `Literal[0, 1, 2]`, default `0` | `0`: disabled; `1`: legacy AscVF; `2`: modern AscVF2. C310 only |
 

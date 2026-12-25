@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -26,6 +26,7 @@ def small_nz_matmul(a: asc.GlobalAddress, b: asc.GlobalAddress, out: asc.GlobalA
     if splits == 1:
         col = block * tile_n
         x.set_global_buffer(a)
+        # Full-NZ weight is [K/16, N, 16] BF16, so column col starts at col * 16 elements.
         weight.set_global_buffer(b + col * 16)
         y.set_global_buffer(out + col)
     else:
@@ -38,10 +39,13 @@ def small_nz_matmul(a: asc.GlobalAddress, b: asc.GlobalAddress, out: asc.GlobalA
         elif weight_nd:
             weight.set_global_buffer(b + col * k + part * depth)
         else:
+            # Full-NZ [K/16, N, 16]: each split spans depth * n elements; column col adds col * 16.
             weight.set_global_buffer(b + part * depth * n + col * 16)
         y.set_global_buffer(out + part * m * n + col)
 
     # A1 and B1 share one byte-addressed L1. Each input has two slots.
+    # A1: [0, 4*a_size) B = 2*a_size bf16; B1: [4*a_size, 4*(a_size+b_size)) B = 2*b_size bf16.
+    # A2/B2: 2*a_size / 2*b_size bf16 ping-pong slots; CO1: [0, 4*tile_m*tile_n) B fp32.
     a_size = tile_m * tile_k
     b_size = tile_n * tile_k
     a1 = asc.LocalTensor(asc.bfloat16, asc.TPosition.A1, 0, 2 * a_size)
@@ -56,21 +60,26 @@ def small_nz_matmul(a: asc.GlobalAddress, b: asc.GlobalAddress, out: asc.GlobalA
         b_offset = slot * b_size
         if step >= 2:
             asc.wait_flag(asc.HardEvent.MTE1_MTE2, slot)
+        # Nd2NzParams: nd_num=1, m x tile_k, src_d_value=k, dst_nz_c0_stride=tile_m, dst_nz_n_stride=1.
         asc.data_copy(a1[a_offset:], x[step * tile_k:], asc.Nd2NzParams(1, m, tile_k, 0, k, tile_m, 1, 0))
         if panel:
             asc.data_copy(b1[b_offset:], weight[step * tile_k * panel:], count=tile_n * tile_k)
         elif weight_nd:
             asc.data_copy(b1[b_offset:], weight[step * tile_k:], asc.Nd2NzParams(1, tile_n, tile_k, 0, k, tile_n, 1, 0))
         else:
+            # DataCopyParams (32 B = 16 bf16 blocks): tile_k/16 K16 stripes, tile_n blocks each, gap n - tile_n.
             asc.data_copy(b1[b_offset:], weight[step * tile_k * n:],
                           asc.DataCopyParams(tile_k // 16, tile_n, n - tile_n, 0))
         asc.set_flag(asc.HardEvent.MTE2_MTE1, slot)
         asc.wait_flag(asc.HardEvent.MTE2_MTE1, slot)
+        # TPipe reserves M_MTE1 IDs 0..2; L0 ping-pong slots use 3 and 4.
         if step >= 2:
             asc.wait_flag(asc.HardEvent.M_MTE1, 3 + slot)
+        # Gather tile_k/16 fractals (16x16 = 256 bf16) per 16-row group with src_stride=tile_m/16.
         for group in asc.static_range(tile_m // 16):
             asc.load_data(a2[a_offset + group * tile_k * 16:], a1[a_offset + group * 256:],
                           asc.LoadData2DParams(0, tile_k // 16, tile_m // 16, 0, 0, False, 0))
+        # Load b_size/256 contiguous 16x16 fractals (src_stride=1) into L0B.
         asc.load_data(b2[b_offset:], b1[b_offset:], asc.LoadData2DParams(0, b_size // 256, 1, 0, 0, False, 0))
         if step + 2 < steps:
             asc.set_flag(asc.HardEvent.MTE1_MTE2, slot)
@@ -101,6 +110,7 @@ def reduce_parts(src: asc.GlobalAddress, dst: asc.GlobalAddress, stride: int, sp
     y.set_global_buffer(dst + off)
     pipe = asc.TPipe()
     buf = asc.TBuf(asc.TPosition.VECCALC)
+    # UB layout (10*width B): acc fp32 [0, 4*width), tmp fp32 [4*width, 8*width), raw bf16 [8*width, 10*width).
     pipe.init_buffer(buf, width * 10)
     acc = buf.get(asc.float32)
     tmp = acc[width:]
@@ -130,8 +140,10 @@ def decode_matmul(x, weight, *, nz=False, one_row_partitions=False):
            for t in (x, weight)) or x.device.type != "npu":
         raise ValueError("Expected contiguous BF16 NPU operands")
     partition_rows = 1 if one_row_partitions else m
+    # Qwen3-8B shapes: O (4096,4096), QKV (6144,4096), gate+up (24576,4096), down (4096,12288); vocab=151936.
     direct = (k == 4096 and n in (4096, 6144, 24576)) or (partition_rows >= 8 and k == 12288 and n == 4096)
     if nz and m <= 32 and direct:
+        # Tuned (tile_n, tile_k) keeping tile_n * tile_k <= 16384 bf16 (32 KiB L0B bank).
         if n == 6144:
             tile_n, tile_k = 384, 32
         elif n == 24576:
@@ -149,6 +161,7 @@ def decode_matmul(x, weight, *, nz=False, one_row_partitions=False):
               or (partition_rows >= 8 and n in (4096, 6144, 24576)))
     if nz and full_k:
         return prefill_matmul(x, weight, nz=True)
+    # Split-K defaults: 4 splits for ND; 2 for NZ, bumped to 4 for narrow K=4096 (m=1) or multi-row K=12288.
     splits, width = 4, 128
     if nz:
         splits = 2
@@ -171,6 +184,7 @@ def decode_matmul(x, weight, *, nz=False, one_row_partitions=False):
         small_nz_matmul[n // tile_n * splits, stream](x, weight, tmp, m, n, k, (m + 15) // 16 * 16, tile_n, tile_k,
                                                       splits, not nz)
     reduce_width = 128
+    # Cap each reduction launch at the 65535-block (uint16) grid limit.
     for begin in range(0, m * n, 65535 * reduce_width):
         blocks = min((m * n - begin) // reduce_width, 65535)
         reduce_parts[blocks, stream](tmp.view(-1)[begin:], out.view(-1)[begin:], m * n, splits, reduce_width)
@@ -185,6 +199,7 @@ def panel_down_partitions(x, weight):
     partial = x.new_empty((splits, rows, columns), dtype=torch.float32)
     out = x.new_empty((rows, columns))
     stream = ctypes.c_void_p(torch.npu.current_stream().npu_stream)
+    # tile_m=16 covers 5..7 rows; reduce_width=128 matches decode_matmul.
     small_nz_matmul[columns // width * splits, stream](x, weight, partial, rows, columns, inputs, 16, width, step,
                                                        splits, False, width)
     reduce_parts[rows * columns // 128, stream](partial, out, rows * columns, splits, 128)

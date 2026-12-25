@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -32,6 +32,7 @@ class QwenTopKTopP(AscendTopKTopPSampler):
         ks = batch.top_k_cpu[:batch.num_reqs]
         mode = {"processed_logits": 1, "processed_logprobs": 2}.get(self.logprobs_mode, 0)
         filtered = k is not None or p is not None
+        # sample_top32 hardware sort32/mrg_sort path supports 1 <= top_k <= 32 without logprobs.
         bounded = (k is not None and not mode and len(ks) == len(logits) and len(ks) > 0 and ks.min() >= 1
                    and ks.max() <= 32)
         if p is None:

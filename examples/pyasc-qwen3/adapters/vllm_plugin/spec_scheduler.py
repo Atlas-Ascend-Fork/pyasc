@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -60,6 +60,7 @@ class QwenSpecScheduler(Scheduler):
         if remaining:
             decode_rows = self._mixed_decode_rows()
             room = maximum - decode_rows
+            # Align chunked prefills to 128-token KV pages; cap at 3072 (mixed) or 4096 (prefill-only).
             if room >= 128:
                 chunk = remaining
                 # A full fresh prompt can use dense K/V directly. Chunk only when

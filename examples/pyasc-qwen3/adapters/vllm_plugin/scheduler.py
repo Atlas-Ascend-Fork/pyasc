@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -28,6 +28,7 @@ class QwenScheduler(AsyncScheduler):
         # single request's output before running another step on its behalf.
         if len(self.running) == 1:
             return True
+        # Drain large prefills (>= 2048) or >= 128 when concurrency > 8 or any prompt exceeds 2048 tokens.
         if max(output.num_scheduled_tokens.values()) >= 2048:
             return True
         if len(self.running) > 8 or any(r.num_prompt_tokens > 2048 for r in self.running):
@@ -65,11 +66,13 @@ class QwenScheduler(AsyncScheduler):
             request = self.waiting.peek_request()
             remaining = max(0, request.num_prompt_tokens - request.num_computed_tokens)
         if remaining:
+            # Align prefill chunk to 128-token KV pages; cap at 3072 when other requests are active/waiting.
             aligned = (remaining + 127) // 128 * 128
             prefill = min(aligned, (maximum - capacity) // 128 * 128)
             if len(self.running) + len(self.waiting) > 1:
                 prefill = min(prefill, 3072)
             if prefill > 0:
+                # Account for the 2-deep async pipeline when skipping requests finishing on the in-flight step.
                 decodes = sum(req.num_computed_tokens >= req.num_prompt_tokens
                               and not (req.num_output_placeholders > 0 and req.num_computed_tokens + 2 -
                                        req.num_output_placeholders >= req.num_prompt_tokens + req.max_tokens)

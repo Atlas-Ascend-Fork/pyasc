@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -27,6 +27,7 @@ class PrefillGraphs:
     def __init__(self, *, speculative=False, fast_verify=False):
         self.speculative = speculative
         self.request_tables = speculative and fast_verify
+        # Pure mode uses vLLM CUDA graphs up to 32 rows; speculative captures starting at 2 rows.
         self.minimum_rows = 2 if speculative else 33
         self.prefill_buckets = (64, *self.lengths) if speculative else self.lengths
         if speculative:
@@ -82,6 +83,7 @@ class PrefillGraphs:
         meta = next(iter(metas.values()))
         p, requests = meta.num_prefills, meta.num_decodes
         d = meta.num_decode_tokens
+        # Cap uniform prefill groups at 4 prompts and 4096 total prefill tokens.
         if not 1 <= p <= 4 or not 0 <= requests <= d <= self.buckets[-1] or any(m is not meta for m in metas.values()):
             return None
         n = meta.max_query_len
@@ -94,6 +96,7 @@ class PrefillGraphs:
                 or list(stops[requests:]) != [d + i * n for i in range(1, p + 1)]):
             return None
         prefix = ends[0] - n
+        # Require 128-token KV page alignment and cap cached prefix at 3072 to limit graph cache growth.
         if prefix < 0 or prefix % 128 or prefix > 3072:
             return None
         live_prefill = actual - d
@@ -130,6 +133,7 @@ class PrefillGraphs:
             static = (ids.new_zeros(rows), positions.new_zeros(rows), meta.slot_mapping.new_full(
                 (rows, ), -1), blocks.new_zeros((bucket + p, blocks.size(1))))
             if self.speculative and bucket:
+                # 4-int32 verify header followed by up to `bucket` 4-int32 Flash-Verify descriptors.
                 host = torch.empty(4 + bucket * 4, dtype=torch.int32, pin_memory=ids.device.type != "cpu")
                 static += (ids.new_zeros(host.shape, dtype=torch.int32), host, host.numpy())
         slots = meta.slot_mapping[:actual]

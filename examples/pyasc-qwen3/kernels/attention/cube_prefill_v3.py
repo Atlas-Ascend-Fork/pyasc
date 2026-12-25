@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -28,10 +28,12 @@ from .raw_prefill_pair import PAGES, PAIR_SLOTS, _prefetch
 from .raw_prefill_tiles import copy_a_l0
 from .raw_prefill_tiles_opt import TILE, _fix, drain_slots, prime_slots
 
+# 4 GQA Q heads per KV group; 128 Q rows/chunk -> 65536 elems/slot; 8-row softmax strips -> 4096 elems/strip.
 HEADS = 4
 SLOT_SIZE = 128 * KV_TILE
 STRIP = 8
 STRIP_SIZE = STRIP * KV_TILE
+# 4 heads * 64 sub-rows = 256 FP32 stat lanes per AIV subcore.
 LANES = HEADS * SUB_ROWS
 
 
@@ -100,10 +102,12 @@ def _mmad_step(left, right, a2, b2, co, dest, rows, cols, idx, phase, after_qk, 
     off = slot * TILE
     asc.wait_flag(asc.HardEvent.M_MTE1, 3 + slot)
     if pv:
+        # Transpose width//16 K-groups x 8 N-stripes of 16x16 BF16 (256 elems/fractal, 2048 elems/K-group) to L0B.
         for group in asc.static_range(width // 16):
             asc.load_data(b2[off + group * 2048:], right[idx * TILE + group * 256:],
                           asc.LoadData2DParams(0, 8, width // 16, 0, 0, True, 0))
     else:
+        # Copy width*128/256 = width//2 contiguous 16x16 BF16 fractals from NZ B1 to L0B (no transpose; Q @ K^T).
         asc.load_data(b2[off:], right[idx * TILE:], asc.LoadData2DParams(0, width // 2, 1, 0, 0, False, 0))
     # The final QK MMAD may still read shared A2[0] through B2[1].
     # Load the next B first. Only the A overwrite needs the extra credit.
@@ -156,10 +160,12 @@ def _quad_product(left, right, a2, b2, co, dest, rows, cols, phase, after_qk, pv
 def _read_prob(p1, prob, live, cols, half: asc.ConstExpr[bool]):
     asc.wait_flag(asc.HardEvent.MTE1_MTE2, 3)
     if half:
+        # Nd2NzParams: nd_num=1, n=live, d=cols, src_nd_stride=0, src_d=cols, dst_nz_c0_stride=128, n_stride=1, 0.
         asc.data_copy(p1, prob, asc.Nd2NzParams(1, live, cols, 0, cols, 128, 1, 0))
     else:
         # Two disjoint half-tiles, each compressed 2:1 in place. Both
         # destinations have the original 128-row NZ pitch, even on tails.
+        # Second AIV wrote its BF16 half at FP32 index nr*cols = BF16 index 2*nr*cols = live*cols (nr = live//2).
         nr = live // 2
         asc.data_copy(p1, prob, asc.Nd2NzParams(1, nr, cols, 0, cols, 128, 1, 0))
         asc.data_copy(p1[nr * 16:], prob[live * cols:], asc.Nd2NzParams(1, nr, cols, 0, cols, 128, 1, 0))
@@ -172,6 +178,8 @@ def _quad_cube(query, key, value, pages, zeros, scores, probs, partial, plan, be
                table_stride, length, packed: asc.ConstExpr[bool], half: asc.ConstExpr[bool],
                isolated: asc.ConstExpr[bool]):
     # Exactly 512 KiB L1, in four 128 KiB regions. All Q stay resident.
+    # L1 (524288 B): Q [0, 131072), K [131072, 262144), V [262144, 393216), P [393216, 524288) (4*TILE BF16 each).
+    # L0: A2/B2 = 2*TILE BF16 (64 KiB each); CO1 = 2*TILE FP32 (128 KiB).
     q1 = asc.LocalTensor(asc.bfloat16, asc.TPosition.A1, 0, HEADS * TILE)
     k1 = asc.LocalTensor(asc.bfloat16, asc.TPosition.B1, 131072, PAGES * TILE)
     v1 = asc.LocalTensor(asc.bfloat16, asc.TPosition.B1, 262144, PAGES * TILE)
@@ -180,6 +188,7 @@ def _quad_cube(query, key, value, pages, zeros, scores, probs, partial, plan, be
     b2 = asc.LocalTensor(asc.bfloat16, asc.TPosition.B2, 0, 2 * TILE)
     co = asc.LocalTensor(asc.float32, asc.TPosition.CO1, 0, 2 * TILE)
     prime_slots()
+    # Reverse MTE1->MTE2 IDs 5/6/7 protect Q/K/V in L1; ID 3 protects P (0..2 reserved for TPipe).
     for event in asc.static_range(5, 8):
         asc.set_flag(asc.HardEvent.MTE1_MTE2, event)
     for job in asc.range(begin, stop):
@@ -187,6 +196,7 @@ def _quad_cube(query, key, value, pages, zeros, scores, probs, partial, plan, be
         base = head // 32 * table_stride
         kv = head // HEADS % 8
         asc.wait_flag(asc.HardEvent.MTE1_MTE2, 5)
+        # Nd2NzParams: (1, live, 128, 0, src_d, 128, 1, 0); src_d=128 packed, 4096 = 32*128 token-major.
         for h in asc.static_range(HEADS):
             if packed:
                 asc.data_copy(q1[h * TILE:], query[((head + h) * rows + start) * 128:],
@@ -216,6 +226,7 @@ def _quad_cube(query, key, value, pages, zeros, scores, probs, partial, plan, be
                 if step + 1 == total:
                     asc.set_flag(asc.HardEvent.MTE1_MTE2, 5)
                 if not isolated:
+                    # Cross-core flags (mode_id=2, intra-core AIC<->AIV): 0/2/4 QK, 1/3/5 P, 6/7 PV.
                     asc.cross_core_set_flag(2 * slot, mode_id=2, pipe=asc.PipeID.PIPE_FIX)
             if step >= 2:
                 prev = step - 2
@@ -230,6 +241,7 @@ def _quad_cube(query, key, value, pages, zeros, scores, probs, partial, plan, be
                 if half:
                     offset = prev_slot * SLOT_SIZE
                 else:
+                    # FP32 scores alias BF16 probs (2:1 element ratio): 1 FP32 slot = 2 * SLOT_SIZE BF16 elems.
                     offset = prev_slot * SLOT_SIZE * 2
                 _read_prob(p1, probs[offset:], live, pv_cols, half)
                 _quad_product(p1, v1, a2, b2, co, partial[phase * TILE:], live, pv_cols, phase, step < total, True,
@@ -245,6 +257,7 @@ def _quad_cube(query, key, value, pages, zeros, scores, probs, partial, plan, be
 
 @asc.jit
 def _triangle8(triangle):
+    # -8388608 = 0xff800000 (FP32 -inf); 8x8 FP32 lower-triangular causal mask (1 block = 8 FP32/row).
     bits = triangle.reinterpret_cast(asc.int32)
     asc.duplicate(bits, -8388608, count=STRIP * STRIP)
     asc.pipe_barrier(asc.PipeID.PIPE_V)
@@ -284,6 +297,7 @@ def _whole8(dst, src, maximum: asc.ConstExpr[bool]):
 def _reduce8(dst, score, tmp, cols, maximum: asc.ConstExpr[bool]):
     # Reducing fewer rows together preserves v2's exact tree within a row.
     if cols == KV_TILE:
+        # 64 repeats (4096/64), mask=64, dst_rep=1, src_blk=1, src_rep=8 -> 8 rows x 64 partials (512 FP32).
         if maximum:
             asc.block_reduce_max(tmp, score, STRIP_SIZE // 64, 64, 1, 1, 8)
         else:
@@ -294,6 +308,7 @@ def _reduce8(dst, score, tmp, cols, maximum: asc.ConstExpr[bool]):
         _whole8(dst, score, maximum)
     else:
         stride = cols // 8
+        # BinaryRepeatParams: fold first two 64-FP32 stripes into 8-block rows (src_rep=stride = cols//8).
         first = asc.BinaryRepeatParams(1, 1, 1, 8, stride, stride)
         if maximum:
             asc.max(tmp, score, score[64:], 64, STRIP, first)
@@ -436,6 +451,7 @@ def _consume_pv(sq, pq, pv, acc, sums, alpha, tmp, dest, nr, step, total, pv_row
         else:
             asc.brcb(tmp, alpha[first:], pv_rows // 8, asc.BrcbRepeatParams(1, 8))
             asc.pipe_barrier(asc.PipeID.PIPE_V)
+            # src0_blk=0 broadcasts 8-FP32 alpha across 64 dims; dst/src1_rep=16 blocks (128 FP32/row).
             params = asc.BinaryRepeatParams(1, 0, 1, 16, 1, 16)
             for part in asc.static_range(2):
                 asc.mul(accum[part * 64:], tmp, accum[part * 64:], 64, pv_rows, params)
@@ -446,6 +462,7 @@ def _consume_pv(sq, pq, pv, acc, sums, alpha, tmp, dest, nr, step, total, pv_row
         if prev + HEADS >= total:
             asc.brcb(tmp, sums[first:], pv_rows // 8, asc.BrcbRepeatParams(1, 8))
             asc.pipe_barrier(asc.PipeID.PIPE_V)
+            # Token-major output row stride: 32 Q heads * 128 head_dim = 4096 BF16.
             _store(pq, accum, tmp, dest[first * 4096:], pv_rows)
 
 
@@ -467,6 +484,11 @@ def _quad_vector(pipe, scores, probs, partial, out, plan, begin, stop, rows, chu
         pv_rows = 32
         extra = 0
         ratio = 2
+    # UB layout (186880 B = 182.5 KiB in both modes; FP32=4 B, BF16/FP16=2 B):
+    #   sq: 2x8192 B (half) or 2x16384 B (fp32), matching 1 score strip (4096 elems) or pv_rows*128 FP32 PV;
+    #   pq: 2x8192 B; acc: 131072 B (256x128 FP32); stat: 4096 B (sums[0:256], alpha[256:512], maxima[512:1024]);
+    #   tmp: 18688 B (half) or 2304 B (fp32) = reduce[0:512] + tile_sums[512:576] (+ cast score[576:4672]);
+    #   triangle: 256 B (8x8 FP32).
     pipe.init_buffer(que=sq, num=2, len=pv_rows * 128 * 4)
     pipe.init_buffer(que=pq, num=2, len=STRIP_SIZE * 2)
     pipe.init_buffer(buf=acc_buf, len=LANES * 128 * 4)
@@ -521,6 +543,7 @@ def prefill_v3_kernel(q: asc.GlobalAddress, k: asc.GlobalAddress, v: asc.GlobalA
     if half:
         probs.set_global_buffer(prob_addr + base)
     else:
+        # FP32 scores viewed as BF16 probs have 2x element indices (4 B / 2 B).
         probs.set_global_buffer(prob_addr + 2 * base)
     partial.set_global_buffer(partial_addr + core * 2 * TILE)
     if asc.ascend_is_aiv():
@@ -543,6 +566,7 @@ def prefill_v3_kernel(q: asc.GlobalAddress, k: asc.GlobalAddress, v: asc.GlobalA
 
 def _workspace(device, half):
     dtype = torch.float16 if half else torch.float32
+    # 20 AIC: scores 7.5 MiB (FP16) or 15 MiB (FP32), aliased as BF16 probs; partial 2.5 MiB (20*2*16384 FP32).
     scores = torch.empty(CORES * PAIR_SLOTS * SLOT_SIZE, device=device, dtype=dtype)
     partial = torch.empty(CORES * 2 * TILE, device=device, dtype=torch.float32)
     return scores, scores.view(torch.bfloat16), partial

@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -29,6 +29,7 @@ def build_plan(counts, lengths, decodes, reserved, rows, qcap, kcap):
         if count <= 0 or length < count:
             return None
         prefix = length - count
+        # Align each request's packed Q/KV slice to 64-token Cube tiles.
         leading = prefix % 64
         prefix -= leading
         padded = (leading + count + 63) // 64 * 64
@@ -37,12 +38,14 @@ def build_plan(counts, lengths, decodes, reserved, rows, qcap, kcap):
         # which bounds each request's padded Q/KV span to 8192 tokens.
         if padded > 8192 or kvrows > 8192 or qbase + padded > qcap or kvbase + kvrows > kcap:
             return None
+        # 8-int32 pack_ragged tile: (kind [0=Q, 1=KV], src, dst, stride, start, count, offset, owner).
         for start in range(0, padded, 64):
             lo = max(start, leading)
             hi = min(start + 64, leading + count)
             tiles.append((0, input_base + lo - leading, qbase, padded, start, max(0, hi - lo), lo - start, owner))
         for start in range(0, kvrows, 64):
             tiles.append((1, start, kvbase, kvrows, start, min(64, max(0, length - start)), 0, owner))
+        # 128-token Q chunks x 32 Q heads; cost counts 512-token causal KV blocks per chunk.
         chunks = (padded + 127) // 128
         for job in range(32 * chunks):
             tasks.append((job, qbase, kvbase, padded, prefix, chunks))
@@ -56,12 +59,14 @@ def build_plan(counts, lengths, decodes, reserved, rows, qcap, kcap):
     if not costs:
         return None
     sums = list(accumulate(costs, initial=0))
+    # Partition task list evenly across 20 AIC Cube cores (Ascend 910B4); bounds has length 21.
     bounds = [bisect_left(sums, sums[-1] * core / 20) for core in range(20)] + [len(tasks)]
     return tiles, tasks, bounds, scatter
 
 
 def fused_destinations(counts, lengths, decodes, reserved, rows):
     tiles = []
+    # 4-int32 prepare_rows descriptor: [q_tok_off (32 Q heads), kv_tok_off (8 KV heads), qstride, kvstride]; -1 skips.
     destinations = [[-1, 0, 0, 0] for _ in range(rows - reserved)]
     qbase = kvbase = input_row = 0
     for owner, (count, length) in enumerate(zip(counts[decodes:], lengths[decodes:]), reserved):
@@ -140,6 +145,7 @@ class RaggedGraphs:
         needed = actual - d
         prefill = next((cap for cap in self.prefill_buckets if cap >= needed), (needed + 511) // 512 * 512)
         rows = reserved + prefill
+        # Reserve up to 32 * 64 tokens of leading-alignment slack across the max 32 requests.
         qcap = prefill + 32 * 64
         kcap = max(4608, 2 * prefill) + 32 * 64
         width = meta.block_tables.shape[1]
@@ -151,10 +157,12 @@ class RaggedGraphs:
             if host is None:
                 return None
         if key not in self.entries:
+            # Cap cache at 3 reserved-decode buckets (0/16/32) x prefill_buckets + 2 overflow entries.
             if len(self.entries) >= 3 * len(self.prefill_buckets) + 2:
                 return None
             slots = meta.slot_mapping.new_full((rows, ), -1)
             tables = meta.block_tables.new_zeros((reserved + 32, width))
+            # Plan buffers: tile_count + 8-int32 tiles, 6-int32 tasks, 21 core bounds (20 AIC + end), 4-int32 dests.
             plan = (
                 tables.new_zeros(1 + 8 * ((qcap + kcap) // 64)),
                 tables.new_zeros((32 * ((qcap + 127) // 128 + 32), 6)),

@@ -149,7 +149,7 @@ def format_duration(row):
 # Inputs: numerator and denominator profile-result dictionaries.
 # Output: a six-decimal ratio string or an empty string.
 def format_ratio(left, right):
-    if not left or not right:
+    if not left or not right or right["task_avg_us"] == 0:
         return ""
     return f"{left['task_avg_us'] / right['task_avg_us']:.6f}"
 
@@ -269,7 +269,7 @@ def main():
         "torch_npu": "MatMulV2",
     }
     timestamp = time.strftime("msprof_op_%Y%m%d_%H%M%S")
-    out_dir = args.output or (example_dir / "prof_results" / timestamp)
+    out_dir = (args.output or (example_dir / "prof_results" / timestamp)).resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
     shapes = ALL_SHAPES
     extra_args = shlex.split(args.ascendc_extra_args)

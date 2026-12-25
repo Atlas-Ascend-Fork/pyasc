@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -28,13 +28,16 @@ import torch
 from .cube_decode import fence
 from kernels.vector_reduce import reduce_row
 
+# Ascend 910B4 AIC count (40 AIVs at 1:2 mix ratio); max 16 tokens/group (64 rows at 4:1 GQA); 2 scratch slots.
 CUBE_CORES = 20
 MAX_POSITIONS = 16
 PIPE_SLOTS = 2
+# Cross-core flag IDs (base + slot * 2; mode_id=2 intra-core AIC<->AIV sync): 0/2 QK, 1/3 prob, 4/6 PV, 5/7 done.
 QK_READY_BASE = 0
 PROB_READY_BASE = 1
 PV_READY_BASE = 4
 PV_DONE_BASE = 5
+# Attention scale 1 / sqrt(128) (head_dim=128); 8 pages/tile = 1024 KV tokens (128 tokens/page).
 SCALE = 0.08838834764831845
 DEFAULT_TILE_PAGES = 8
 SPLITK_MODE = os.getenv("PYASC_FLASH_DECODE_SPLITK_MODE", "fast")
@@ -56,6 +59,7 @@ def _visible_end(positions, slots, row, scheduled: asc.ConstExpr[bool]):
 def _load_q_to_l0a(q_a1, q_a2, query, row_start, row_count, head, m_fracts, m_aligned, grouped: asc.ConstExpr[bool],
                    gqa_ratio: asc.ConstExpr[int]):
     if grouped:
+        # 8 KV heads/token; each row fills C0=16 bf16 in the first NZ stripe (dst_nz_c0_stride=m_aligned).
         for p in asc.range(0, row_count):
             asc.data_copy(
                 q_a1[p * gqa_ratio * 16:],
@@ -63,6 +67,7 @@ def _load_q_to_l0a(q_a1, q_a2, query, row_start, row_count, head, m_fracts, m_al
                 asc.Nd2NzParams(1, gqa_ratio, 128, 0, 128, m_aligned, 1, 0),
             )
     else:
+        # Single token: load [gqa_ratio, 128] into 16-row padded NZ A1 (dst_nz_c0_stride=16).
         asc.data_copy(
             q_a1,
             query[(row_start * 8 + head) * gqa_ratio * 128:],
@@ -71,6 +76,7 @@ def _load_q_to_l0a(q_a1, q_a2, query, row_start, row_count, head, m_fracts, m_al
     asc.set_flag(asc.HardEvent.MTE2_MTE1, 0)
     asc.wait_flag(asc.HardEvent.MTE2_MTE1, 0)
     if grouped:
+        # 256 bf16 (16x16) per fractal; repeat_times=8 (128/16 K-fractals) = 2048 bf16/row, src_stride=m_fracts.
         for m_f in asc.range(0, m_fracts):
             asc.load_data(
                 q_a2[m_f * 2048:],
@@ -78,6 +84,7 @@ def _load_q_to_l0a(q_a1, q_a2, query, row_start, row_count, head, m_fracts, m_al
                 asc.LoadData2DParams(0, 8, m_fracts, 0, 0, False, 0),
             )
     else:
+        # Load 1 x 8 fractals ([16, 128]) from A1 to A2 (repeat_times=8, src_stride=1, if_transpose=False).
         asc.load_data(q_a2, q_a1, asc.LoadData2DParams(0, 8, 1, 0, 0, False, 0))
     asc.set_flag(asc.HardEvent.MTE1_M, 0)
     asc.wait_flag(asc.HardEvent.MTE1_M, 0)
@@ -93,9 +100,11 @@ def _qk_tile(q_a2, kv_b1, kv_b2, co, key, pages, score_dst, owner, head, stride,
         physical = pages.get_value(owner * stride + page)
         if idx >= 2:
             asc.wait_flag(asc.HardEvent.MTE1_MTE2, slot)
+        # NZ KV page (8 kv_heads, 8 C1, 128 tokens, 16 C0): 8 * 128 * 16 = 16384 bf16 (32 KiB) per head.
         addr = (physical * 8 + head) * 16384
         remaining = max_end - page * 128
         if remaining <= 64:
+            # Copy only live 16-token-aligned blocks (<= half page): 8 C1 stripes x 128 32B blocks/stripe.
             blocks = (remaining + 15) // 16 * 16
             asc.data_copy(
                 kv_b1[slot * 16384:],
@@ -109,6 +118,7 @@ def _qk_tile(q_a2, kv_b1, kv_b2, co, key, pages, score_dst, owner, head, stride,
         if idx >= 2:
             # IDs 0..2 are reserved for TPipe on 910B4.
             asc.wait_flag(asc.HardEvent.M_MTE1, 3 + slot)
+        # 64 = 8 x 8 fractals of 16x16 (128x128); if_transpose=False yields Q @ K^T.
         asc.load_data(kv_b2[slot * 16384:], kv_b1[slot * 16384:], asc.LoadData2DParams(0, 64, 1, 0, 0, False, 0))
         if page + 2 < page_stop:
             asc.set_flag(asc.HardEvent.MTE1_MTE2, slot)
@@ -116,6 +126,7 @@ def _qk_tile(q_a2, kv_b1, kv_b2, co, key, pages, score_dst, owner, head, stride,
         asc.wait_flag(asc.HardEvent.MTE1_M, slot)
         if idx >= 2:
             asc.wait_flag(asc.HardEvent.FIX_M, slot)
+        # 8192 = max 64 x 128 fp32 (32 KiB) per CO1 ping-pong slot.
         asc.mmad(
             co[slot * 8192:],
             q_a2,
@@ -145,6 +156,7 @@ def _pv_tile(p_a1, p_a2, kv_b1, kv_b2, co, prob_src, value, pages, partial_dst, 
         physical = pages.get_value(owner * stride + page)
         if idx >= 2:
             asc.wait_flag(asc.HardEvent.MTE1_MTE2, slot)
+        # 8192 = max 64 x 128 bf16 (16 KiB) per P slot; Nd2NzParams with src_d_value=tile_cols.
         asc.data_copy(
             p_a1[slot * 8192:],
             prob_src[idx * 128:],
@@ -170,6 +182,7 @@ def _pv_tile(p_a1, p_a2, kv_b1, kv_b2, co, prob_src, value, pages, partial_dst, 
             valid = page - page + 128
         k_fracts = (valid + 15) // 16
         if grouped:
+            # Pack k_fracts live 16x16 K-fractals (256 bf16 each) per M-fractal row (src_stride=m_fracts).
             for m_f in asc.range(0, m_fracts):
                 asc.load_data(
                     p_a2[slot * 8192 + m_f * k_fracts * 256:],
@@ -182,6 +195,7 @@ def _pv_tile(p_a1, p_a2, kv_b1, kv_b2, co, prob_src, value, pages, partial_dst, 
                 p_a1[slot * 8192:],
                 asc.LoadData2DParams(0, 8, 1, 0, 0, False, 0),
             )
+        # Transpose V [128, 128] across 8 K-fractal rows: 256 bf16/fractal, 2048 bf16 (8 fractals)/stripe.
         for tile in asc.static_range(8):
             asc.load_data(
                 kv_b2[slot * 16384 + tile * 2048:],
@@ -234,6 +248,10 @@ def _aic_run(q, k, v, table, slots_addr, pos_addr, desc_addr, meta_addr, scores_
     partial_gm.set_global_buffer(partial_addr + core * PIPE_SLOTS * max_m * 128)
 
     # L1 (112 KB / 512 KB), L0A (48 KB / 64 KB), L0B (64 KB / 64 KB), L0C (64 KB / 128 KB).
+    # Byte offsets, element counts (max M=64, N=K=128):
+    #   q_a1: A1 [0..16384 B), 8192 bf16; p_a1: A1 [16384..49152 B), 2 x 8192 bf16
+    #   kv_b1: B1 [49152..114688 B), 2 x 16384 bf16 (L1 total 114688 B = 112 KiB)
+    #   q_a2/p_a2 mirror q_a1/p_a1 in L0A; kv_b2 mirrors kv_b1 in L0B; co: CO1 [0..65536 B), 2 x 8192 fp32
     q_a1 = asc.LocalTensor(asc.bfloat16, asc.TPosition.A1, 0, 8192)
     p_a1 = asc.LocalTensor(asc.bfloat16, asc.TPosition.A1, 16384, 16384)
     kv_b1 = asc.LocalTensor(asc.bfloat16, asc.TPosition.B1, 49152, 32768)
@@ -242,6 +260,7 @@ def _aic_run(q, k, v, table, slots_addr, pos_addr, desc_addr, meta_addr, scores_
     kv_b2 = asc.LocalTensor(asc.bfloat16, asc.TPosition.B2, 0, 32768)
     co = asc.LocalTensor(asc.float32, asc.TPosition.CO1, 0, 16384)
 
+    # meta[0] = group count (8 KV heads/group); each desc row is 4 ints: (owner, row_start, row_count, reserved).
     jobs = (meta.get_value(0).cast(asc.int32) if grouped else num_rows) * 8
     pending = asc.array(asc.int32, PIPE_SLOTS, fill_value=0)
     tile_seq = core - core
@@ -385,12 +404,14 @@ def _aic_run(q, k, v, table, slots_addr, pos_addr, desc_addr, meta_addr, scores_
 def _online_full_chunk(prob_ub, score_ub, sum_st, max_st, alpha_out, reduced, scalars, next_max, factor, rows, cols,
                        is_first, pre_norm, broadcasts: asc.ConstExpr[int], partial_last_64: asc.ConstExpr[bool]):
     """Online softmax for up to 8x1024 or 16x512 elements, 8 rows per BRCB repeat."""
+    # Strides in 32B blocks (8 fp32/block): fold maps 64-lane (8-block) stripes; broadcast replicates 1 block/row.
     stride = cols // 8
     fold = asc.BinaryRepeatParams(1, 1, 1, 8, 8, stride)
     broadcast = asc.BinaryRepeatParams(1, 1, 0, stride, stride, 1)
     asc.muls(score_ub, score_ub, SCALE, count=rows * cols)
     asc.pipe_barrier(asc.PipeID.PIPE_V)
     if cols == 512:
+        # 512 / 64 = 8 repeats/row -> 8 x 8 = 64 block maxima/row, then whole_reduce_max collapses 64 -> 1.
         asc.block_reduce_max(reduced, score_ub, rows * 8, 64, 1, 1, 8)
         asc.pipe_barrier(asc.PipeID.PIPE_V)
         asc.whole_reduce_max(
@@ -404,6 +425,7 @@ def _online_full_chunk(prob_ub, score_ub, sum_st, max_st, alpha_out, reduced, sc
             order=asc.ReduceOrder.ORDER_ONLY_VALUE,
         )
     elif cols == 1024:
+        # 1024 / 64 = 16 repeats/row -> 128 block maxima/row (16 blocks); fold upper 64 into lower 64, then 64 -> 1.
         asc.block_reduce_max(reduced, score_ub, rows * 16, 64, 1, 1, 8)
         asc.pipe_barrier(asc.PipeID.PIPE_V)
         asc.max(reduced, reduced, reduced[64:], 64, rows, asc.BinaryRepeatParams(1, 1, 1, 16, 16, 16))
@@ -435,6 +457,7 @@ def _online_full_chunk(prob_ub, score_ub, sum_st, max_st, alpha_out, reduced, sc
             order=asc.ReduceOrder.ORDER_ONLY_VALUE,
         )
     asc.pipe_barrier(asc.PipeID.PIPE_V)
+    # BrcbRepeatParams(dst_blk_stride=1, dst_rep_stride=8): 8 scalars -> 8 x 32B blocks (64 fp32) per repeat.
     asc.brcb(next_max, scalars, broadcasts, asc.BrcbRepeatParams(1, 8))
     asc.pipe_barrier(asc.PipeID.PIPE_V)
     if not is_first:
@@ -457,7 +480,7 @@ def _online_full_chunk(prob_ub, score_ub, sum_st, max_st, alpha_out, reduced, sc
         asc.cast(prob_ub, score_ub, asc.RoundMode.CAST_RINT, count=rows * cols)
     if partial_last_64:
         # Mirror reduce_row for 961..1023 visible columns. Reduce the first
-        # fifteen independent 64-lane sums, then add the zero-masked tail.
+        # fifteen independent 64-lane sums, then add the zero-masked tail (960 = 15 * 64, 128 = 1024 / 8 blocks).
         asc.whole_reduce_sum(reduced, score_ub, 64, rows * 16, 1, 1, 8)
         asc.whole_reduce_sum(scalars[8:], score_ub[960:], 64, rows, 1, 1, 128)
         asc.pipe_barrier(asc.PipeID.PIPE_V)
@@ -611,6 +634,7 @@ def _accum_partial(part_ub, partial_gm, acc_st, alpha_slot, sub_row_start, sub_r
     if is_first:
         asc.adds(acc_st, part_ub, 0.0, count=sub_rows * 128)
     else:
+        # Broadcast one 8-fp32 alpha block/row (src0_rep_stride=1) across 16 blocks (128 fp32) in two 64-lane halves.
         params = asc.BinaryRepeatParams(1, 0, 1, 16, 1, 16)
         for half in asc.static_range(2):
             asc.mul(acc_st[half * 64:], alpha_slot, acc_st[half * 64:], 64, sub_rows, params)
@@ -624,11 +648,13 @@ def _accum_partial(part_ub, partial_gm, acc_st, alpha_slot, sub_row_start, sub_r
 def _store_heads(out_gm, prob_ub, row_start, row_count, head, sub, sub_rows, grouped: asc.ConstExpr[bool],
                  gqa_ratio: asc.ConstExpr[int]):
     if not grouped or row_count == 1:
+        # gqa_ratio * 64 = (gqa_ratio // 2) Q heads x head_dim=128 bf16 per AIV subcore.
         offset = ((row_start * 8 + head) * gqa_ratio + sub * (gqa_ratio // 2)) * 128
         asc.data_copy(out_gm[offset:], prob_ub, count=gqa_ratio * 64)
     elif row_count % 2 == 0:
         half_pos = row_count // 2
         p_begin = row_start + sub * half_pos
+        # 32B blocks (16 bf16/block; 8 blocks/head): write gqa_ratio heads, skip the other 7 of 8 KV heads.
         asc.data_copy(
             out_gm[(p_begin * 8 + head) * gqa_ratio * 128:],
             prob_ub,
@@ -693,8 +719,10 @@ def _aiv_run(slots_addr, pos_addr, desc_addr, meta_addr, scores_addr, probs_addr
     next_max = fp[18448:]
     factor = fp[18512:]
     rscratch = fp[18576:]
+    # 37888 bf16 = 75776 B = fp32[18944:] (after 112-fp32 alignment pad); total 23040 * 4 = 92160 B.
     prob_ub = buf.get(asc.bfloat16)[37888:]
 
+    # meta[0] = group count (8 KV heads/group); each desc row is 4 ints: (owner, row_start, row_count, reserved).
     jobs = (meta.get_value(0).cast(asc.int32) if grouped else num_rows) * 8
     tile_seq = core - core
 
@@ -718,6 +746,7 @@ def _aiv_run(slots_addr, pos_addr, desc_addr, meta_addr, scores_addr, probs_addr
                 min_end = max_end - draft_window + 1
             elif grouped:
                 max_end = group - group
+                # INT32_MAX (2**31 - 1) sentinel for minimum visible end across the group.
                 min_end = group - group + 2147483647
                 for p in asc.range(0, row_count):
                     e = _visible_end(positions, slots, row_start + p, scheduled)
@@ -737,6 +766,7 @@ def _aiv_run(slots_addr, pos_addr, desc_addr, meta_addr, scores_addr, probs_addr
                 total_pages = (max_end + 127) // 128
                 inner_tiles = (total_pages + tile_pages - 1) // tile_pages
                 job_seq0 = tile_seq
+                # -1e30 initial max sentinel; 8 replicated fp32 lanes (one 32B block) per row.
                 asc.duplicate(max_st, -1e30, count=sub_rows * 8)
                 asc.duplicate(sum_st, 0.0, count=sub_rows * 8)
                 asc.pipe_barrier(asc.PipeID.PIPE_V)
@@ -839,6 +869,7 @@ def _aiv_run(slots_addr, pos_addr, desc_addr, meta_addr, scores_addr, probs_addr
                 asc.cross_core_set_flag(PV_DONE_BASE + lslot * 2, mode_id=2, pipe=asc.PipeID.PIPE_MTE3)
                 tile_seq = job_seq0 + inner_tiles
                 # Normalize acc_st / sum_st -> BF16 -> direct token-major output write.
+                # Broadcast one 8-fp32 sum_st block/row (src1_rep_stride=1) across 16 blocks (128 fp32) in two halves.
                 div_params = asc.BinaryRepeatParams(1, 1, 0, 16, 16, 1)
                 for half in asc.static_range(2):
                     asc.div(acc_st[half * 64:], acc_st[half * 64:], sum_st, 64, sub_rows, div_params)
@@ -896,6 +927,7 @@ def flash_verify(query, key, value, block_tables, slots, positions, group_desc, 
     Only the private draft may supply draft_window. Its rows are a contiguous
     suffix of one unpadded eight-token window with identity slots.
     """
+    # Rocket draft uses an 8-token window (or 5-token suffix after 3 fixed anchor tokens) with gqa_ratio=2 (16 Q).
     if draft_window and (draft_window != 8 or len(query) not in (5, 8) or gqa_ratio != 2 or not scheduled
                          or slots is not positions or len(block_tables) != 1):
         raise ValueError("Expected a single native causal draft window")
@@ -962,6 +994,7 @@ def flash_decode(query, key, value, block_tables, owners_or_slots, ends_or_posit
         raise ValueError("Expected a contiguous output matching query")
     if splits not in (1, 2, 4, 5):
         raise ValueError("Flash decode supports 1, 2, 4 or 5 splits")
+    # Split-K applies when 8 KV-head jobs/row stay below CUBE_CORES (batch 1..2) and 32..320 pages (4096..40960 tok).
     if (splits > 1 and gqa_ratio == 4 and 0 < len(query) * 8 < CUBE_CORES and 32 <= block_tables.size(1) <= 320):
         from .flash_splitk import run_splitk
 

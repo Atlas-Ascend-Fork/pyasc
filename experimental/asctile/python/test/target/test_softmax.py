@@ -13,7 +13,7 @@ import torch
 from .test_softmax_fused import test_cases
 
 
-@asctile.jit(reuse_alloc=2, vf_fusion=True)
+@asctile.jit(reuse_alloc=True, vf_fusion=True)
 def softmax(x_ptr: asctile.GlobalAddress, out_ptr: asctile.GlobalAddress, input_shape: asctile.ConstExpr,
             output_shape: asctile.ConstExpr, total_rows: asctile.ConstExpr, rows_per_iter: asctile.ConstExpr,
             rows_per_core: asctile.ConstExpr, unroll_factor: asctile.ConstExpr):

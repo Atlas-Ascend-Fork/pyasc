@@ -54,6 +54,24 @@ func.func @keep_ineligible_loops(%upper: index) {
   return
 }
 
+// CHECK-LABEL: func.func @raise_loop_with_register_carried_args
+// CHECK: emitasc.vf_for %arg0, %arg1 : index, !ascendc.reg_tensor<f32> -> !ascendc.reg_tensor<f32>
+// CHECK: ascendc.add_reg
+// CHECK: emitasc.yield
+// CHECK-NOT: scf.for
+func.func @raise_loop_with_register_carried_args(%upper: index, %init: !ascendc.reg_tensor<f32>, %src: !ascendc.reg_tensor<f32>) {
+  %c0 = arith.constant 0 : index
+  %c1 = arith.constant 1 : index
+  ascvf2.vf_group {
+    %carried = scf.for %index = %c0 to %upper step %c1 iter_args(%acc = %init) -> !ascendc.reg_tensor<f32> {
+      %mask = ascendc.create_mask f32, ALL : !ascendc.mask_reg
+      ascendc.add_reg %acc, %acc, %src, %mask : !ascendc.reg_tensor<f32>, !ascendc.reg_tensor<f32>, !ascendc.reg_tensor<f32>, !ascendc.mask_reg
+      scf.yield %acc : !ascendc.reg_tensor<f32>
+    }
+  }
+  return
+}
+
 // CHECK-LABEL: func.func @keep_loop_outside_group(%arg0: index) {
 // CHECK: scf.for
 // CHECK-NOT: emitasc.vf_for

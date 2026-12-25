@@ -122,10 +122,10 @@ In this tutorial you will learn about:
 #   - A UB -> L1 copy with the ``DistribMode.JoinByM`` parameter, or of a value assigned inside the strategy,
 #     reassembles the halves into the full [single_core_m, h] tile for the cube.
 #
-# * ``reuse_alloc=2`` (met in tutorial 02) reuses freed on-chip buffers across loop iterations, keeping the footprint
-#   flat now that both matmul results are created per tile.
+# * ``reuse_alloc=True`` reuses freed on-chip buffers across loop iterations, keeping the footprint flat now that both
+#   matmul results are created per tile.
 #
-# See also: the ``distrib`` argument of :py:func:`asctile.copy` and :py:class:`asctile.DistribMode`.
+# See also: the ``distrib`` argument of :py:func:`asctile.copy`.
 
 from asc.experimental import asctile
 
@@ -144,7 +144,7 @@ def gelu(x):
     return x / tmp
 
 
-@asctile.jit(cv_ratio=2, reuse_alloc=2)
+@asctile.jit(cv_ratio=2, reuse_alloc=True)
 def mlp(x_ptr, w1_ptr, w2_ptr, out_ptr, x_shape: asctile.ConstExpr, w1_shape: asctile.ConstExpr,
         w2_shape: asctile.ConstExpr, single_core_m: asctile.ConstExpr[int],  # tile height one AI core computes
         single_core_n: asctile.ConstExpr[int],  # output-tile width one AI core computes

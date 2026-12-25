@@ -7,6 +7,7 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 
 from asc.experimental import asctile
+from asc.runtime.jit import MockValue
 import pytest
 
 from .helpers import all_dtypes
@@ -14,6 +15,8 @@ from .helpers import all_dtypes
 valid_dtypes = (asctile.int8, asctile.int16, asctile.int32, asctile.int64, asctile.float16, asctile.bfloat16,
                 asctile.float32)
 invalid_dtypes = tuple(d for d in all_dtypes if d not in valid_dtypes)
+arange_valid_dtypes = (asctile.int16, asctile.int32, asctile.int64, asctile.float16, asctile.float32)
+arange_invalid_dtypes = tuple(d for d in all_dtypes if d not in arange_valid_dtypes)
 
 
 @pytest.mark.parametrize("dtype", valid_dtypes)
@@ -45,6 +48,16 @@ def test_full_infer_float_dtype(jit_test, mock_launch):
         asctile.full([32], 3.14)
 
     kernel[1]()
+    assert mock_launch.call_count == 1
+
+
+def test_full_with_runtime_value_dtype_inference(jit_test, mock_launch):
+
+    @jit_test
+    def kernel(value):
+        asctile.full([32], value)
+
+    kernel[1](MockValue(asctile.int32))
     assert mock_launch.call_count == 1
 
 
@@ -272,3 +285,141 @@ def test_concat_dim_out_of_rank(jit_test, zero_tile):
 
     with pytest.raises(RuntimeError, match="rank"):
         kernel[1]()
+
+
+@pytest.mark.parametrize("dtype", arange_valid_dtypes)
+def test_arange_dtype(require_c310, jit_test, mock_launch, dtype):
+    require_c310()
+
+    @jit_test
+    def kernel():
+        asctile.arange(64, 0, 1, dtype)
+
+    kernel[1]()
+    assert mock_launch.call_count == 1
+
+
+@pytest.mark.parametrize("size", [64, True])
+def test_arange_size_form(require_c310, jit_test, mock_launch, size):
+    require_c310()
+
+    @jit_test
+    def kernel():
+        asctile.arange(size, 0, 2, asctile.int32)
+
+    kernel[1]()
+    assert mock_launch.call_count == 1
+
+
+def test_arange_defaults(require_c310, jit_test, mock_launch):
+    require_c310()
+
+    @jit_test
+    def kernel():
+        asctile.arange(32)
+
+    kernel[1]()
+    assert mock_launch.call_count == 1
+
+
+def test_arange_infer_float(require_c310, jit_test, mock_launch):
+    require_c310()
+
+    @jit_test
+    def kernel():
+        asctile.arange(32, 0.5)
+
+    kernel[1]()
+    assert mock_launch.call_count == 1
+
+
+def test_arange_negative_step(require_c310, jit_test, mock_launch):
+    require_c310()
+
+    @jit_test
+    def kernel():
+        asctile.arange(8, 5, -2, asctile.int32)
+
+    kernel[1]()
+    assert mock_launch.call_count == 1
+
+
+@pytest.mark.parametrize("bad_size", [0, -1])
+def test_arange_invalid_size(require_c310, jit_test, bad_size):
+    require_c310()
+
+    @jit_test
+    def kernel():
+        asctile.arange(bad_size, 0, 1, asctile.int32)
+
+    with pytest.raises(RuntimeError):
+        kernel[1]()
+
+
+@pytest.mark.parametrize("bad_size", [[64], (64, ), "64", 64.0, None])
+def test_arange_invalid_size_type(require_c310, jit_test, bad_size):
+    require_c310()
+
+    @jit_test
+    def kernel():
+        asctile.arange(bad_size, 0, 1, asctile.int32)
+
+    with pytest.raises(TypeError):
+        kernel[1]()
+
+
+@pytest.mark.parametrize("dtype", arange_invalid_dtypes)
+def test_arange_unsupported_dtype(require_c310, jit_test, dtype):
+    require_c310()
+
+    @jit_test
+    def kernel():
+        asctile.arange(16, 0, 1, dtype)
+
+    with pytest.raises(RuntimeError):
+        kernel[1]()
+
+
+def test_arange_promotion_runtime_dtypes(require_c310, jit_test, mock_launch):
+    require_c310()
+
+    @jit_test
+    def kernel(start, step):
+        asctile.arange(16, start, step)
+
+    kernel[1](MockValue(asctile.int16), MockValue(asctile.int32))
+    assert mock_launch.call_count == 1
+
+
+def test_arange_promotion_runtime_start_host_float_step(require_c310, jit_test, mock_launch):
+    require_c310()
+
+    @jit_test
+    def kernel(start):
+        asctile.arange(16, start, 0.5)
+
+    kernel[1](MockValue(asctile.int32))
+    assert mock_launch.call_count == 1
+
+
+def test_arange_promotion_host_float_start_runtime_step(require_c310, jit_test, mock_launch):
+    require_c310()
+
+    @jit_test
+    def kernel(step):
+        asctile.arange(16, 0.5, step)
+
+    kernel[1](MockValue(asctile.int32))
+    assert mock_launch.call_count == 1
+
+
+@pytest.mark.parametrize("dtype", arange_invalid_dtypes)
+def test_arange_promotion_unsupported_result(require_c310, jit_test, dtype):
+    require_c310()
+
+    @jit_test
+    def kernel(start, step):
+        asctile.arange(16, start, step)
+
+    with pytest.raises(RuntimeError, match="dtype"):
+        kernel[1](MockValue(dtype), MockValue(dtype))

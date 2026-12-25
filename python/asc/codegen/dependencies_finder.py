@@ -6,6 +6,11 @@
 # INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
 # See LICENSE in the root of the software repository for the full text of the License.
 
+# Original Triton portions: Copyright 2018-2020 Philippe Tillet; Copyright 2020-2022 OpenAI.
+# Adapted from https://github.com/triton-lang/triton/blob/main/python/triton/runtime/jit.py
+# Full original MIT copyright and permission notice: README.OpenSource.
+# Huawei copyright above applies to modifications; the original notices are retained.
+
 import types
 import copy
 import hashlib
@@ -126,12 +131,10 @@ class DependenciesFinder(ast.NodeVisitor):
             return None
 
         def name_lookup(name):
-            val = self.globals.get(name, None)
-            if val is not None:
-                return val, self.globals
-            val = self.nonlocals.get(name, None)
-            if val is not None:
-                return val, self.nonlocals
+            if name in self.nonlocals:
+                return self.nonlocals[name], self.nonlocals
+            if name in self.globals:
+                return self.globals[name], self.globals
             return None, None
 
         val, var_dict = name_lookup(node.id)

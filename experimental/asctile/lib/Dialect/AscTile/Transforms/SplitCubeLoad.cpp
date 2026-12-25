@@ -12,9 +12,14 @@
 #include "asctile/Dialect/AscTile/Transforms/Passes.h"
 #include "asctile/Dialect/AscTile/Utils/Attributes.h"
 
+#include "ascir/Support/MLIRCompat.h"
+
 #include "mlir/Dialect/Arith/IR/Arith.h"
 #include "mlir/Dialect/Func/IR/FuncOps.h"
+#include "mlir/Dialect/SCF/IR/SCF.h"
 #include "mlir/Transforms/GreedyPatternRewriteDriver.h"
+#include "llvm/ADT/DenseSet.h"
+#include "llvm/ADT/STLExtras.h"
 
 namespace mlir {
 namespace asctile {
@@ -50,6 +55,49 @@ struct ConvertLoadGMToL0 : OpRewritePattern<asctile::LoadOp> {
     }
 };
 
+LogicalResult collectConsumerCopies(Value root, SmallVectorImpl<asctile::CopyOp>& copies)
+{
+    SmallVector<Value> worklist = {root};
+    DenseSet<Value> visited;
+    while (!worklist.empty()) {
+        Value cur = worklist.pop_back_val();
+        if (!visited.insert(cur).second)
+            continue;
+        for (auto& use : cur.getUses()) {
+            Operation* user = use.getOwner();
+            if (auto copyOp = dyn_cast<asctile::CopyOp>(user)) {
+                copies.push_back(copyOp);
+            } else if (auto transposeOp = dyn_cast<asctile::TransposeOp>(user)) {
+                worklist.push_back(transposeOp.getResult());
+            } else if (auto forOp = dyn_cast<scf::ForOp>(user)) {
+                auto iterArg = forOp.getTiedLoopRegionIterArg(&use);
+                if (!iterArg) {
+                    user->emitError() << "L1 tensor used by scf.for must be an init argument.";
+                    return failure();
+                }
+                worklist.push_back(iterArg);
+            } else if (auto yieldOp = dyn_cast<scf::YieldOp>(user)) {
+                auto forOp = dyn_cast<scf::ForOp>(yieldOp->getParentOp());
+                if (!forOp) {
+                    yieldOp->emitError() << "L1 tensor is yielded outside of a scf.for loop.";
+                    return failure();
+                }
+                unsigned idx = use.getOperandNumber();
+                if (idx >= forOp.getRegionIterArgs().size()) {
+                    yieldOp->emitError() << "Unexpected scf.yield operand for L1 tensor.";
+                    return failure();
+                }
+                worklist.push_back(forOp.getRegionIterArgs()[idx]);
+            } else {
+                user->emitError()
+                    << "L1 tensor is expected to be used for copy, transpose or loop-carried copies only.";
+                return failure();
+            }
+        }
+    }
+    return success();
+}
+
 struct MarkTileOperandInMmad : OpRewritePattern<asctile::LoadOp> {
     using OpRewritePattern::OpRewritePattern;
 
@@ -61,27 +109,15 @@ struct MarkTileOperandInMmad : OpRewritePattern<asctile::LoadOp> {
             return failure();
         }
 
+        SmallVector<asctile::CopyOp> copies;
+        if (failed(collectConsumerCopies(op.getResult(), copies))) {
+            return failure();
+        }
+        if (copies.empty()) {
+            return failure();
+        }
         std::optional<bool> isTensorA;
-        for (auto& use : op->getUses()) {
-            auto* user = use.getOwner();
-            asctile::CopyOp copyOp;
-            if (auto directCopy = dyn_cast<asctile::CopyOp>(user)) {
-                copyOp = directCopy;
-            } else if (auto transposeOp = dyn_cast<asctile::TransposeOp>(user)) {
-                if (!transposeOp->hasOneUse()) {
-                    op.emitError() << "TransposeOp after L1 load must have exactly one use.";
-                    return failure();
-                }
-                copyOp = dyn_cast<asctile::CopyOp>(*transposeOp->user_begin());
-                if (!copyOp) {
-                    op.emitError() << "TransposeOp after L1 load must be used by CopyOp.";
-                    return failure();
-                }
-            } else {
-                op.emitError() << "L1 tensor is expected to be used for copy or transpose operations only.";
-                return failure();
-            }
-            assert(copyOp && "copyOp must be initialized");
+        for (asctile::CopyOp& copyOp : copies) {
             auto l0TileLoc = copyOp.getType().getLoc();
             if (l0TileLoc != TensorLocation::L0A && l0TileLoc != TensorLocation::L0B &&
                 l0TileLoc != TensorLocation::BT) {
@@ -114,7 +150,7 @@ struct SplitCubeLoadPass : public asctile::impl::SplitCubeLoadBase<SplitCubeLoad
         MLIRContext* context = &getContext();
         RewritePatternSet patterns(context);
         patterns.insert<ConvertLoadGMToL0, MarkTileOperandInMmad>(context);
-        if (applyPatternsAndFoldGreedily(funcOp, std::move(patterns)).failed())
+        if (ascir::applyPatternsAndFoldGreedily(funcOp, std::move(patterns)).failed())
             signalPassFailure();
     }
 };

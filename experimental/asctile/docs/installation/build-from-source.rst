@@ -73,9 +73,9 @@ Build and install
 The following environment variables can be **exported** to configure the installation process:
 
 ``LLVM_INSTALL_PREFIX=<path>`` (required)
-    provide the directory with pre-built LLVM binaries (preliminarily download and unpack the archive for
-    `x86_64 <https://cann-ai.obs.cn-north-4.myhuaweicloud.com/llvm/llvm-19.1.7-x86_64.tar.xz>`__ or
-    `aarch64 <https://cann-ai.obs.cn-north-4.myhuaweicloud.com/llvm/llvm-19.1.7-aarch64.tar.xz>`__ platform)
+    provide the directory with pre-built **LLVM 22.1.8** binaries (preliminarily download and unpack the archive for
+    `x86_64 <https://github.com/compiler-team-ru/asctile/releases/download/llvm-ca7933e-manylinux_2_28-v1/llvm-x86_64.tar.xz>`__ or
+    `aarch64 <https://github.com/compiler-team-ru/asctile/releases/download/llvm-ca7933e-manylinux_2_28-v1/llvm-aarch64.tar.xz>`__ platform)
 
 ``PYASC_SETUP_CCACHE=1`` (optional)
     enable ccache to speed up the repetitive build flow

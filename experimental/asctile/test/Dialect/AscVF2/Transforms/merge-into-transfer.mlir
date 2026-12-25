@@ -71,4 +71,32 @@ func.func @ignore_non_vector_function(%arg0: memref<1xf32>, %arg1: index, %arg2:
   return %vector : vector<4xf32>
 }
 
+// CHECK-LABEL: func.func @mark_narrow_to_widen_chain(%arg0: memref<64xf32, 26>, %arg1: memref<64xi32, 26>) attributes {ascvf2.vector_func}
+// CHECK-NOT: ascvf2.load_unpack
+// CHECK-NOT: ascvf2.store_pack
+func.func @mark_narrow_to_widen_chain(%arg0: memref<64xf32, 26>, %arg1: memref<64xi32, 26>) attributes {ascvf2.vector_func} {
+  %c0 = arith.constant 0 : index
+  %pad = arith.constant 0.000000e+00 : f32
+  %src = vector.transfer_read %arg0[%c0], %pad {in_bounds = [true]} : memref<64xf32, 26>, vector<64xf32>
+  %narrow = ascvf2.cast <rint> %src : vector<64xf32> to vector<64xf16>
+  %wide = ascvf2.cast <noround> %narrow : vector<64xf16> to vector<64xi32>
+  vector.transfer_write %wide, %arg1[%c0] {in_bounds = [true]} : vector<64xi32>, memref<64xi32, 26>
+  return
+}
+
+// CHECK-LABEL: func.func @mark_widen_to_narrow_chain(%arg0: memref<64xi16, 26>, %arg1: memref<64xbf16, 26>) attributes {ascvf2.vector_func}
+// CHECK: vector.transfer_read %arg0[%c0], {{.*}} {ascvf2.load_unpack, in_bounds = [true]} : memref<64xi16, 26>, vector<64xi16>
+// CHECK: ascvf2.cast <noround> %{{.+}} : vector<64xi16> to vector<64xf32>
+// CHECK: ascvf2.cast <rint> %{{.+}} : vector<64xf32> to vector<64xbf16>
+// CHECK: vector.transfer_write %{{.+}}, %arg1[%c0] {ascvf2.store_pack, in_bounds = [true]} : vector<64xbf16>, memref<64xbf16, 26>
+func.func @mark_widen_to_narrow_chain(%arg0: memref<64xi16, 26>, %arg1: memref<64xbf16, 26>) attributes {ascvf2.vector_func} {
+  %c0 = arith.constant 0 : index
+  %pad = arith.constant 0 : i16
+  %src = vector.transfer_read %arg0[%c0], %pad {in_bounds = [true]} : memref<64xi16, 26>, vector<64xi16>
+  %wide = ascvf2.cast <noround> %src : vector<64xi16> to vector<64xf32>
+  %narrow = ascvf2.cast <rint> %wide : vector<64xf32> to vector<64xbf16>
+  vector.transfer_write %narrow, %arg1[%c0] {in_bounds = [true]} : vector<64xbf16>, memref<64xbf16, 26>
+  return
+}
+
 }

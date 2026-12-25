@@ -15,7 +15,7 @@ import torch
 from .helpers import parametrize_is_static
 
 
-@asctile.jit(reuse_alloc=2)
+@asctile.jit(reuse_alloc=True)
 def reduce_sum_rows(input_ptr: asctile.GlobalAddress, output_ptr: asctile.GlobalAddress, input_num_rows, input_num_cols,
                     output_length, tile_shape: asctile.ConstExpr, unroll_factor: asctile.ConstExpr):
     in_gm = asctile.global_tensor(input_ptr, [input_num_rows, input_num_cols])
@@ -32,7 +32,7 @@ def reduce_sum_rows(input_ptr: asctile.GlobalAddress, output_ptr: asctile.Global
         asctile.copy_out(cache, out_gm, [i * tile_shape[0]])
 
 
-@asctile.jit(reuse_alloc=2)
+@asctile.jit(reuse_alloc=True)
 def reduce_sum_cols(input_ptr: asctile.GlobalAddress, output_ptr: asctile.GlobalAddress, input_num_rows, input_num_cols,
                     output_length, tile_shape: asctile.ConstExpr, unroll_factor: asctile.ConstExpr):
     in_gm = asctile.global_tensor(input_ptr, [input_num_rows, input_num_cols])
@@ -50,7 +50,7 @@ def reduce_sum_cols(input_ptr: asctile.GlobalAddress, output_ptr: asctile.Global
         asctile.copy_out(cache, out_gm, [j * tile_shape[1]])
 
 
-@asctile.jit(reuse_alloc=2)
+@asctile.jit(reuse_alloc=True)
 def reduce_none(input_ptr: asctile.GlobalAddress, output_ptr: asctile.GlobalAddress, input_num_rows, input_num_cols,
                 output_length, tile_shape: asctile.ConstExpr, unroll_factor: asctile.ConstExpr):
     total_elements = input_num_rows * input_num_cols

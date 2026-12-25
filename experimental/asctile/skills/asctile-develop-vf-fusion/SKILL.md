@@ -60,9 +60,10 @@ Pipeline order is defined in `experimental/asctile/python/asctile/runtime/compil
 
 - Hardware width is `vector_bytes / element_size`; vector bytes default to `256` and may be set by
   `asc.vf_vec_len`.
-- Ordinary elementwise local tensors flatten to one-dimensional maximum-width vectors to reduce loop iterations.
-- A trailing-axis broadcast with multiple distinct source values preserves row shape so producer and row-aware
-  consumer can fuse.
+- Elementwise operations lower into nested loops over leading dimensions plus a chunk loop over the last axis,
+  matching the reduction structure so consecutive operations can fuse.
+- Broadcasts lower into the same nested loop structure. A scalar-source broadcast reads its single element with a
+  constant index inside the chunk loop; `HoistTransferRead` hoists that invariant read out of the loop.
 - Reductions accumulate in maximum-width vectors, then `ascvf2.reduce` to `vector<1>`.
 - Partial tails use `vector.create_mask` or `vector.constant_mask`. Full masks use a `CreateMask` enum pattern when
   representable and `UpdateMask` otherwise.
@@ -73,10 +74,20 @@ Pipeline order is defined in `experimental/asctile/python/asctile/runtime/compil
   to a constant-zero broadcast load by emitting `vector.broadcast`.
 - Promotion checks tensor alias root, indices, affine maps, element type, bounds, masks, and intervening side effects.
   A write invalidates pending writes with the same alias root. Unsupported cases remain memory operations.
+- Forwarding also requires matching register layouts: the producer's and consumers' slot widths must agree
+  (max(src,dst) bytes for casts, the element size otherwise, with `ascvf2.load_unpack`/`ascvf2.store_pack` doubling
+  it). A narrowing cast result is unpacked into wide lanes while arithmetic results are packed, so incompatible edges
+  keep the memory round-trip instead of forwarding.
 - `DropDeadWrite` erases a write whose private tensor root has no later observable read, after checking the
   alias-user chain.
 - `MergeIntoTransfer` combines a `vector<1>` read plus broadcast into a broadcast `vector.transfer_read` with a
   constant-zero permutation map.
+- `MergeIntoTransfer` also marks the transfers of casts that double or halve the element byte size: a contiguous
+  (minor-identity) load feeding a widening cast gets `ascvf2.load_unpack`, and every store of a narrowing cast gets
+  `ascvf2.store_pack`. Cast-to-cast edges are accepted when both sides have the same slot width (max(src,dst) bytes):
+  a narrowing result may feed a widening cast directly and needs no store there. A widening cast without a
+  transfer-read source or a layout-compatible producer, a narrowing cast with other users, and a load mixing unpacked
+  and normal consumers are rejected.
 
 ## Loop Fusion
 
@@ -102,6 +113,9 @@ addresses differently per iteration, fusion can interleave cross-iteration reads
 
 - `LowerToReg` converts vector operations to `ascendc.reg_tensor` operations.
 - Contiguous transfers use normal load/store distributions.
+- A contiguous read with `ascvf2.load_unpack` uses `DIST_UNPACK_B8` or `DIST_UNPACK_B16` by element size. A store
+  with `ascvf2.store_pack` uses `DIST_PACK_B16` for 1-byte elements and `DIST_PACK_B32` for 2-byte elements, unless
+  the stored vector has a single element and takes the `DIST_FIRST_ELEMENT_*` branch first.
 - Broadcast reads use `DIST_BRC_B8`, `DIST_BRC_B16`, or `DIST_BRC_B32` by element size.
 - A contiguous `vector<1>` store uses `DIST_FIRST_ELEMENT_B8`, `DIST_FIRST_ELEMENT_B16`, or
   `DIST_FIRST_ELEMENT_B32` by element size.

@@ -11,8 +11,8 @@
 // CHECK-LABEL: func.func @lower_log(%arg0: tensor<777xf32, #asctile.local<UB>>) -> tensor<777xf32, #asctile.local<UB>> {
 // CHECK:       %0 = builtin.unrealized_conversion_cast %arg0 : tensor<777xf32, #asctile.local<UB>> to !ascendc.local_tensor<777xf32>
 // CHECK-NEXT:  %1 = ascendc.local_tensor_auto veccalc() : <777xf32>
-// CHECK-DAG:   ascendc.ln_l2 %1, %0, %c777_i64 : !ascendc.local_tensor<777xf32>, !ascendc.local_tensor<777xf32>, i64
-// CHECK-DAG:   %2 = builtin.unrealized_conversion_cast %1 : !ascendc.local_tensor<777xf32> to tensor<777xf32, #asctile.local<UB>>
+// CHECK-NEXT:  %2 = builtin.unrealized_conversion_cast %1 : !ascendc.local_tensor<777xf32> to tensor<777xf32, #asctile.local<UB>>
+// CHECK-NEXT:  ascendc.ln_l2 %1, %0, %c777_i64 : !ascendc.local_tensor<777xf32>, !ascendc.local_tensor<777xf32>, i64
 // CHECK-NEXT:  return %2 : tensor<777xf32, #asctile.local<UB>>
 // CHECK-NEXT:}
 func.func @lower_log(%arg0: tensor<777xf32, #asctile.local<UB>>) -> tensor<777xf32, #asctile.local<UB>> {
@@ -23,8 +23,8 @@ func.func @lower_log(%arg0: tensor<777xf32, #asctile.local<UB>>) -> tensor<777xf
 // CHECK-LABEL: func.func @lower_log2(%arg0: tensor<777xf32, #asctile.local<UB>>) -> tensor<777xf32, #asctile.local<UB>> {
 // CHECK:       %0 = builtin.unrealized_conversion_cast %arg0 : tensor<777xf32, #asctile.local<UB>> to !ascendc.local_tensor<777xf32>
 // CHECK-NEXT:  %1 = ascendc.local_tensor_auto veccalc() : <777xf32>
-// CHECK-DAG:   ascendc.log2 %1, %0, %c777_i64, %false {operandSegmentSizes = array<i32: 1, 1, 0, 1, 1>} : !ascendc.local_tensor<777xf32>, !ascendc.local_tensor<777xf32>, i64, i1
-// CHECK-DAG:   %2 = builtin.unrealized_conversion_cast %1 : !ascendc.local_tensor<777xf32> to tensor<777xf32, #asctile.local<UB>>
+// CHECK-NEXT:  %2 = builtin.unrealized_conversion_cast %1 : !ascendc.local_tensor<777xf32> to tensor<777xf32, #asctile.local<UB>>
+// CHECK-NEXT:  ascendc.log2 %1, %0, %c777_i64, %false {operandSegmentSizes = array<i32: 1, 1, 0, 1, 1>} : !ascendc.local_tensor<777xf32>, !ascendc.local_tensor<777xf32>, i64, i1
 // CHECK-NEXT:  return %2 : tensor<777xf32, #asctile.local<UB>>
 // CHECK-NEXT:}
 func.func @lower_log2(%arg0: tensor<777xf32, #asctile.local<UB>>) -> tensor<777xf32, #asctile.local<UB>> {
@@ -35,8 +35,8 @@ func.func @lower_log2(%arg0: tensor<777xf32, #asctile.local<UB>>) -> tensor<777x
 // CHECK-LABEL: func.func @lower_erf(%arg0: tensor<777xf32, #asctile.local<UB>>) -> tensor<777xf32, #asctile.local<UB>> {
 // CHECK:       %0 = builtin.unrealized_conversion_cast %arg0 : tensor<777xf32, #asctile.local<UB>> to !ascendc.local_tensor<777xf32>
 // CHECK-NEXT:  %1 = ascendc.local_tensor_auto veccalc() : <777xf32>
-// CHECK-DAG:   ascendc.erf %1, %0, %c777_i64, %false {operandSegmentSizes = array<i32: 1, 1, 0, 1, 1>} : !ascendc.local_tensor<777xf32>, !ascendc.local_tensor<777xf32>, i64, i1
-// CHECK-DAG:   %2 = builtin.unrealized_conversion_cast %1 : !ascendc.local_tensor<777xf32> to tensor<777xf32, #asctile.local<UB>>
+// CHECK-NEXT:  %2 = builtin.unrealized_conversion_cast %1 : !ascendc.local_tensor<777xf32> to tensor<777xf32, #asctile.local<UB>>
+// CHECK-NEXT:  ascendc.erf %1, %0, %c777_i64, %false {operandSegmentSizes = array<i32: 1, 1, 0, 1, 1>} : !ascendc.local_tensor<777xf32>, !ascendc.local_tensor<777xf32>, i64, i1
 // CHECK-NEXT:  return %2 : tensor<777xf32, #asctile.local<UB>>
 // CHECK-NEXT:}
 func.func @lower_erf(%arg0: tensor<777xf32, #asctile.local<UB>>) -> tensor<777xf32, #asctile.local<UB>> {
@@ -47,8 +47,8 @@ func.func @lower_erf(%arg0: tensor<777xf32, #asctile.local<UB>>) -> tensor<777xf
 // CHECK-LABEL: func.func @lower_asin(%arg0: tensor<777xf32, #asctile.local<UB>>) -> tensor<777xf32, #asctile.local<UB>> {
 // CHECK:       %0 = builtin.unrealized_conversion_cast %arg0 : tensor<777xf32, #asctile.local<UB>> to !ascendc.local_tensor<777xf32>
 // CHECK-NEXT:  %1 = ascendc.local_tensor_auto veccalc() : <777xf32>
-// CHECK-DAG:   ascendc.asin %1, %0, %c777_i64, %false {operandSegmentSizes = array<i32: 1, 1, 0, 1, 1>} : !ascendc.local_tensor<777xf32>, !ascendc.local_tensor<777xf32>, i64, i1
-// CHECK-DAG:   %2 = builtin.unrealized_conversion_cast %1 : !ascendc.local_tensor<777xf32> to tensor<777xf32, #asctile.local<UB>>
+// CHECK-NEXT:  %2 = builtin.unrealized_conversion_cast %1 : !ascendc.local_tensor<777xf32> to tensor<777xf32, #asctile.local<UB>>
+// CHECK-NEXT:  ascendc.asin %1, %0, %c777_i64, %false {operandSegmentSizes = array<i32: 1, 1, 0, 1, 1>} : !ascendc.local_tensor<777xf32>, !ascendc.local_tensor<777xf32>, i64, i1
 // CHECK-NEXT:  return %2 : tensor<777xf32, #asctile.local<UB>>
 // CHECK-NEXT:}
 func.func @lower_asin(%arg0: tensor<777xf32, #asctile.local<UB>>) -> tensor<777xf32, #asctile.local<UB>> {
@@ -59,8 +59,8 @@ func.func @lower_asin(%arg0: tensor<777xf32, #asctile.local<UB>>) -> tensor<777x
 // CHECK-LABEL: func.func @lower_exp(%arg0: tensor<777xf32, #asctile.local<UB>>) -> tensor<777xf32, #asctile.local<UB>> {
 // CHECK:       %0 = builtin.unrealized_conversion_cast %arg0 : tensor<777xf32, #asctile.local<UB>> to !ascendc.local_tensor<777xf32>
 // CHECK-NEXT:  %1 = ascendc.local_tensor_auto veccalc() : <777xf32>
-// CHECK-DAG:   ascendc.exp_l2 %1, %0, %c777_i64 : !ascendc.local_tensor<777xf32>, !ascendc.local_tensor<777xf32>, i64
-// CHECK-DAG:   %2 = builtin.unrealized_conversion_cast %1 : !ascendc.local_tensor<777xf32> to tensor<777xf32, #asctile.local<UB>>
+// CHECK-NEXT:  %2 = builtin.unrealized_conversion_cast %1 : !ascendc.local_tensor<777xf32> to tensor<777xf32, #asctile.local<UB>>
+// CHECK-NEXT:  ascendc.exp_l2 %1, %0, %c777_i64 : !ascendc.local_tensor<777xf32>, !ascendc.local_tensor<777xf32>, i64
 // CHECK-NEXT:  return %2 : tensor<777xf32, #asctile.local<UB>>
 // CHECK-NEXT:}
 func.func @lower_exp(%arg0: tensor<777xf32, #asctile.local<UB>>) -> tensor<777xf32, #asctile.local<UB>> {
@@ -71,8 +71,8 @@ func.func @lower_exp(%arg0: tensor<777xf32, #asctile.local<UB>>) -> tensor<777xf
 // CHECK-LABEL: func.func @lower_cos(%arg0: tensor<777xf32, #asctile.local<UB>>) -> tensor<777xf32, #asctile.local<UB>> {
 // CHECK:       %0 = builtin.unrealized_conversion_cast %arg0 : tensor<777xf32, #asctile.local<UB>> to !ascendc.local_tensor<777xf32>
 // CHECK-NEXT:  %1 = ascendc.local_tensor_auto veccalc() : <777xf32>
-// CHECK-DAG:   ascendc.cos %1, %0, %c777_i64, %false {operandSegmentSizes = array<i32: 1, 1, 0, 1, 1>} : !ascendc.local_tensor<777xf32>, !ascendc.local_tensor<777xf32>, i64, i1
-// CHECK-DAG:   %2 = builtin.unrealized_conversion_cast %1 : !ascendc.local_tensor<777xf32> to tensor<777xf32, #asctile.local<UB>>
+// CHECK-NEXT:  %2 = builtin.unrealized_conversion_cast %1 : !ascendc.local_tensor<777xf32> to tensor<777xf32, #asctile.local<UB>>
+// CHECK-NEXT:  ascendc.cos %1, %0, %c777_i64, %false {operandSegmentSizes = array<i32: 1, 1, 0, 1, 1>} : !ascendc.local_tensor<777xf32>, !ascendc.local_tensor<777xf32>, i64, i1
 // CHECK-NEXT:  return %2 : tensor<777xf32, #asctile.local<UB>>
 // CHECK-NEXT:}
 func.func @lower_cos(%arg0: tensor<777xf32, #asctile.local<UB>>) -> tensor<777xf32, #asctile.local<UB>> {
@@ -83,8 +83,8 @@ func.func @lower_cos(%arg0: tensor<777xf32, #asctile.local<UB>>) -> tensor<777xf
 // CHECK-LABEL: func.func @lower_sin(%arg0: tensor<777xf32, #asctile.local<UB>>) -> tensor<777xf32, #asctile.local<UB>> {
 // CHECK:       %0 = builtin.unrealized_conversion_cast %arg0 : tensor<777xf32, #asctile.local<UB>> to !ascendc.local_tensor<777xf32>
 // CHECK-NEXT:  %1 = ascendc.local_tensor_auto veccalc() : <777xf32>
-// CHECK-DAG:   ascendc.sin %1, %0, %c777_i64, %false {operandSegmentSizes = array<i32: 1, 1, 0, 1, 1>} : !ascendc.local_tensor<777xf32>, !ascendc.local_tensor<777xf32>, i64, i1
-// CHECK-DAG:   %2 = builtin.unrealized_conversion_cast %1 : !ascendc.local_tensor<777xf32> to tensor<777xf32, #asctile.local<UB>>
+// CHECK-NEXT:  %2 = builtin.unrealized_conversion_cast %1 : !ascendc.local_tensor<777xf32> to tensor<777xf32, #asctile.local<UB>>
+// CHECK-NEXT:  ascendc.sin %1, %0, %c777_i64, %false {operandSegmentSizes = array<i32: 1, 1, 0, 1, 1>} : !ascendc.local_tensor<777xf32>, !ascendc.local_tensor<777xf32>, i64, i1
 // CHECK-NEXT:  return %2 : tensor<777xf32, #asctile.local<UB>>
 // CHECK-NEXT:}
 func.func @lower_sin(%arg0: tensor<777xf32, #asctile.local<UB>>) -> tensor<777xf32, #asctile.local<UB>> {
@@ -95,8 +95,8 @@ func.func @lower_sin(%arg0: tensor<777xf32, #asctile.local<UB>>) -> tensor<777xf
 // CHECK-LABEL: func.func @lower_sqrt(%arg0: tensor<777xf32, #asctile.local<UB>>) -> tensor<777xf32, #asctile.local<UB>> {
 // CHECK:       %0 = builtin.unrealized_conversion_cast %arg0 : tensor<777xf32, #asctile.local<UB>> to !ascendc.local_tensor<777xf32>
 // CHECK-NEXT:  %1 = ascendc.local_tensor_auto veccalc() : <777xf32>
-// CHECK-DAG:   ascendc.sqrt_l2 %1, %0, %c777_i64 : !ascendc.local_tensor<777xf32>, !ascendc.local_tensor<777xf32>, i64
-// CHECK-DAG:   %2 = builtin.unrealized_conversion_cast %1 : !ascendc.local_tensor<777xf32> to tensor<777xf32, #asctile.local<UB>>
+// CHECK-NEXT:  %2 = builtin.unrealized_conversion_cast %1 : !ascendc.local_tensor<777xf32> to tensor<777xf32, #asctile.local<UB>>
+// CHECK-NEXT:  ascendc.sqrt_l2 %1, %0, %c777_i64 : !ascendc.local_tensor<777xf32>, !ascendc.local_tensor<777xf32>, i64
 // CHECK-NEXT:  return %2 : tensor<777xf32, #asctile.local<UB>>
 // CHECK-NEXT:}
 func.func @lower_sqrt(%arg0: tensor<777xf32, #asctile.local<UB>>) -> tensor<777xf32, #asctile.local<UB>> {
@@ -107,8 +107,8 @@ func.func @lower_sqrt(%arg0: tensor<777xf32, #asctile.local<UB>>) -> tensor<777x
 // CHECK-LABEL: func.func @lower_absf(%arg0: tensor<777xf32, #asctile.local<UB>>) -> tensor<777xf32, #asctile.local<UB>> {
 // CHECK:       %0 = builtin.unrealized_conversion_cast %arg0 : tensor<777xf32, #asctile.local<UB>> to !ascendc.local_tensor<777xf32>
 // CHECK-NEXT:  %1 = ascendc.local_tensor_auto veccalc() : <777xf32>
-// CHECK-DAG:   ascendc.abs_l2 %1, %0, %c777_i64 : !ascendc.local_tensor<777xf32>, !ascendc.local_tensor<777xf32>, i64
-// CHECK-DAG:   %2 = builtin.unrealized_conversion_cast %1 : !ascendc.local_tensor<777xf32> to tensor<777xf32, #asctile.local<UB>>
+// CHECK-NEXT:  %2 = builtin.unrealized_conversion_cast %1 : !ascendc.local_tensor<777xf32> to tensor<777xf32, #asctile.local<UB>>
+// CHECK-NEXT:  ascendc.abs_l2 %1, %0, %c777_i64 : !ascendc.local_tensor<777xf32>, !ascendc.local_tensor<777xf32>, i64
 // CHECK-NEXT:  return %2 : tensor<777xf32, #asctile.local<UB>>
 // CHECK-NEXT:}
 func.func @lower_absf(%arg0: tensor<777xf32, #asctile.local<UB>>) -> tensor<777xf32, #asctile.local<UB>> {
@@ -119,8 +119,8 @@ func.func @lower_absf(%arg0: tensor<777xf32, #asctile.local<UB>>) -> tensor<777x
 // CHECK-LABEL: func.func @lower_ceil(%arg0: tensor<777xf32, #asctile.local<UB>>) -> tensor<777xf32, #asctile.local<UB>> {
 // CHECK:       %0 = builtin.unrealized_conversion_cast %arg0 : tensor<777xf32, #asctile.local<UB>> to !ascendc.local_tensor<777xf32>
 // CHECK-NEXT:  %1 = ascendc.local_tensor_auto veccalc() : <777xf32>
-// CHECK-DAG:   ascendc.ceil %1, %0, %c777_i64, %false {operandSegmentSizes = array<i32: 1, 1, 0, 1, 1>} : !ascendc.local_tensor<777xf32>, !ascendc.local_tensor<777xf32>, i64, i1
-// CHECK-DAG:   %2 = builtin.unrealized_conversion_cast %1 : !ascendc.local_tensor<777xf32> to tensor<777xf32, #asctile.local<UB>>
+// CHECK-NEXT:  %2 = builtin.unrealized_conversion_cast %1 : !ascendc.local_tensor<777xf32> to tensor<777xf32, #asctile.local<UB>>
+// CHECK-NEXT:  ascendc.ceil %1, %0, %c777_i64, %false {operandSegmentSizes = array<i32: 1, 1, 0, 1, 1>} : !ascendc.local_tensor<777xf32>, !ascendc.local_tensor<777xf32>, i64, i1
 // CHECK-NEXT:  return %2 : tensor<777xf32, #asctile.local<UB>>
 // CHECK-NEXT:}
 func.func @lower_ceil(%arg0: tensor<777xf32, #asctile.local<UB>>) -> tensor<777xf32, #asctile.local<UB>> {
@@ -131,8 +131,8 @@ func.func @lower_ceil(%arg0: tensor<777xf32, #asctile.local<UB>>) -> tensor<777x
 // CHECK-LABEL: func.func @lower_floor(%arg0: tensor<777xf32, #asctile.local<UB>>) -> tensor<777xf32, #asctile.local<UB>> {
 // CHECK:       %0 = builtin.unrealized_conversion_cast %arg0 : tensor<777xf32, #asctile.local<UB>> to !ascendc.local_tensor<777xf32>
 // CHECK-NEXT:  %1 = ascendc.local_tensor_auto veccalc() : <777xf32>
-// CHECK-DAG:   ascendc.floor %1, %0, %c777_i64, %false {operandSegmentSizes = array<i32: 1, 1, 0, 1, 1>} : !ascendc.local_tensor<777xf32>, !ascendc.local_tensor<777xf32>, i64, i1
-// CHECK-DAG:   %2 = builtin.unrealized_conversion_cast %1 : !ascendc.local_tensor<777xf32> to tensor<777xf32, #asctile.local<UB>>
+// CHECK-NEXT:  %2 = builtin.unrealized_conversion_cast %1 : !ascendc.local_tensor<777xf32> to tensor<777xf32, #asctile.local<UB>>
+// CHECK-NEXT:  ascendc.floor %1, %0, %c777_i64, %false {operandSegmentSizes = array<i32: 1, 1, 0, 1, 1>} : !ascendc.local_tensor<777xf32>, !ascendc.local_tensor<777xf32>, i64, i1
 // CHECK-NEXT:  return %2 : tensor<777xf32, #asctile.local<UB>>
 // CHECK-NEXT:}
 func.func @lower_floor(%arg0: tensor<777xf32, #asctile.local<UB>>) -> tensor<777xf32, #asctile.local<UB>> {
@@ -143,8 +143,8 @@ func.func @lower_floor(%arg0: tensor<777xf32, #asctile.local<UB>>) -> tensor<777
 // CHECK-LABEL: func.func @lower_round(%arg0: tensor<777xf32, #asctile.local<UB>>) -> tensor<777xf32, #asctile.local<UB>> {
 // CHECK:       %0 = builtin.unrealized_conversion_cast %arg0 : tensor<777xf32, #asctile.local<UB>> to !ascendc.local_tensor<777xf32>
 // CHECK-NEXT:  %1 = ascendc.local_tensor_auto veccalc() : <777xf32>
-// CHECK-DAG:   ascendc.round %1, %0, %c777_i64, %false {operandSegmentSizes = array<i32: 1, 1, 0, 1, 1>} : !ascendc.local_tensor<777xf32>, !ascendc.local_tensor<777xf32>, i64, i1
-// CHECK-DAG:   %2 = builtin.unrealized_conversion_cast %1 : !ascendc.local_tensor<777xf32> to tensor<777xf32, #asctile.local<UB>>
+// CHECK-NEXT:  %2 = builtin.unrealized_conversion_cast %1 : !ascendc.local_tensor<777xf32> to tensor<777xf32, #asctile.local<UB>>
+// CHECK-NEXT:  ascendc.round %1, %0, %c777_i64, %false {operandSegmentSizes = array<i32: 1, 1, 0, 1, 1>} : !ascendc.local_tensor<777xf32>, !ascendc.local_tensor<777xf32>, i64, i1
 // CHECK-NEXT:  return %2 : tensor<777xf32, #asctile.local<UB>>
 // CHECK-NEXT:}
 func.func @lower_round(%arg0: tensor<777xf32, #asctile.local<UB>>) -> tensor<777xf32, #asctile.local<UB>> {
@@ -155,8 +155,8 @@ func.func @lower_round(%arg0: tensor<777xf32, #asctile.local<UB>>) -> tensor<777
 // CHECK-LABEL: func.func @lower_acos(%arg0: tensor<777xf32, #asctile.local<UB>>) -> tensor<777xf32, #asctile.local<UB>> {
 // CHECK:       %0 = builtin.unrealized_conversion_cast %arg0 : tensor<777xf32, #asctile.local<UB>> to !ascendc.local_tensor<777xf32>
 // CHECK-NEXT:  %1 = ascendc.local_tensor_auto veccalc() : <777xf32>
-// CHECK-DAG:   ascendc.acos %1, %0, %c777_i64, %false {operandSegmentSizes = array<i32: 1, 1, 0, 1, 1>} : !ascendc.local_tensor<777xf32>, !ascendc.local_tensor<777xf32>, i64, i1
-// CHECK-DAG:   %2 = builtin.unrealized_conversion_cast %1 : !ascendc.local_tensor<777xf32> to tensor<777xf32, #asctile.local<UB>>
+// CHECK-NEXT:  %2 = builtin.unrealized_conversion_cast %1 : !ascendc.local_tensor<777xf32> to tensor<777xf32, #asctile.local<UB>>
+// CHECK-NEXT:  ascendc.acos %1, %0, %c777_i64, %false {operandSegmentSizes = array<i32: 1, 1, 0, 1, 1>} : !ascendc.local_tensor<777xf32>, !ascendc.local_tensor<777xf32>, i64, i1
 // CHECK-NEXT:  return %2 : tensor<777xf32, #asctile.local<UB>>
 // CHECK-NEXT:}
 func.func @lower_acos(%arg0: tensor<777xf32, #asctile.local<UB>>) -> tensor<777xf32, #asctile.local<UB>> {

@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -19,6 +19,7 @@ def fence(kind: asc.ConstExpr):
 def cube_decode(q, keys, vals, table, owners, ends, splits=4):
     from .split_decode import split_decode
 
+    # Token-major KV page shape: (page_size=128, kv_heads=8, head_dim=128).
     if keys.shape[1:] != (128, 8, 128):
         raise ValueError("Expected 128-token, token-major KV pages")
     return split_decode(q, keys, vals, table, owners, ends, splits=splits)

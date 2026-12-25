@@ -12,6 +12,8 @@
 #include "asctile/Dialect/AscTile/Transforms/Passes.h"
 #include "asctile/Dialect/AscTile/Utils/Utils.h"
 
+#include "ascir/Support/MLIRCompat.h"
+
 #include "mlir/Dialect/Arith/IR/Arith.h"
 #include "mlir/Dialect/Arith/Utils/Utils.h"
 #include "mlir/Dialect/Func/IR/FuncOps.h"
@@ -107,7 +109,7 @@ struct ApplyHomomorphismPass : public asctile::impl::ApplyHomomorphismBase<Apply
         MLIRContext* context = &getContext();
         RewritePatternSet patterns(context);
         patterns.add<PushCastThroughSelect, PushSplatThroughScalarizable>(context);
-        if (applyPatternsAndFoldGreedily(funcOp, std::move(patterns)).failed())
+        if (ascir::applyPatternsAndFoldGreedily(funcOp, std::move(patterns)).failed())
             signalPassFailure();
     }
 };

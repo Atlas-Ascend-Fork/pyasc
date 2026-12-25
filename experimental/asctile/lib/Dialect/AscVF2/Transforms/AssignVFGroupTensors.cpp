@@ -10,6 +10,7 @@
 
 #include "asctile/Dialect/AscVF2/IR/AscVF2.h"
 #include "asctile/Dialect/AscVF2/Transforms/Passes.h"
+#include "asctile/Dialect/AscendC/Utils/Utils.h"
 
 #include "ascir/Dialect/Asc/IR/Asc.h"
 #include "ascir/Dialect/Asc/Utils/Utils.h"
@@ -32,6 +33,8 @@ namespace {
 
 Value resolveLocalTensor(Value address)
 {
+    if (isa<ascendc::LocalTensorType>(address.getType()))
+        return address;
     while (Operation* operation = address.getDefiningOp()) {
         if (auto pointer = dyn_cast<emitasc::PtrOffsetOp>(operation)) {
             address = pointer.getBase();
@@ -44,10 +47,19 @@ Value resolveLocalTensor(Value address)
     return {};
 }
 
+SmallVector<OpOperand*> collectUses(Value tensor)
+{
+    if (auto tensorOp = ascendc::getAllocationRoot(tensor))
+        return ascendc::collectAllUses(tensorOp);
+    SmallVector<OpOperand*> uses;
+    llvm::transform(tensor.getUses(), std::back_inserter(uses), [](OpOperand& use) { return &use; });
+    return uses;
+}
+
 bool isUsedAfterGroup(Value tensor, ascvf2::VFGroupOp group, DominanceInfo& dominance)
 {
-    return llvm::any_of(tensor.getUses(), [&](OpOperand& use) {
-        Operation* user = use.getOwner();
+    return llvm::any_of(collectUses(tensor), [&](OpOperand* use) {
+        Operation* user = use->getOwner();
         return !group->isAncestor(user) && ascendc::opPrecedes(group, user, dominance);
     });
 }
@@ -63,7 +75,19 @@ LogicalResult assignGroupTensors(ascvf2::VFGroupOp group)
     DenseSet<Value> readTensors;
     DenseSet<Value> writtenTensors;
     group->walk([&](Operation* operation) {
+        if (operation == group.getOperation())
+            return;
         if (auto load = dyn_cast<ascendc::DataCopyLoadOp>(operation)) {
+            if (Value tensor = resolveLocalTensor(load.getSrc()))
+                readTensors.insert(tensor);
+            return;
+        }
+        if (auto load = dyn_cast<ascendc::LoadUnAlignPreOp>(operation)) {
+            if (Value tensor = resolveLocalTensor(load.getSrc()))
+                readTensors.insert(tensor);
+            return;
+        }
+        if (auto load = dyn_cast<ascendc::LoadUnAlignOp>(operation)) {
             if (Value tensor = resolveLocalTensor(load.getSrc()))
                 readTensors.insert(tensor);
             return;
@@ -71,6 +95,29 @@ LogicalResult assignGroupTensors(ascvf2::VFGroupOp group)
         if (auto store = dyn_cast<ascendc::DataCopyStoreOp>(operation)) {
             if (Value tensor = resolveLocalTensor(store.getDst()))
                 writtenTensors.insert(tensor);
+            return;
+        }
+        if (auto store = dyn_cast<ascendc::StoreUnAlignOp>(operation)) {
+            if (Value tensor = resolveLocalTensor(store.getDst()))
+                writtenTensors.insert(tensor);
+            return;
+        }
+        if (auto store = dyn_cast<ascendc::StoreUnAlignPostOp>(operation)) {
+            if (Value tensor = resolveLocalTensor(store.getDst()))
+                writtenTensors.insert(tensor);
+            return;
+        }
+        if (auto source = dyn_cast<ascendc::OpWithSrc>(operation)) {
+            for (Value address : source.getSrcTensors()) {
+                if (Value tensor = resolveLocalTensor(address))
+                    readTensors.insert(tensor);
+            }
+        }
+        if (auto destination = dyn_cast<ascendc::OpWithDst>(operation)) {
+            for (Value address : destination.getDstTensors()) {
+                if (Value tensor = resolveLocalTensor(address))
+                    writtenTensors.insert(tensor);
+            }
         }
     });
 
@@ -78,7 +125,9 @@ LogicalResult assignGroupTensors(ascvf2::VFGroupOp group)
     SmallVector<Value, 4> inputTensors;
     SmallVector<Value, 4> outputTensors;
     SmallVector<Value, 4> temporaryTensors;
-    for (Value tensor : capturedValues.getArrayRef()) {
+    for (Value tensor : llvm::map_range(capturedValues, resolveLocalTensor)) {
+        if (!tensor)
+            continue;
         if (!isa<ascendc::LocalTensorType>(tensor.getType()))
             continue;
         bool isRead = readTensors.contains(tensor);

@@ -12,6 +12,7 @@ Dialects and operations
 .. toctree::
    :maxdepth: 2
 
+   ascbuf.md
    ascendc.md
    asctile.md
    ascvf.md

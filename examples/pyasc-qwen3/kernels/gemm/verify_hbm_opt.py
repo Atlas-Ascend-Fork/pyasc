@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -24,6 +24,7 @@ from .verify_plan import CORES, schedule
 def _stage_b(b1, w, col, width, ki, k: asc.ConstExpr[int]):
     # Each of the 16 K-fractals contributes 'width' consecutive 32-byte blocks.
     # Stitch at most two disjoint panel slices directly into compact L1 NZ.
+    # DataCopyParams(block_count=16, block_len, src_stride, dst_stride) for a 256-K stripe of panel-256.
     base = col // 256 * 256 * k + ki * 256
     lane = col % 256
     first = 256 - lane
@@ -44,6 +45,8 @@ def verify_kernel(a: asc.GlobalAddress, weight: asc.GlobalAddress, out: asc.Glob
     w.set_global_buffer(weight)
     y.set_global_buffer(out)
     # L1 addresses are bytes, LocalTensor sizes and slices are elements.
+    # A1: [0, 4*m*256) B (2*m*256 bf16); B1: [4*m*256, 4*(m+max_n)*256) B (2*max_n*256 bf16).
+    # A2/B2: 32768 bf16 (64 KiB, two 16384-elem banks); CO1: [0, 4*m*max_n) B fp32.
     a1 = asc.LocalTensor(asc.bfloat16, asc.TPosition.A1, 0, 2 * m * 256)
     b1 = asc.LocalTensor(asc.bfloat16, asc.TPosition.B1, 4 * m * 256, 2 * max_n * 256)
     a2 = asc.LocalTensor(asc.bfloat16, asc.TPosition.A2, 0, 32768)
@@ -65,6 +68,7 @@ def verify_kernel(a: asc.GlobalAddress, weight: asc.GlobalAddress, out: asc.Glob
 
         # Two independent ownership rings. MTE2 can refill L1 once all of
         # its L0 loads have issued. Only Cube can release an L0 operand pair.
+        # TPipe reserves M_MTE1 IDs 0..2; L0 ping-pong slots use 3 and 4.
         asc.set_flag(asc.HardEvent.MTE1_MTE2, 0)
         asc.set_flag(asc.HardEvent.MTE1_MTE2, 1)
         asc.set_flag(asc.HardEvent.M_MTE1, 3)
@@ -75,8 +79,10 @@ def verify_kernel(a: asc.GlobalAddress, weight: asc.GlobalAddress, out: asc.Glob
             bb = b1[bank * max_n * 256:]
             asc.wait_flag(asc.HardEvent.MTE1_MTE2, bank)
             if panel_input:
+                # One contiguous transfer of m * 256 bf16 = m * 16 blocks (32 B each).
                 asc.data_copy(aa, x[stripe * m * 256:], asc.DataCopyParams(1, m * 16, 0, 0))
             else:
+                # Nd2NzParams: nd_num=1, m x 256, src_d_value=k, dst_nz_c0_stride=m, dst_nz_n_stride=1.
                 asc.data_copy(aa, x[stripe * 256:], asc.Nd2NzParams(1, m, 256, 0, k, m, 1, 0))
             _stage_b(bb, w, col, width, stripe * 256, k)
             asc.set_flag(asc.HardEvent.MTE2_MTE1, bank)
@@ -91,8 +97,10 @@ def verify_kernel(a: asc.GlobalAddress, weight: asc.GlobalAddress, out: asc.Glob
                                   asc.LoadData2DParams(0, m * step // 256, 1, 0, 0, False, 0))
                 else:
                     for row in asc.static_range(m // 16):
+                        # NZ L1 -> L0A: step/16 fractals (256 bf16 each) per 16-row band, src_stride=m/16.
                         asc.load_data(a2[offset + row * step * 16:], aa[j * step * m + row * 256:],
                                       asc.LoadData2DParams(0, step // 16, m // 16, 0, 0, False, 0))
+                # Load step*width / 256 contiguous 16x16 fractals into L0B.
                 asc.load_data(b2[offset:], bb[j * step * width:],
                               asc.LoadData2DParams(0, step * width // 256, 1, 0, 0, False, 0))
                 if j == 256 // step - 1:

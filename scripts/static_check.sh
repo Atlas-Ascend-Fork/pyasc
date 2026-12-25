@@ -12,7 +12,7 @@ set -e
 # ============================================================================
 # Global Variables
 # ============================================================================
-SCRIPT_DIR=$(dirname $(readlink -f ${BASH_SOURCE[0]}))
+SCRIPT_DIR="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
 PROJECT_ROOT=$(cd "$SCRIPT_DIR/.." && pwd)
 COMPILE_DB=$(find "./" -name "compile_commands.json" -type f 2>/dev/null | head -n 1)
 BASE_BRANCH="origin/master"

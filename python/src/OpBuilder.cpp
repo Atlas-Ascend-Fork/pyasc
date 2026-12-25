@@ -514,7 +514,9 @@ void bindCreateSignedConstants(py::class_<PyOpBuilder>& clss)
         .def(
             "get_i16",
             [](PyOpBuilder& self, int16_t v) -> Value {
-                return self.create<arith::ConstantOp>(self->getI16IntegerAttr(v));
+                // Builder::getI16IntegerAttr implementation does not pass isSigned argument, although it is necessary
+                auto attr = IntegerAttr::get(self->getI16Type(), APInt(16U, v, /*isSigned*/ true));
+                return self.create<arith::ConstantOp>(attr);
             })
         .def(
             "get_i32",

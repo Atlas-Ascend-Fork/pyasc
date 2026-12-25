@@ -127,7 +127,7 @@ class NPUUtils:
 
 
 model: bool = False
-soc_verison: config.Platform = config.Platform.Ascend910B1
+soc_version: config.Platform = config.Platform.Ascend910B1
 custom_lib_prefix: Optional[str] = None
 device_id: Optional[int] = None
 streams: Dict[int, Optional[ctypes.c_void_p]] = {}
@@ -141,6 +141,6 @@ npu_utils: Optional[NPUUtils] = None
 
 def load_lib() -> None:
     global lib
-    lib = RuntimeInterface(is_model=model, soc=soc_verison)
+    lib = RuntimeInterface(is_model=model, soc=soc_version)
     global npu_utils
-    npu_utils = NPUUtils(is_model=model, soc=soc_verison)
+    npu_utils = NPUUtils(is_model=model, soc=soc_version)

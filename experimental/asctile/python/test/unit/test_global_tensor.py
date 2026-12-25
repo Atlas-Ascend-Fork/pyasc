@@ -13,6 +13,16 @@ import pytest
 
 class TestGlobalTensor:
 
+    def test_repr(self, jit_test, mock_launch):
+
+        @jit_test
+        def kernel(x_ptr: asctile.GlobalAddress):
+            x_gm = asctile.global_tensor(x_ptr, [64, 128])
+            asctile.static_assert(repr(x_gm) == "GlobalTensor(dtype=float32, handle=...)")
+
+        kernel[1](MockTensor(asctile.float32))
+        assert mock_launch.call_count == 1
+
     def test_static_shape(self, jit_test, mock_launch):
 
         @jit_test

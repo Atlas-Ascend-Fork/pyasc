@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -39,6 +39,7 @@ _DENSE_ATTN = {
 def _eager_query(device, stream_id, thread_id, rows):
     # Q spans two launches. Separate host threads may interleave those launches
     # even on one stream. Each thread/stream pair can recycle its own storage.
+    # Qwen3-8B query projection width: 32 Q heads * 128 head_dim = 4096.
     return torch.empty((rows, 4096), dtype=torch.bfloat16, device=device)
 
 
@@ -50,9 +51,11 @@ def prefill_chunk(packed, qw, kw, rope, positions, slots, key, value, block_tabl
         attention = "baseline"
     if attention not in _DENSE_ATTN and attention not in PAGED_ATTN:
         raise ValueError(f"Unknown PYASC_PREFILL_ATTN={attention!r}, expected one of {(*_DENSE_ATTN, *PAGED_ATTN)}")
+    # 64-token Cube tile alignment; 8192 cap keeps uint16 DMA stride (count - 1) * 8 <= 65535.
     aligned = prefix >= 0 and prefix % 64 == 0 and count % 64 == 0 and count <= 8192
     if nz_output and (not aligned or attention != "baseline"):
         raise ValueError("NZ output requires a full, aligned baseline dense chunk")
+    # 5D key is NZ layout [pages, 8, 8, 128, 16]; paged_auto switches v2 -> v3 above 2048 live KV tokens.
     if attention in PAGED_ATTN and key.ndim == 5:
         if attention == "paged_auto":
             # Use the live KV length per request, before batching or tile padding.
@@ -98,6 +101,7 @@ def prefill_chunk(packed, qw, kw, rope, positions, slots, key, value, block_tabl
 def feed_forward(x, gate_up, down, *, nz, packed_input=False, panel_gate=False):
     from kernels.gemm.panel_projection import serving_projection
     rows = x.size(0)
+    # <= 64 uses decode GEMV, 65..127 uses ND prefill GEMM, >= 128 uses packed NZ FFN padded to 16-row fractals.
     if rows < 128 or not nz:
         multiply = decode_matmul if 0 < rows <= 64 else prefill_matmul
         gates = serving_projection(x, gate_up) if panel_gate else multiply(x, gate_up, nz=nz)
@@ -119,6 +123,7 @@ class Qwen3Forward:
         self.weights = weights
         device = weights.embedding.device
         self.table = weights.config.rotary_table(context, device)
+        # NZ page [kv_heads=8, head_dim/16=8, page_size=128, C0=16] vs token-major [page_size, 8, 128].
         layout = (8, 8, 128, 16) if page_size == 128 else (page_size, 8, 128)
         self.caches = [torch.empty((2, pages, *layout), device=device, dtype=torch.bfloat16) for _ in weights.layers]
 
@@ -169,6 +174,7 @@ class Qwen3Forward:
             # Read scheduler metadata once for all layers. Arbitrarily packed
             # positions and non-writing slots continue through paged attention.
             cache = self.caches[0]
+            # Cube prefill requires >= 32 tokens/req; cache.ndim == 6 is NZ [2, pages, 8, 8, 128, 16].
             if min(lengths) >= 32 and (cache.ndim == 6 or cache.shape[2] % 16 == 0):
                 pos, ids, physical = positions.tolist(), owners.tolist(), slots.tolist()
                 start = 0

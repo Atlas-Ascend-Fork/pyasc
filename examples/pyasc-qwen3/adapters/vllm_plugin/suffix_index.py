@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -36,6 +36,7 @@ def _extend(history, min_match, start, best):
 
     # Count additional confirmed tokens before the winning suffix. Short matches
     # only justify a few verifier rows, while a repeating span can use all rows.
+    # Cap lookback extension at 40 tokens (exceeds the 24-token top bucket in spec_policy._survival).
     while best < min(start, 40) and history[start - best - 1] == history[length - best - 1]:
         best += 1
     return start, best
@@ -71,6 +72,7 @@ def _slots(history, end, table, insert):
     best = 0
     start = 0
     for level in range(min(table.shape[0], end)):
+        # 32-bit rolling hash (prime 1000003) + Knuth golden-ratio multiplicative hash prime (2654435761).
         key = (key * 1000003 + int(history[end - level - 1])) & 0xffffffff
         slot = ((key ^ (key >> 16)) * 2654435761) & mask
         while True:
@@ -119,12 +121,14 @@ class SuffixIndex:
     def match(self, history, min_match, max_match, *, appended=None):
         """Return the winning start and match strength before applying any policy limits."""
         length = len(history)
+        # Table stores signed int32 exclusive end indices (<= 0x7fffffff) for suffix depths up to 16.
         if not 1 <= min_match <= max_match <= 16 or length > 0x7fffffff:
             self.table = None
             return match_suffix(history, min_match, max_match)
         first = max(1, self.length)
         if (self.table is None or self.table.shape[0] != max_match or appended is None or appended < 0
                 or self.length + appended != length or length * 2 > self.table.shape[1]):
+            # Power-of-two capacity >= max(32, 2 * length) to keep open-addressing load factor <= 0.5.
             capacity = 1 << max(5, (2 * length - 1).bit_length())
             self.table = np.zeros((max_match, capacity), dtype=np.int32)
             first = 1

@@ -38,3 +38,18 @@ def test_result_accessor_returns_the_cached_object(profiler, accessor):
     assert result is profiler.last_result
     assert result.tasks[0].duration == 3.5
     assert result.run_id == "PROF_20261002"
+
+
+def test_reparsing_a_stored_run_updates_last_result(profiler):
+    write_run(profiler, "PROF_A")
+    write_run(profiler, "PROF_B")
+    first = profiler.store_result("PROF_A")
+    second = profiler.store_result("PROF_B")
+
+    assert profiler.last_result is second
+    refreshed = profiler.store_result("PROF_A")
+
+    assert refreshed is not first
+    assert profiler.last_result is refreshed
+    assert profiler.results["PROF_A"] is refreshed
+    assert profiler.results["PROF_B"] is second

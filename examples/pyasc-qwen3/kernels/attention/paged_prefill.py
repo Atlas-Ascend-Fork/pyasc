@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -31,6 +31,8 @@ def _prepare_paged(q, key, value, blocks, prefix, output, packed_query):
             or blocks.device != q.device or prefix < 0):
         raise ValueError("Expected an integer page table on the query device and a nonnegative prefix")
     batch = blocks.size(0) if blocks.ndim == 2 else 1
+    # NZ KV cache page shape: [num_pages, 8 KV heads, 8 C0-stripes, 128 tokens, 16 BF16] (8 * 16 = 128 head_dim).
+    # Qwen3-8B uses 4:1 GQA: 32 Q heads, 8 KV heads, head_dim=128, and 128-token pages.
     if (not batch or q.ndim != 3 or key.shape[1:] != (8, 8, 128, 16) or not key.size(0) or key.shape != value.shape
             or not q.is_contiguous()
             or any(t.device != q.device or t.dtype != torch.bfloat16 or not t.is_contiguous() for t in (key, value))):

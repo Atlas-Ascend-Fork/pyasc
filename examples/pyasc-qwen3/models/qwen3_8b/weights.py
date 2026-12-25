@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -62,6 +62,7 @@ def load(directory, device="npu", *, nz=True):
             return (pack_nz(data) if nz else data).to(device=device)
 
         layers = []
+        # Qwen3-8B has 36 transformer layers.
         for i in range(36):
             root = f"model.layers.{i}."
             attn = root + "self_attn."

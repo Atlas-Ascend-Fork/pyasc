@@ -328,6 +328,17 @@ def PromoteCVBlock : Pass<"ascendc-promote-cv-block", "ModuleOp"> {
   }];
 }
 
+def ReifyBufferById : Pass<"ascendc-reify-buffer-by-id", "func::FuncOp"> {
+  let summary = "Reify shared buffer identifiers as single local tensor allocations";
+  let constructor = "mlir::ascendc::createReifyBufferByIdPass()";
+  let dependentDialects = ["ascendc::AscendCDialect"];
+  let description = [{
+    Groups `LocalTensorAutoOp` placeholders that carry the same `asctile.buffer` identifier + matching memory position.
+    For groups with multiple placeholders, creates one allocation at the beginning of the function and replaces each
+    placeholder either directly or through a `LocalTensorReinterpretCastOp` sized to its original type.
+  }];
+}
+
 def RefineCubePosition : Pass<"ascendc-refine-cube-position", "func::FuncOp"> {
   let summary = "Refine A1 cube tensor positions to B1 or C1 based on L0 consumer destinations";
   let constructor = "mlir::ascendc::createRefineCubePositionPass()";
@@ -384,54 +395,6 @@ def ReuseTensorAllocation : Pass<"ascendc-reuse-tensor-allocation", "func::FuncO
     to match the downstream AllocateTensor pass.
 
     When reusing: larger tensor wraps smaller via reinterpret_cast, or smaller moved before larger and cast.
-  }];
-}
-
-def ReuseUBAllocation : Pass<"ascendc-reuse-ub-allocation", "func::FuncOp"> {
-  let summary = "Reuse freed UB allocations via reinterpret_cast to reduce memory consumption";
-  let constructor = "mlir::ascendc::createReuseUBAllocationPass()";
-  let options = [
-    Option<"reuseInOut", "reuse-in-out", "bool", "false",
-           "Allow reuse between input/output tensors even in same loop">,
-  ];
-  let dependentDialects = ["ascendc::AscendCDialect"];
-  let description = [{
-    Analyzes tensor lifetimes and reuses freed UB allocations by inserting `LocalTensorReinterpretCastOp`:
-    1. For each block, collects `LocalTensorAutoOp` tensors and their last users
-    2. Sorts tensors by last user position (earlier-freed tensors can be reused first)
-    3. Checks reusability: same block, non-overlapping lifetimes, static shape, VECCALC position
-    4. When reusing: larger tensor wraps smaller via reinterpret_cast, or smaller moved before larger and cast
-
-    Special handling for control flow: tensors used across different regions (if/else, while before/after) can be reused.
-    Input/output tensors in same loop are not reused unless `reuse-in-out=true`.
-
-    Example: two tensors with non-overlapping lifetimes reused:
-    ```mlir
-    // Before: separate allocations for sequential tensors
-    %0 = ascendc.local_tensor_auto veccalc() : <333xi32>
-    ascendc.data_copy_l2 %0, %gm, %c1
-    %1 = ascendc.local_tensor_auto veccalc() : <333xi32>
-    ascendc.data_copy_l2 %1, %gm, %c1
-
-    // After: single allocation with reinterpret_cast
-    %0 = ascendc.local_tensor_auto veccalc() : <333xi32>
-    %1 = ascendc.reinterpret_cast %0 : !ascendc.local_tensor<333xi32> to !ascendc.local_tensor<333xi32>
-    ascendc.data_copy_l2 %0, %gm, %c1
-    ascendc.data_copy_l2 %1, %gm, %c1
-    ```
-
-    Example: tensors in different loops can be reused:
-    ```mlir
-    // Before: output tensor in loop 1, input tensor in loop 2
-    scf.for { %output = ascendc.local_tensor_auto veccalc() output }
-    scf.for { %input = ascendc.local_tensor_auto veccalc() input }
-
-    // After: output reused as input across different loops
-    %output = ascendc.local_tensor_auto veccalc() output
-    %input = ascendc.reinterpret_cast %output
-    scf.for { use %output }
-    scf.for { use %input }
-    ```
   }];
 }
 

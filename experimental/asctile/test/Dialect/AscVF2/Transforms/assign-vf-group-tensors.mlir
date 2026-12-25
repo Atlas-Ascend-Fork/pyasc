@@ -54,3 +54,26 @@ func.func @skip_tensor_without_memory_access(%tensor: !ascendc.local_tensor<8xf3
   }
   return
 }
+
+// CHECK-LABEL: func.func @classify_interface_written_tensor(%arg0: !ascendc.local_tensor<8xf32>) {
+// CHECK: ascvf2.vf_group tmps(%arg0 : !ascendc.local_tensor<8xf32>) {
+func.func @classify_interface_written_tensor(%temporary: !ascendc.local_tensor<8xf32>) {
+  ascvf2.vf_group {
+    %cst = arith.constant 1.500000e+00 : f32
+    %count = arith.constant 8 : i64
+    ascendc.duplicate_l2 %temporary, %cst, %count : !ascendc.local_tensor<8xf32>, f32, i64
+    ascvf2.yield
+  }
+  return
+}
+
+// CHECK-LABEL: func.func @classify_interface_read_tensor(%arg0: !ascendc.local_tensor<1xf32>, %arg1: !ascendc.local_tensor<8xf32>) {
+// CHECK: ascvf2.vf_group ins(%arg0 : !ascendc.local_tensor<1xf32>) tmps(%arg1 : !ascendc.local_tensor<8xf32>) {
+func.func @classify_interface_read_tensor(%scalar: !ascendc.local_tensor<1xf32>, %temporary: !ascendc.local_tensor<8xf32>) {
+  ascvf2.vf_group {
+    %count = arith.constant 8 : i64
+    ascendc.duplicate_l2 %temporary, %scalar, %count : !ascendc.local_tensor<8xf32>, !ascendc.local_tensor<1xf32>, i64
+    ascvf2.yield
+  }
+  return
+}

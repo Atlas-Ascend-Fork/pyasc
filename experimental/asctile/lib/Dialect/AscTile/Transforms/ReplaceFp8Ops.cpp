@@ -14,6 +14,7 @@
 #include "ascir/Dialect/Asc/IR/Asc.h"
 #include "ascir/Dialect/EmitAsc/IR/EmitAsc.h"
 #include "ascir/Dialect/Utils/ConstantOpBuilder.h"
+#include "ascir/Support/MLIRCompat.h"
 
 #include "mlir/Dialect/Func/IR/FuncOps.h"
 #include "mlir/Dialect/MemRef/IR/MemRef.h"
@@ -93,7 +94,7 @@ struct ReplaceFp8OpsPass : public asctile::impl::ReplaceFp8OpsBase<ReplaceFp8Ops
         patterns.insert<
             CommonReplacer<asctile::LoadOp>, CommonReplacer<asctile::StoreOp>, CommonReplacer<asctile::BroadcastOp>,
             CommonReplacer<asctile::TransposeOp>, CommonReplacer<arith::ConstantOp>>(context);
-        if (applyPatternsAndFoldGreedily(funcOp, std::move(patterns)).failed()) {
+        if (ascir::applyPatternsAndFoldGreedily(funcOp, std::move(patterns)).failed()) {
             signalPassFailure();
             return;
         }

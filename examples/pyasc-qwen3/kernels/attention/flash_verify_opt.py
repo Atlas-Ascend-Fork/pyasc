@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -42,6 +42,7 @@ MAX_M = MAX_POSITIONS * 4  # This verifier specializes the 8B target's 4:1 GQA.
 BANK = 8192  # 16 x 512 fast path or 8 x 1024 for baseline rounding
 STATE = 8 + 8 + 128  # FP32, m and l replicated in one vector block apiece
 MAX_TAIL_HEADS = 16  # (8 * live_groups) % 20
+# 32 pages = 4096 tokens/chunk (128 tokens/page); valid: 8/16/32 pages (1024/2048/4096 tokens).
 CHUNK_PAGES = 32
 VALID_CHUNK_PAGES = (8, 16, 32)
 
@@ -64,6 +65,7 @@ def _group_info(info, group, desc, positions, slots, scheduled: asc.ConstExpr[bo
         start = group
         count = group - group + 1
     high = group - group
+    # INT32_MAX (2**31 - 1) sentinel for minimum visible end across the group.
     low = high + 2147483647
     for i in asc.range(0, count):
         end = _visible_end(positions, slots, start + i, scheduled)
@@ -151,9 +153,11 @@ def _state_offset(block, direct, start, count, part, sub_start, splits: asc.Cons
 
 @asc.jit
 def _fetch_page(b1, cache, pages, page_base, page, head, valid, bank):
+    # NZ KV page (8 kv_heads, 8 C1, 128 tokens, 16 C0): 8 * 128 * 16 = 16384 bf16 (32 KiB) per head.
     addr = (pages.get_value(page_base + page) * 8 + head) * 16384
     asc.wait_flag(asc.HardEvent.MTE1_MTE2, bank)
     if valid <= 64:
+        # Copy only live 16-token-aligned blocks (<= half page): 8 C1 stripes x 128 32B blocks/stripe.
         blocks = (valid + 15) // 16 * 16
         asc.data_copy(b1[bank * 16384:], cache[addr:], asc.DataCopyParams(8, blocks, 128 - blocks, 128 - blocks))
     else:
@@ -176,21 +180,26 @@ def _tile(q2, p1, p2, b1, b2, co, cache, pages, stage, partial, page_base, first
         if pv:
             if i >= 2:
                 _fetch_page(b1, cache, pages, page_base, page, head, valid, bank)
+            # 8192 = max 64 x 128 bf16 (16 KiB) per P bank; Nd2NzParams with src_d_value=width.
             asc.data_copy(p1[bank * 8192:], stage[i * 128:], asc.Nd2NzParams(1, rows, 128, 0, width, aligned, 1, 0))
         else:
             _fetch_page(b1, cache, pages, page_base, page, head, valid, bank)
         asc.set_flag(asc.HardEvent.MTE2_MTE1, bank)
         asc.wait_flag(asc.HardEvent.MTE2_MTE1, bank)
+        # 910B4 TPipe reserves M_MTE1 IDs 0..2; use 3 and 4 for the two L0 banks.
         asc.wait_flag(asc.HardEvent.M_MTE1, 3 + bank)
         if pv:
             kf = (valid + 15) // 16
+            # 256 bf16 (16x16) per fractal; src_stride = aligned // 16 M-fractals.
             for mf in asc.range(0, aligned // 16):
                 asc.load_data(p2[bank * 8192 + mf * kf * 256:], p1[bank * 8192 + mf * 256:],
                               asc.LoadData2DParams(0, kf, aligned // 16, 0, 0, False, 0))
+            # Transpose V [128, 128] across 8 K-fractal rows: 256 bf16/fractal, 2048 bf16 (8 fractals)/stripe.
             for stripe in asc.static_range(8):
                 asc.load_data(b2[bank * 16384 + stripe * 2048:], b1[bank * 16384 + stripe * 256:],
                               asc.LoadData2DParams(0, 8, 8, 0, 0, True, 0))
         else:
+            # 64 = 8 x 8 fractals of 16x16 (128x128); if_transpose=False yields Q @ K^T.
             asc.load_data(b2[bank * 16384:], b1[bank * 16384:], asc.LoadData2DParams(0, 64, 1, 0, 0, False, 0))
         asc.set_flag(asc.HardEvent.MTE1_MTE2, bank)
         asc.set_flag(asc.HardEvent.MTE1_M, bank)
@@ -230,7 +239,10 @@ def _cube(q, k, v, table, slots, positions, desc, scores, probs, partial, core, 
     key.set_global_buffer(k)
     value.set_global_buffer(v)
     pages.set_global_buffer(table)
-    # L1 112 KiB, L0A 48 KiB, L0B 64 KiB, L0C 128 KiB. Offsets are bytes.
+    # L1 112 KiB, L0A 48 KiB, L0B 64 KiB, L0C 128 KiB. Offsets are bytes, counts are elements:
+    #   q1: A1 [0..16384), 8192 bf16 (64x128); p1: A1 [16384..49152), 2 x 8192 bf16
+    #   b1: B1 [49152..114688), 2 x 16384 bf16 (128x128); q2/p2 mirror q1/p1 in L0A; b2 mirrors b1 in L0B
+    #   co: CO1 [0..131072), 32768 fp32 = 4 x 8192 fp32 (banks 0/1 QK, banks 2/3 PV)
     q1 = asc.LocalTensor(asc.bfloat16, asc.TPosition.A1, 0, 8192)
     p1 = asc.LocalTensor(asc.bfloat16, asc.TPosition.A1, 16384, 16384)
     b1 = asc.LocalTensor(asc.bfloat16, asc.TPosition.B1, 49152, 32768)
@@ -247,6 +259,7 @@ def _cube(q, k, v, table, slots, positions, desc, scores, probs, partial, core, 
         asc.set_flag(asc.HardEvent.FIX_M, bank)
         asc.set_flag(asc.HardEvent.FIX_M, 2 + bank)
     seq = core - core
+    # info[0..8]: block, part, parts, start, count, low, high, first_page, stop_page.
     info = asc.array(asc.int32, 9)
     offset = core
     schedule_pages = chunk_pages if splits > 1 else 0
@@ -324,6 +337,7 @@ def _mask_suffix(score, valid, width, rows):
     # only the very last column is masked. Repeat over siblings of this token.
     if valid < width:
         if valid % 8 != 0:
+            # 8-bit mask setting lanes [valid % 8 .. 7] in the partial 32B block (8 fp32); -1e30 masks logits.
             bits = 256 - (1 << (valid % 8))
             # Duplicate's mask array is [low, high]. Only low controls FP32.
             asc.duplicate(score[valid // 8 * 8:], -1e30, [bits, 0], rows, 1, width // 8)
@@ -363,6 +377,7 @@ def _online(prob, score, den, high, alpha, reduced, scalars, next_max, factor, p
                                        reduced, scalars, next_max, factor, b - a, width, initial, False, 1, False)
         asc.pipe_barrier(asc.PipeID.PIPE_V)
     if low > left:
+        # broadcasts=2 covers up to 16 rows (2 x 8 BRCB scalars) when tile_pages=4 (chunk_rows=8192//512=16).
         _online_full_chunk(prob, score, den, high, alpha, reduced, scalars, next_max, factor, rows, width, initial,
                            False, 2, False)
 
@@ -373,7 +388,7 @@ def _online_exact(prob, score, den, high, alpha, reduced, scalars, next_max, fac
     # The baseline normalizes short first tiles *before* the BF16 cast and
     # uses reduce_row on partial prefixes. A masked full reduction changes bits.
     # In fixed mode a shorter sibling must not switch a 961..1023 prefix
-    # between the scalar and vector reductions. Classify each token below.
+    # between the scalar and vector reductions. Classify each token below (1024 = 8x128, 960 = 15x64).
     by_token = width == 1024 if fixed else (width == 1024 and low > left + 960)
     if low >= left + width:
         _online_full_chunk(prob, score, den, high, alpha, reduced, scalars, next_max, factor, rows, width, initial,
@@ -419,17 +434,19 @@ def _write_nd(out, raw, acc, den, start, count, head, sub):
     # Every nonempty softmax includes exp(max - max) = 1. Zero rows stay zero.
     asc.maxs(den, den, 1.0, count=rows * 8)
     asc.pipe_barrier(asc.PipeID.PIPE_V)
+    # Broadcast one 8-fp32 den block/row (src1_rep_stride=1) across 16 blocks (128 fp32) in two 64-lane halves.
     for half in asc.static_range(2):
         asc.div(acc[half * 64:], acc[half * 64:], den, 64, rows, asc.BinaryRepeatParams(1, 1, 0, 16, 16, 1))
     asc.pipe_barrier(asc.PipeID.PIPE_V)
     asc.cast(raw, acc, asc.RoundMode.CAST_RINT, count=rows * 128)
     fence(asc.HardEvent.V_MTE3)
-    # An odd token count bisects exactly one token, including q_len=1.
+    # An odd token count bisects exactly one token, including q_len=1 (512 = 4x128 bf16/KV head, 256 = 2x128/AIV).
     if count % 2 != 0:
         middle = ((start + count // 2) * 8 + head) * 512
         asc.data_copy(out[middle + sub * 256:], raw[(1 - sub) * (rows - 2) * 128:], count=256)
     if count >= 2:
         token = start + sub * ((count + 1) // 2)
+        # 32B blocks (16 bf16/block): 32 blocks (512 bf16 = 4 Q heads)/token, dst_stride=224 skips 7 of 8 KV heads.
         asc.data_copy(out[(token * 8 + head) * 512:], raw[sub * (count % 2) * 256:],
                       asc.DataCopyParams(count // 2, 32, 0, 224))
     fence(asc.HardEvent.MTE3_V)
@@ -442,8 +459,11 @@ def _vector(buf, slots, positions, desc, scores, probs, partial, state, out, cor
     sub = asc.get_sub_block_idx().cast(asc.int32)
     cols = tile_pages * 128
     chunk_rows = BANK // cols
-    # UB in FP32 elements: two score banks, two BF16 probability
-    # banks, packed [m, l, acc], incoming PV, alpha[2], reduction scratch.
+    # UB layout (147456 B = 144 KiB = 36864 fp32; BANK=8192, STATE=144):
+    #   fp fp32[0..16384) (64 KiB, 2 score banks), prob bf16[32768..49152) = fp32[16384..24576) (32 KiB, 2 banks),
+    #   high_st [24576..29184) (32*144 = 4608 fp32, packed [m, l, acc]), incoming [29184..33280) (32*128 fp32),
+    #   alpha [33280..33792) (2*32*8 fp32), reduced [33792..34816) (1024 fp32), scalars [34816..34832) (16 fp32),
+    #   next_max [34832..34960) (128 fp32), factor [34960..36864) (1904 fp32; [128..) = 1776 fp32 rscratch).
     fp = buf.get(asc.float32)
     prob = buf.get(asc.bfloat16)[4 * BANK:]
     high_st = fp[3 * BANK:]
@@ -454,6 +474,7 @@ def _vector(buf, slots, positions, desc, scores, probs, partial, state, out, cor
     next_max = scalars[16:]
     factor = next_max[128:]
     raw = incoming.reinterpret_cast(asc.bfloat16)  # after the final PV
+    # Event IDs 3/4 for 2-bank score/prob DMA overlap (disjoint from fence() ID 0).
     for s in asc.static_range(2):
         asc.set_flag(asc.HardEvent.V_MTE2, 3 + s)
         asc.set_flag(asc.HardEvent.MTE3_V, 3 + s)
@@ -479,6 +500,7 @@ def _vector(buf, slots, positions, desc, scores, probs, partial, state, out, cor
             acc = high_st[rows * 16:]
             tiles = (stop - first + tile_pages - 1) // tile_pages
             if tiles == 0:
+                # 136 = 8 (den) + 128 (acc) fp32/row; -1e30 sentinel max for empty splits.
                 asc.duplicate(high_st, -1e30, count=rows * 8)
                 asc.duplicate(den, 0.0, count=rows * 136)
                 asc.pipe_barrier(asc.PipeID.PIPE_V)
@@ -593,6 +615,7 @@ def flash_verify_opt_kernel(
     if asc.ascend_is_aiv():
         pipe = asc.TPipe()
         buf = asc.TBuf(asc.TPosition.VECCALC)
+        # 144 * 1024 = 147456 B (144 KiB = 36864 fp32); partitioned in _vector.
         pipe.init_buffer(buf, 144 * 1024)
         state, out = asc.GlobalTensor(), asc.GlobalTensor()
         state.set_global_buffer(state_addr)
@@ -614,6 +637,9 @@ def merge_verify_kernel(state: asc.GlobalAddress, output: asc.GlobalAddress, des
     direct = live // CUBE_CORES * CUBE_CORES if tail_only else live - live
     pipe = asc.TPipe()
     buf = asc.TBuf(asc.TPosition.VECCALC)
+    # UB layout (139264 B = 136 KiB = 34816 fp32): fp [0..23040) (5*32*144 fp32 = 90 KiB), high [23040..23296)
+    # (32*8 fp32), den [23296..23552) (32*8), acc [23552..27648) (32*128), raw bf16[55296..59392) = byte
+    # [110592..118784) (8 KiB); 20480 B spare tail.
     pipe.init_buffer(buf, 136 * 1024)
     fp = buf.get(asc.float32)
     # 5 * 32 * 144 floats at most. Keep every split local during both reductions.
@@ -621,6 +647,7 @@ def merge_verify_kernel(state: asc.GlobalAddress, output: asc.GlobalAddress, des
     den = fp[23296:]
     acc = fp[23552:]
     raw = buf.get(asc.bfloat16)[55296:]
+    # 40 = 2 * CUBE_CORES AIVs on 910B4; 2 AIV halves per split KV-head block.
     for job in asc.range(asc.get_block_idx(), (live - direct) * 2, 40):
         block = direct + job // 2
         sub = job % 2
@@ -629,6 +656,7 @@ def merge_verify_kernel(state: asc.GlobalAddress, output: asc.GlobalAddress, des
         n = count * 2
         size = n * STATE
         offset = _state_offset(block, direct, start, count, 0, sub * n, splits, tail_only)
+        # 32B blocks (8 fp32/block): src_stride = size // 8 skips the sibling AIV half of each split.
         asc.data_copy(fp, src[offset:], asc.DataCopyParams(splits, size // 8, size // 8, 0))
         fence(asc.HardEvent.MTE2_V)
         asc.adds(high, fp, 0.0, count=n * 8)
@@ -704,12 +732,16 @@ def merge_chunks_kernel(state: asc.GlobalAddress, output: asc.GlobalAddress, des
     live = _live_heads(meta, rows) if grouped else rows * 8
     pipe = asc.TPipe()
     buf = asc.TBuf(asc.TPosition.VECCALC)
+    # UB layout (114688 B = 112 KiB = 28672 fp32): fp [0..23040) (5*32*144 fp32 = 90 KiB, prefix + incoming),
+    # high [23040..23296) (32*8), weight [23296..23552) (32*8), raw bf16[47104..51200) = byte [94208..102400)
+    # (8 KiB); 12288 B spare tail.
     pipe.init_buffer(buf, 112 * 1024)
     fp = buf.get(asc.float32)
     high = fp[23040:]
     weight = fp[23296:]
     raw = buf.get(asc.bfloat16)[47104:]
     info = asc.array(asc.int32, 9)
+    # 40 = 2 * CUBE_CORES AIVs on 910B4; 2 AIV halves per live KV-head block.
     for job in asc.range(asc.get_block_idx(), live * 2, 40):
         block, sub = job // 2, job % 2
         _group_info(info, block // 8, desc, positions, slots, scheduled, grouped)
@@ -720,7 +752,7 @@ def merge_chunks_kernel(state: asc.GlobalAddress, output: asc.GlobalAddress, des
             size = n * STATE
             offset = _state_offset(block, block - block, start, count, 0, sub * n, splits, False)
             # Keep chunk zero in place as the running prefix. Batch the strided
-            # reads of later chunks into the remaining UB, even for 40+ chunks.
+            # reads of later chunks into the remaining UB (23040 // (32*144) - 1 = 4 chunks min), even for 40+ chunks.
             window = 23040 // size - 1
             for begin in asc.range(1, parts, window):
                 take = parts - begin
@@ -729,6 +761,7 @@ def merge_chunks_kernel(state: asc.GlobalAddress, output: asc.GlobalAddress, des
                 if begin == 1:
                     asc.data_copy(fp, src[offset:], asc.DataCopyParams(take + 1, size // 8, size // 8, 0))
                 else:
+                    # 2 * size skips both AIV halves per preceding chunk; src_stride = size // 8 skips sibling half.
                     asc.data_copy(fp[size:], src[offset + begin * 2 * size:],
                                   asc.DataCopyParams(take, size // 8, size // 8, 0))
                 fence(asc.HardEvent.MTE2_V)
@@ -789,6 +822,7 @@ def _shapes(rows, splits, tail_only, tile_pages, chunk_pages):
         raise ValueError("The 8-page exact path requires a single partition")
     elif rows <= 0 or splits not in (1, 2, 4, 5) or (tail_only and splits != 5):
         raise ValueError("Expected a positive bucket and 1/2/4/5 splits (5 for tail-only scheduling)")
+    # 2 ping-pong slots; 128 tokens/page and head_dim; 32 = 8 KV heads x 4 Q heads per row.
     tile = (CUBE_CORES, 2, MAX_M)
     capacity = MAX_TAIL_HEADS * MAX_M if tail_only else rows * 32
     return (*tile, tile_pages * 128), (*tile, 128), (splits, capacity, STATE)
@@ -882,6 +916,7 @@ def flash_verify_opt(query, key, value, block_tables, slots, positions, group_de
         chunk_pages,
         grouped,
     )
+    # 40 = 2 * CUBE_CORES AIVs on 910B4.
     if splits > 1 and chunk_pages:
         merge_chunks_kernel[40, stream](scratch.state, output, group_desc, group_meta, slots, positions, rows, splits,
                                         chunk_pages, scheduled, grouped)

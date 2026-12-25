@@ -113,6 +113,16 @@ class TestReshape:
         with pytest.raises(TypeError, match="input"):
             kernel[1]()
 
+    def test_element_mismatch_message_includes_element_counts(self, jit_test, zero_tile):
+
+        @jit_test
+        def kernel():
+            x = zero_tile([32, 64], asctile.float32)
+            x.reshape(32, 32)
+
+        with pytest.raises(RuntimeError, match="2048 elements.*1024 elements"):
+            kernel[1]()
+
 
 class TestRavel:
 

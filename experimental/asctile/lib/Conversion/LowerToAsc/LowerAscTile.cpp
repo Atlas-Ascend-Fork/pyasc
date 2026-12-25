@@ -83,6 +83,57 @@ struct ConvertTensor : public ConvertOp<asctile::TensorOp> {
     }
 };
 
+struct ConvertArange : ConvertOp<asctile::ArangeOp> {
+    using ConvertOp::ConvertOp;
+    using ConvertOp::createTensorOp;
+
+    LogicalResult matchAndRewrite(asctile::ArangeOp op, ConvertRewriter& rewriter) const override
+    {
+        ascir::ConstantOpBuilder consts(rewriter);
+        auto loc = op.getLoc();
+        auto resultType = op.getType();
+        auto convertedType = typeConverter->convertType(resultType);
+        Type elemType = resultType.getElementType();
+        if (elemType.isInteger(64) && !ascendc::isTargetArchC310(op))
+            return op.emitOpError("int64 arange is only supported on C310");
+        Value start = rewriter.getRemappedValue(op.getStart());
+        Value step = rewriter.getRemappedValue(op.getStep());
+        Value count = consts.i32(calCount(op.getResult()));
+
+        Value zero = rewriter.create<arith::ConstantOp>(loc, rewriter.getZeroAttr(elemType));
+        Value one = rewriter.create<arith::ConstantOp>(loc, rewriter.getOneAttr(elemType));
+        Value isNegative;
+        if (isa<FloatType>(elemType))
+            isNegative = rewriter.create<arith::CmpFOp>(loc, arith::CmpFPredicate::OLT, step, zero);
+        else
+            isNegative = rewriter.create<arith::CmpIOp>(loc, arith::CmpIPredicate::slt, step, zero);
+
+        auto ifOp = rewriter.create<scf::IfOp>(loc, convertedType, isNegative, /*withElseRegion=*/true);
+        {
+            // Workaround for diffValue < 0 since it is not supported natively.
+            ConvertRewriter::InsertionGuard guard(rewriter);
+            rewriter.setInsertionPointToStart(ifOp.thenBlock());
+            auto tensorType = cast<ascendc::LocalTensorType>(convertedType);
+            Value iota = createTensorOp(rewriter, loc, tensorType.getShape(), elemType);
+            rewriter.create<ascendc::ArangeOp>(loc, iota, zero, one, count);
+            Value scaled = createTensorOp(rewriter, loc, tensorType.getShape(), elemType);
+            rewriter.create<ascendc::MulsL2Op>(loc, scaled, iota, step, consts.i64(calCount(scaled)));
+            Value dst = createTensorOp(rewriter, loc, tensorType.getShape(), elemType);
+            rewriter.create<ascendc::AddsL2Op>(loc, dst, scaled, start, consts.i64(calCount(dst)));
+            rewriter.create<scf::YieldOp>(loc, dst);
+        }
+        {
+            ConvertRewriter::InsertionGuard guard(rewriter);
+            rewriter.setInsertionPointToStart(ifOp.elseBlock());
+            Value dst = createTensorOp(rewriter, loc, convertedType);
+            rewriter.create<ascendc::ArangeOp>(loc, dst, start, step, count);
+            rewriter.create<scf::YieldOp>(loc, dst);
+        }
+        rewriter.replaceOp(op, ifOp.getResult(0));
+        return success();
+    }
+};
+
 struct ConvertAccumulator : ConvertOp<asctile::AccumulatorOp> {
     using ConvertOp::ConvertOp;
     using ConvertOp::createTensorOp;
@@ -767,9 +818,9 @@ struct LowerAscTilePass : public asclower::impl::LowerAscTileBase<LowerAscTilePa
         ConversionTarget target(*context);
         target.addIllegalOp<
             //
-            asctile::TensorOp, asctile::AccumulatorOp, asctile::SoftmaxOp, asctile::ReshapeOp, asctile::BroadcastOp,
-            asctile::ReduceOp, asctile::InlineVFOp, asctile::CubeGroupOp, asctile::VectorGroupOp, asctile::PowerOp,
-            asctile::AssertOp, asctile::DumpTensorOp, asctile::InlineOp
+            asctile::TensorOp, asctile::AccumulatorOp, asctile::ArangeOp, asctile::SoftmaxOp, asctile::ReshapeOp,
+            asctile::BroadcastOp, asctile::ReduceOp, asctile::InlineVFOp, asctile::CubeGroupOp, asctile::VectorGroupOp,
+            asctile::PowerOp, asctile::AssertOp, asctile::DumpTensorOp, asctile::InlineOp
             //
             >();
         target.addLegalDialect<
@@ -779,8 +830,9 @@ struct LowerAscTilePass : public asclower::impl::LowerAscTileBase<LowerAscTilePa
         RewritePatternSet patterns(context);
         patterns.insert<
             //
-            ConvertTensor, ConvertAccumulator, ConvertReshape, ConvertBroadcast, ConvertSoftmax, ConvertRmsNorm,
-            ConvertLayerNorm, ConvertReduce, ConvertInlineVF, ConvertCVGroup<asctile::CubeGroupOp, ascendc::IfAICOp>,
+            ConvertTensor, ConvertAccumulator, ConvertArange, ConvertReshape, ConvertBroadcast, ConvertSoftmax,
+            ConvertRmsNorm, ConvertLayerNorm, ConvertReduce, ConvertInlineVF,
+            ConvertCVGroup<asctile::CubeGroupOp, ascendc::IfAICOp>,
             ConvertCVGroup<asctile::VectorGroupOp, ascendc::IfAIVOp>, ConvertPower, ConvertAssert, ConvertDumpTensor,
             ConvertInline
             //

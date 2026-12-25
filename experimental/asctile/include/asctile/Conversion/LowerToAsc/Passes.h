@@ -36,7 +36,6 @@ std::unique_ptr<Pass> createRedressI1TensorPass();
 
 } // namespace asclower
 
-/// Generate the code for registering conversion passes.
 #define GEN_PASS_REGISTRATION
 #include "asctile/Conversion/LowerToAsc/Passes.h.inc"
 

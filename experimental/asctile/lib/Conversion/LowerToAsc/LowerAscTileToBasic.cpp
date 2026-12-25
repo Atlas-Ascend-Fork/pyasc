@@ -11,6 +11,7 @@
 #include "asctile/Conversion/LowerToAsc/Passes.h"
 #include "asctile/Dialect/AscTile/IR/AscTile.h"
 #include "asctile/Dialect/AscTile/Utils/Attributes.h"
+#include "asctile/Dialect/AscTile/Utils/RoundMode.h"
 
 #include "ascir/Dialect/Asc/IR/Asc.h"
 #include "ascir/Dialect/Asc/Utils/Constants.h"
@@ -56,6 +57,21 @@ ascendc::CMPMODE getCmpMode(asctile::CompareMode mode)
     llvm_unreachable("unexpected cmpmode");
 }
 
+Value castTensorToMxType(ConvertRewriter& rewriter, Location loc, Value value)
+{
+    auto type = cast<ascendc::LocalTensorType>(value.getType());
+    Type mxType;
+    if (isa<Float8E5M2Type>(type.getElementType()))
+        mxType = rewriter.getType<ascendc::MxFloat8E5M2Type>();
+    else if (isa<Float8E4M3FNType>(type.getElementType()))
+        mxType = rewriter.getType<ascendc::MxFloat8E4M3Type>();
+    else
+        llvm_unreachable("Unsupported float8 type");
+
+    auto targetType = type.cloneWith(std::nullopt, mxType);
+    return rewriter.create<ascendc::LocalTensorReinterpretCastOp>(loc, targetType, value);
+}
+
 struct ConvertRelu : ConvertOp<asctile::ReluOp> {
     using ConvertOp::ConvertOp;
     using ConvertOp::createTensorOp;
@@ -76,91 +92,6 @@ struct ConvertCast : ConvertOp<asctile::CastOp> {
     using ConvertOp::ConvertOp;
     using ConvertOp::createTensorOp;
 
-    static FailureOr<ascendc::RoundMode> inferRoundMode(Type srcType, Type dstType)
-    {
-        bool srcIsInt = isa<IntegerType>(srcType);
-        bool dstIsFloat = isa<FloatType>(dstType);
-        bool srcIsFloat = isa<FloatType>(srcType);
-        bool dstIsInt = isa<IntegerType>(dstType);
-        if (srcIsInt && dstIsFloat) {
-            unsigned srcWidth = cast<IntegerType>(srcType).getWidth();
-            unsigned dstWidth = cast<FloatType>(dstType).getWidth();
-            if ((srcWidth == 8 && dstWidth == 16) || (srcWidth == 16 && dstWidth == 32)) {
-                return ascendc::RoundMode::CAST_NONE;
-            }
-            return ascendc::RoundMode::CAST_TRUNC;
-        }
-        if (srcIsFloat && dstIsInt)
-            return ascendc::RoundMode::CAST_TRUNC;
-        if (srcIsFloat && dstIsFloat) {
-            unsigned srcWidth = cast<FloatType>(srcType).getWidth();
-            unsigned dstWidth = cast<FloatType>(dstType).getWidth();
-            if (srcWidth > dstWidth)
-                return ascendc::RoundMode::CAST_RINT;
-            if (srcWidth == 16 && dstWidth == 16 && srcType != dstType)
-                return ascendc::RoundMode::CAST_RINT;
-            if (srcWidth == 32 && dstWidth == 8)
-                return ascendc::RoundMode::CAST_RINT;
-            return ascendc::RoundMode::CAST_NONE;
-        }
-        return ascendc::RoundMode::CAST_NONE;
-    }
-
-    static bool isRoundModeSupported(asctile::RoundMode mode, Type srcType, Type dstType)
-    {
-        if (mode == asctile::RoundMode::Default)
-            return true;
-        bool srcIsInt = isa<IntegerType>(srcType);
-        bool srcIsFloat = isa<FloatType>(srcType);
-        bool dstIsInt = isa<IntegerType>(dstType);
-        bool dstIsFloat = isa<FloatType>(dstType);
-        if (srcIsInt && dstIsInt)
-            return mode == asctile::RoundMode::NoRound;
-        if (srcIsFloat && dstIsFloat) {
-            if (isa<Float32Type>(srcType) && isa<Float16Type>(dstType))
-                return true;
-            if (isa<Float16Type>(srcType) && isa<Float32Type>(dstType))
-                return mode == asctile::RoundMode::NoRound;
-            if (isa<BFloat16Type>(srcType) && isa<Float32Type>(dstType))
-                return mode == asctile::RoundMode::NoRound;
-            if (isa<Float32Type>(srcType) && isa<Float32Type>(dstType))
-                return mode != asctile::RoundMode::Odd && mode != asctile::RoundMode::NoRound;
-            if (isa<Float32Type>(srcType) && isa<Float8E4M3FNType, Float8E5M2Type>(dstType))
-                return mode == asctile::RoundMode::Rint;
-            if (isa<Float8E4M3FNType, Float8E5M2Type>(srcType) && isa<Float32Type>(dstType))
-                return mode == asctile::RoundMode::NoRound;
-            return mode != asctile::RoundMode::Odd && mode != asctile::RoundMode::NoRound;
-        }
-        if (srcIsFloat && dstIsInt) {
-            unsigned dstWidth = cast<IntegerType>(dstType).getWidth();
-            if (isa<Float32Type>(srcType) && (dstWidth == 16 || dstWidth == 32 || dstWidth == 64))
-                return mode != asctile::RoundMode::Odd && mode != asctile::RoundMode::NoRound;
-            if (isa<Float16Type>(srcType) && (dstWidth == 8 || dstWidth == 16 || dstWidth == 32))
-                return mode != asctile::RoundMode::Odd && mode != asctile::RoundMode::NoRound;
-            if (isa<BFloat16Type>(srcType) && dstWidth == 32)
-                return mode != asctile::RoundMode::Odd && mode != asctile::RoundMode::NoRound;
-            return false;
-        }
-        if (srcIsInt && dstIsFloat) {
-            unsigned srcWidth = cast<IntegerType>(srcType).getWidth();
-            if (isa<Float16Type>(dstType) && srcWidth == 8)
-                return mode == asctile::RoundMode::NoRound;
-            if (isa<Float32Type>(dstType) && srcWidth == 16)
-                return mode == asctile::RoundMode::NoRound;
-            if (isa<Float16Type>(dstType) && (srcWidth == 16 || srcWidth == 32))
-                return mode != asctile::RoundMode::Odd && mode != asctile::RoundMode::NoRound;
-            if (isa<Float32Type>(dstType) && (srcWidth == 32 || srcWidth == 64))
-                return mode != asctile::RoundMode::Odd && mode != asctile::RoundMode::NoRound;
-            return false;
-        }
-        return false;
-    }
-
-    static ascendc::RoundMode convertRoundMode(asctile::RoundMode mode)
-    {
-        return static_cast<ascendc::RoundMode>(static_cast<uint32_t>(mode));
-    }
-
     LogicalResult matchAndRewrite(asctile::CastOp op, ConvertRewriter& rewriter) const override
     {
         Location loc = op.getLoc();
@@ -172,13 +103,13 @@ struct ConvertCast : ConvertOp<asctile::CastOp> {
         ascendc::RoundMode roundMode;
         auto roundModeOpt = op.getRoundMode();
         if (roundModeOpt == asctile::RoundMode::Default) {
-            roundMode = *inferRoundMode(srcType, dstType);
+            roundMode = *asctile::inferCastRoundMode(srcType, dstType);
         } else {
-            if (!isRoundModeSupported(roundModeOpt, srcType, dstType)) {
+            if (!asctile::isCastRoundModeSupported(roundModeOpt, srcType, dstType)) {
                 return op.emitError() << "round_mode " << asctile::stringifyRoundMode(roundModeOpt)
                                       << " is not supported for cast from " << srcType << " to " << dstType;
             }
-            roundMode = convertRoundMode(roundModeOpt);
+            roundMode = asctile::convertRoundMode(roundModeOpt);
         }
         rewriter.create<ascendc::CastL2Op>(loc, dst, src, roundMode, consts.i64(calCount(dst)));
         rewriter.replaceOp(op, dst);
@@ -209,6 +140,13 @@ struct ConvertMatmul : ConvertOp<asctile::MatmulOp> {
                                   .addField("m", consts.i32(matrixATensorShape[0]))
                                   .addField("n", consts.i32(matrixBTensorShape[1]))
                                   .addField("k", consts.i32(matrixBTensorShape[0]));
+        if (op->hasAttrOfType<UnitAttr>(asctile::attr::mmadScale)) {
+            matrixA = castTensorToMxType(rewriter, op.getLoc(), matrixA);
+            matrixB = castTensorToMxType(rewriter, op.getLoc(), matrixB);
+            if (matrixBTensorShape[0] % ascendc::scaleMxAlign != 0) {
+                return op.emitError("Scaled matmul required K be multiple 64");
+            }
+        }
         if (auto bias = op.getBias()) {
             initMmadParams.addField("cmatrixInitVal", consts.i1(false)).addField("cmatrixSource", consts.i1(true));
             Value mmadParams = initMmadParams.create(rewriter, loc);
@@ -332,6 +270,13 @@ struct ConvertMatmulAcc : ConvertOp<asctile::MatmulAccOp> {
         if (op.getHf32()) {
             rewriter.create<ascendc::SetHF32ModeOp>(loc, consts.i1(true));
             rewriter.create<ascendc::SetHF32TransModeOp>(loc, consts.i1(true));
+        }
+        if (op->hasAttrOfType<UnitAttr>(asctile::attr::mmadScale)) {
+            matrixA = castTensorToMxType(rewriter, op.getLoc(), matrixA);
+            matrixB = castTensorToMxType(rewriter, op.getLoc(), matrixB);
+            if (matrixBTensorShape[0] % ascendc::scaleMxAlign != 0) {
+                return op.emitError("Scaled matmul required K be multiple 64");
+            }
         }
         auto params = emitasc::InitStructBuilder(rewriter.getType<ascendc::MmadParamsType>())
                           .addField("m", consts.i32(matrixATensorShape[0]))
@@ -532,7 +477,8 @@ struct LowerAscTileToBasicPass : public asclower::impl::LowerAscTileToBasicBase<
             //
             asctile::LeakyReluOp, asctile::ReluOp, asctile::CastOp, asctile::MatmulOp, asctile::AddSOp, asctile::SubSOp,
             asctile::MulSOp, asctile::DivSOp, asctile::MinSOp, asctile::MaxSOp, asctile::ShLSOp, asctile::ShRSOp,
-            asctile::CmpSOp, asctile::ReduceAs1dOp, asctile::MatmulAccOp, asctile::TransposeOp
+            asctile::CmpSOp, asctile::ReduceAs1dOp, asctile::MatmulAccOp, asctile::TransposeOp, asctile::FusedAbsSubOp,
+            asctile::FusedExpSubOp
             //
             >();
         target.addLegalDialect<ascendc::AscendCDialect, arith::ArithDialect, emitasc::EmitAscDialect>();
@@ -546,7 +492,9 @@ struct LowerAscTileToBasicPass : public asclower::impl::LowerAscTileToBasicBase<
             ConvertToL2<asctile::MulSOp, ascendc::MulsL2Op>, ConvertToL2<asctile::LeakyReluOp, ascendc::LeakyReluL2Op>,
             ConvertVecScalarToL2<asctile::DivSOp, ascendc::DivsL2Op, ascendc::DivL2Op>,
             ConvertToL2<asctile::MinSOp, ascendc::MinsL2Op>, ConvertToL2<asctile::MaxSOp, ascendc::MaxsL2Op>,
-            ConvertToL2<asctile::ShLSOp, ascendc::ShiftLeftL2Op>, ConvertToL2<asctile::ShRSOp, ascendc::ShiftRightL2Op>
+            ConvertToL2<asctile::ShLSOp, ascendc::ShiftLeftL2Op>, ConvertToL2<asctile::ShRSOp, ascendc::ShiftRightL2Op>,
+            ConvertToL2<asctile::FusedAbsSubOp, ascendc::FusedAbsSubL2Op>,
+            ConvertToL2<asctile::FusedExpSubOp, ascendc::FusedExpSubL2Op>
             //
             >(converter, context);
         if (applyPartialConversion(funcOp, target, std::move(patterns)).failed())

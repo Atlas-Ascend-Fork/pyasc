@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -70,6 +70,7 @@ class WholePromptScheduler(AsyncScheduler):
         for request in self.running:
             if request.num_computed_tokens < request.num_prompt_tokens:
                 return budget
+            # Account for the 2-deep async pipeline: skip requests whose in-flight placeholder reaches max_tokens.
             if (request.num_output_placeholders and request.num_computed_tokens + 2 - request.num_output_placeholders
                     >= request.num_prompt_tokens + request.max_tokens):
                 continue
@@ -85,6 +86,7 @@ class WholePromptScheduler(AsyncScheduler):
             if first_prompt and self._balanced:
                 # A decode-only step spaces completions in small batches.
                 # At high concurrency the extra steps delay the initial burst.
+                # Small-batch cutoff = 8 requests; soft packing cap below = max(1024, count) tokens.
                 if self._admitted and used and len(self.running) + len(self.waiting) <= 8:
                     return used
                 # Reserve decode rows separately. Never split a fitting head

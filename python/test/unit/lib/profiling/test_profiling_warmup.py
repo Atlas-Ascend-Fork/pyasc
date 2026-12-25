@@ -19,6 +19,14 @@ def tasks():
     ]
 
 
+@pytest.mark.parametrize("invalid", [float("nan"), float("inf"), -1.])
+def test_invalid_measured_duration(invalid):
+    records = [ProfilingTask(0, "kernel", "AI_CORE", invalid), *tasks()]
+    with pytest.raises(ValueError, match="duration"):
+        task_time_median(records)
+    assert task_time_median(records, skip=1) == 3.
+
+
 @pytest.mark.parametrize("skip", [3, 4])
 def test_all_samples_are_warmup(skip):
     with pytest.raises(RuntimeError, match="no timings"):

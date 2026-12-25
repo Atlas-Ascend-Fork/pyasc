@@ -66,14 +66,10 @@ struct ShrinkVFSignaturePass : public ascvf2::impl::ShrinkVFSignatureBase<Shrink
                 if (mapping)
                     erasedResults.reset(index);
             }
-#if LLVM_VERSION_MAJOR >= 22
             if (function.eraseResults(erasedResults).failed()) {
                 signalPassFailure();
                 return;
             }
-#else
-            function.eraseResults(erasedResults);
-#endif
 
             SmallVector<func::ReturnOp, 4> returns;
             function.walk([&](func::ReturnOp returnOp) { returns.push_back(returnOp); });

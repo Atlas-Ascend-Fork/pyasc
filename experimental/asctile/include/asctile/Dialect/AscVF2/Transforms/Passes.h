@@ -21,13 +21,17 @@ namespace ascvf2 {
 
 std::unique_ptr<Pass> createAssignVFGroupTensorsPass();
 std::unique_ptr<Pass> createBufferizeLoopResultPass();
+std::unique_ptr<Pass> createDispatchVFFusionPass();
 std::unique_ptr<Pass> createDropDeadWritePass();
+std::unique_ptr<Pass> createEraseBarrierPass();
 std::unique_ptr<Pass> createExpandSimpleMaskRegPass();
 std::unique_ptr<Pass> createFuseVFLoopsPass();
 std::unique_ptr<Pass> createHoistRegTensorPass();
+std::unique_ptr<Pass> createHoistTransferReadPass();
 std::unique_ptr<Pass> createInsertVFSyncPass();
 std::unique_ptr<Pass> createLegalizeVFGroupPass();
 std::unique_ptr<Pass> createLowerToRegPass();
+std::unique_ptr<Pass> createMarkTransferAlignmentPass();
 std::unique_ptr<Pass> createMergeIntoTransferPass();
 std::unique_ptr<Pass> createOutlineVFGroupPass();
 std::unique_ptr<Pass> createPromoteMemToRegPass();

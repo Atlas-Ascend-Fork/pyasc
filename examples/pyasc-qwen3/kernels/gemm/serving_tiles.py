@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -77,6 +77,7 @@ def projection(x, weight, *, packed_input=False, packed_output=False, one_row_pa
         return x.new_empty((0, outputs))
     if (packed_input or packed_output) and rows % 16:
         raise ValueError("NZ activations require a multiple of 16 rows")
+    # Qwen3-8B lm_head (151936x4096): lm_head_opt handles >= 64 rows.
     if p6.HEAD and rows >= 64 and (outputs, inputs) == (151936, 4096) and not (packed_input or packed_output):
         from .lm_head_opt import lm_head_opt
 
@@ -95,9 +96,11 @@ def projection(x, weight, *, packed_input=False, packed_output=False, one_row_pa
         return kernel(x, weight, input_layout="nz", packed_output=packed_output)
     if (outputs, inputs) == (4096, 4096) and uses_direct_prefill(rows) and not (packed_input or packed_output):
         return o_prefill(x, weight)
+    # Small-batch decode (<= 32 rows): narrow plan for <= 4 rows, batched for 5..32.
     if rows <= 32 and not (packed_input or packed_output):
         kernel, width, step = narrow if one_row_partitions or rows <= 4 else batched
         if panel and kernel == "nz_decode":
+            # MLP down (K=12288) keeps 4-way split-K partials for < 8 rows; else 256x64 (32 KiB L0B).
             if inputs == 12288 and rows < 8:
                 from .decode_gemv import panel_down_partitions
                 return panel_down_partitions(x, weight)
@@ -106,6 +109,7 @@ def projection(x, weight, *, packed_input=False, packed_output=False, one_row_pa
             # The O and down shapes select small_nz_matmul for all 1..32 rows.
             return decode_matmul(x, weight, nz=True)
         return direct(x.contiguous(), weight, outputs, width, step, bool(panel), panel)
+    # Opt-in K128 FFN subtile path for 16-aligned rows in [1552, 4640] (gate+up and down).
     if FFN_L0_SUBTILE_PIPE and 1552 <= rows <= 4640 and rows % 16 == 0:
         if (outputs, inputs) in ((24576, 4096), (4096, 12288)):
             from .ffn_subtile import subtile_projection
@@ -115,6 +119,7 @@ def projection(x, weight, *, packed_input=False, packed_output=False, one_row_pa
             return subtile_projection(activation, weight, gate=gate, packed_input=packed_input,
                                       packed_output=packed_output)
     if rows >= 128 and rows % 16 == 0:
+        # Map row count to the 1024 (<= 1536) or 4096 (> 1536) MACRO_RULES bucket.
         shape = outputs, inputs, 1024 if rows <= 1536 else 4096
         rule = MACRO_RULES.get(shape)
         if rule is not None:
@@ -124,6 +129,7 @@ def projection(x, weight, *, packed_input=False, packed_output=False, one_row_pa
     tm, width, step = prefill
     if 32 < rows <= 128:
         tm = min(tm, (rows + 15) // 16 * 16)
+    # 65535 is the uint16 grid block limit; split M on whole tm tiles when exceeded.
     row_limit = 65535 // (outputs // width) * tm
     if rows > row_limit:
         if packed_input or packed_output:

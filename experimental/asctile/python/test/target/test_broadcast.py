@@ -15,7 +15,7 @@ import torch
 from .helpers import parametrize_is_static
 
 
-@asctile.jit(reuse_alloc=1)
+@asctile.jit(reuse_alloc=True)
 def broadcast_scalar(input_ptr: asctile.GlobalAddress, output_ptr: asctile.GlobalAddress, input_length, output_num_rows,
                      output_num_cols, tile_shape: asctile.ConstExpr, unroll_factor: asctile.ConstExpr,
                      l2_cache: asctile.ConstExpr):
@@ -33,7 +33,7 @@ def broadcast_scalar(input_ptr: asctile.GlobalAddress, output_ptr: asctile.Globa
         asctile.copy_out(res, out_gm, [0, start_offset + i * tile_shape[1]])
 
 
-@asctile.jit(reuse_alloc=1)
+@asctile.jit(reuse_alloc=True)
 def broadcast_first_dim(input_ptr: asctile.GlobalAddress, output_ptr: asctile.GlobalAddress, input_length,
                         output_num_rows, output_num_cols, tile_shape: asctile.ConstExpr,
                         unroll_factor: asctile.ConstExpr, l2_cache: asctile.ConstExpr):
@@ -55,7 +55,7 @@ def broadcast_first_dim(input_ptr: asctile.GlobalAddress, output_ptr: asctile.Gl
             asctile.copy_out(res, out_gm, [start_offset + i * tile_shape[0], col_start_offset])
 
 
-@asctile.jit(reuse_alloc=1)
+@asctile.jit(reuse_alloc=True)
 def broadcast_last_dim(input_ptr: asctile.GlobalAddress, output_ptr: asctile.GlobalAddress, input_length,
                        output_num_rows, output_num_cols, tile_shape: asctile.ConstExpr,
                        unroll_factor: asctile.ConstExpr, l2_cache: asctile.ConstExpr):

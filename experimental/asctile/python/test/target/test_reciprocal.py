@@ -15,7 +15,7 @@ import torch
 from .helpers import parametrize_is_static
 
 
-@asctile.jit(reuse_alloc=2, vf_fusion=True)
+@asctile.jit(reuse_alloc=True, vf_fusion=True)
 def reciprocal(input_ptr: asctile.GlobalAddress, output_ptr: asctile.GlobalAddress, input_length,
                tile_length: asctile.ConstExpr, unroll_factor: asctile.ConstExpr, l2_enable: asctile.ConstExpr):
     x = asctile.global_tensor(input_ptr, [input_length], l2_cache=l2_enable[0])

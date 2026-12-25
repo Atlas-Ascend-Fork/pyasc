@@ -1,4 +1,4 @@
-# Copyright (c) 2026 The PyAsc Contributors.
+# Copyright (c) 2026 AISS Group, Harbin Institute of Technology.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -11,6 +11,7 @@ import asc
 
 @asc.jit
 def reduce_groups(dst, src, mask, repeats, maximum: asc.ConstExpr[bool]):
+    # Strides (1, 1, 8): dst_rep_stride=1 fp32 (4 B), src_blk_stride=1 block (32 B), src_rep_stride=8 blocks (256 B).
     if maximum:
         asc.whole_reduce_max(dst, src, mask, repeats, 1, 1, 8, order=asc.ReduceOrder.ORDER_ONLY_VALUE)
     else:
@@ -27,6 +28,9 @@ def merge_partials(dst, left, right, maximum: asc.ConstExpr[bool]):
 
 @asc.jit
 def reduce_row(dst, src, scratch, count, maximum: asc.ConstExpr[bool]):
+    # 64 fp32 lanes = 1 repeat (256 B). scratch requires >=152 fp32 (608 B):
+    # [0..128) group partials (full <= 128, count <= 8255), plus 32 B-aligned slots [128..136) first 64,
+    # [136..144) remaining 64..full, and [144..152) tail (<64).
     if count <= 64:
         reduce_groups(dst, src, count, 1, maximum)
     else:

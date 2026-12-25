@@ -13,9 +13,13 @@
 #include "asctile/Dialect/AscTile/Utils/Attributes.h"
 
 #include "ascir/Dialect/Asc/Utils/Utils.h"
+#include "ascir/Support/MLIRCompat.h"
 
 #include "mlir/Dialect/Func/IR/FuncOps.h"
+#include "mlir/Dialect/SCF/IR/SCF.h"
 #include "mlir/Transforms/GreedyPatternRewriteDriver.h"
+#include "llvm/ADT/DenseSet.h"
+#include "llvm/ADT/STLExtras.h"
 
 namespace mlir {
 namespace asctile {
@@ -101,6 +105,46 @@ WalkResult markTransposeCopy(asctile::TransposeOp op)
     return WalkResult::advance();
 }
 
+LogicalResult collectTransposeConsumers(Value root, SmallVectorImpl<asctile::CopyOp>& copies)
+{
+    SmallVector<Value> worklist = {root};
+    DenseSet<Value> visited;
+    while (!worklist.empty()) {
+        Value cur = worklist.pop_back_val();
+        if (!visited.insert(cur).second)
+            continue;
+        for (auto& use : cur.getUses()) {
+            Operation* user = use.getOwner();
+            if (auto copyOp = dyn_cast<asctile::CopyOp>(user)) {
+                copies.push_back(copyOp);
+            } else if (auto forOp = dyn_cast<scf::ForOp>(user)) {
+                auto iterArg = forOp.getTiedLoopRegionIterArg(&use);
+                if (!iterArg) {
+                    user->emitError() << "Transpose op on L1 used by scf.for must be an init argument.";
+                    return failure();
+                }
+                worklist.push_back(iterArg);
+            } else if (auto yieldOp = dyn_cast<scf::YieldOp>(user)) {
+                auto forOp = dyn_cast<scf::ForOp>(yieldOp->getParentOp());
+                if (!forOp) {
+                    yieldOp->emitError() << "Transpose op on L1 is yielded outside of a scf.for loop.";
+                    return failure();
+                }
+                unsigned idx = use.getOperandNumber();
+                if (idx >= forOp.getRegionIterArgs().size()) {
+                    yieldOp->emitError() << "Unexpected scf.yield operand for transposed L1 tensor.";
+                    return failure();
+                }
+                worklist.push_back(forOp.getRegionIterArgs()[idx]);
+            } else {
+                user->emitError() << "Transpose op on L1 should be used by copy or loop-carried copies only.";
+                return failure();
+            }
+        }
+    }
+    return success();
+}
+
 WalkResult markTransposeLoad(asctile::TransposeOp op)
 {
     auto tileLoc = op.getType().getLoc();
@@ -121,13 +165,11 @@ WalkResult markTransposeLoad(asctile::TransposeOp op)
         return failWithDiag(
             op, "Transpose should be the only user of load to L1 operation.", loadOp, "load op with many uses");
     }
+    SmallVector<asctile::CopyOp> copies;
+    if (failed(collectTransposeConsumers(op.getResult(), copies)))
+        return WalkResult::interrupt();
     std::optional<TensorLocation> copiesLoc;
-    for (auto* user : op->getUsers()) {
-        auto copyOp = dyn_cast<asctile::CopyOp>(user);
-        if (!copyOp) {
-            return failWithDiag(
-                op, "Transpose op on L1 should be used by copy operations only.", user, "unexpected user op");
-        }
+    for (asctile::CopyOp copyOp : copies) {
         auto copyLoc = copyOp.getType().getLoc();
         if (!isL0Location(copyLoc)) {
             return failWithDiag(
@@ -170,11 +212,13 @@ struct CubeTransposeToLoad : OpRewritePattern<asctile::TransposeOp> {
             oldOp = copyOp;
         } else if (tileLoc == TensorLocation::L1) {
             auto loadOp = op.getOperand().getDefiningOp<asctile::LoadOp>();
-            if (!op->use_empty()) {
-                auto copyOp = cast<asctile::CopyOp>(*op->user_begin());
-                attr = getTransposeAttrName(copyOp.getType().getLoc(), /*isL1=*/true);
-                for (auto* user : op->getUsers())
-                    setUnitAttr(rewriter, user, attr);
+            SmallVector<asctile::CopyOp> copies;
+            if (failed(collectTransposeConsumers(op.getResult(), copies)))
+                return failure();
+            if (!copies.empty()) {
+                attr = getTransposeAttrName(copies.front().getType().getLoc(), /*isL1=*/true);
+                for (asctile::CopyOp copyOp : copies)
+                    setUnitAttr(rewriter, copyOp, attr);
             }
             Type newType = getTransposedType(loadOp.getType());
             newOp = rewriter.create<asctile::LoadOp>(
@@ -203,7 +247,7 @@ struct CubeTransposeToLoadPass : public asctile::impl::CubeTransposeToLoadBase<C
         MLIRContext* context = &getContext();
         RewritePatternSet patterns(context);
         patterns.insert<CubeTransposeToLoad>(context);
-        if (applyPatternsAndFoldGreedily(funcOp, std::move(patterns)).failed()) {
+        if (ascir::applyPatternsAndFoldGreedily(funcOp, std::move(patterns)).failed()) {
             signalPassFailure();
             return;
         }

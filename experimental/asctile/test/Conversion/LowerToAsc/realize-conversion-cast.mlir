@@ -36,3 +36,15 @@ func.func @noop_three_cast(%arg0: !ascendc.local_tensor<32xi32>) -> !ascendc.loc
   %2 = builtin.unrealized_conversion_cast %1 : memref<32xf32, 21> to !ascendc.local_tensor<32xi32>
   return %2 : !ascendc.local_tensor<32xi32>
 }
+
+// CHECK-LABEL: func.func @mixed_four_cast(%arg0: !ascendc.local_tensor<4xui8>) -> !ascendc.local_tensor<4xi8> {
+// CHECK-NEXT:  %0 = ascendc.reinterpret_cast %arg0 : !ascendc.local_tensor<4xui8> to !ascendc.local_tensor<4xi8>
+// CHECK-NEXT:  return %0 : !ascendc.local_tensor<4xi8>
+// CHECK-NEXT:}
+func.func @mixed_four_cast(%arg0: !ascendc.local_tensor<4xui8>) -> !ascendc.local_tensor<4xi8> {
+  %0 = ascendc.reinterpret_cast %arg0 : !ascendc.local_tensor<4xui8> to !ascendc.local_tensor<32xi1>
+  %1 = builtin.unrealized_conversion_cast %0 : !ascendc.local_tensor<32xi1> to tensor<4xi8, #asctile.local<UB>>
+  %2 = builtin.unrealized_conversion_cast %1 : tensor<4xi8, #asctile.local<UB>> to memref<4xi8, #asctile.local<UB>>
+  %3 = builtin.unrealized_conversion_cast %2 : memref<4xi8, #asctile.local<UB>> to !ascendc.local_tensor<4xi8>
+  return %3 : !ascendc.local_tensor<4xi8>
+}

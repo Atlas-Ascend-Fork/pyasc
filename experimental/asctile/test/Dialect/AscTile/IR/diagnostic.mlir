@@ -8,6 +8,30 @@
 
 // RUN: asctile-opt -split-input-file -verify-diagnostics %s
 
+func.func @broadcast_source_rank_higher(%arg0: tensor<2x1xf32, #asctile.local<UB>>) -> tensor<2xf32, #asctile.local<UB>> {
+  // expected-error@below {{operand type is not broadcastable to result type}}
+  %0 = asctile.broadcast %arg0 : tensor<2x1xf32, #asctile.local<UB>> to tensor<2xf32, #asctile.local<UB>>
+  return %0 : tensor<2xf32, #asctile.local<UB>>
+}
+
+// -----
+
+func.func @broadcast_dimension_mismatch(%arg0: tensor<32xf32, #asctile.local<UB>>) -> tensor<32x128xf32, #asctile.local<UB>> {
+  // expected-error@below {{operand type is not broadcastable to result type}}
+  %0 = asctile.broadcast %arg0 : tensor<32xf32, #asctile.local<UB>> to tensor<32x128xf32, #asctile.local<UB>>
+  return %0 : tensor<32x128xf32, #asctile.local<UB>>
+}
+
+// -----
+
+func.func @broadcast_result_dimension_not_maximum(%arg0: tensor<32xf32, #asctile.local<UB>>) -> tensor<1xf32, #asctile.local<UB>> {
+  // expected-error@below {{operand type is not broadcastable to result type}}
+  %0 = asctile.broadcast %arg0 : tensor<32xf32, #asctile.local<UB>> to tensor<1xf32, #asctile.local<UB>>
+  return %0 : tensor<1xf32, #asctile.local<UB>>
+}
+
+// -----
+
 // expected-error@below {{global tensor must have at least one dimension}}
 func.func private @global_tensor_0d(tensor<f32, #asctile.global>)
 
@@ -189,4 +213,37 @@ func.func @cv_strategy_yield_rank_mismatch(%arg0: tensor<32xf32, #asctile.local<
     asctile.yield %arg0 : tensor<32xf32, #asctile.local<UB>>
   }
   return %0 : tensor<1x32xf32, #asctile.local<UB>>
+}
+
+// -----
+
+func.func @arange_rank_not_one(%start: f32, %step: f32) -> tensor<2x4xf32, #asctile.local<UB>> {
+  // expected-error@below {{of ranks 1}}
+  %0 = asctile.arange %start, %step : tensor<2x4xf32, #asctile.local<UB>>
+  return %0 : tensor<2x4xf32, #asctile.local<UB>>
+}
+
+// -----
+
+func.func @arange_invalid_location(%start: f32, %step: f32) -> tensor<4xf32, #asctile.local<L1>> {
+  // expected-error@below {{op result must be in UB}}
+  %0 = asctile.arange %start, %step : tensor<4xf32, #asctile.local<L1>>
+  return %0 : tensor<4xf32, #asctile.local<L1>>
+}
+
+// -----
+
+func.func @arange_unsupported_dtype(%start: i8, %step: i8) -> tensor<4xi8, #asctile.local<UB>> {
+  // expected-error@below {{must be local tensor of 16-bit signless integer or 32-bit signless integer or 64-bit signless integer or 16-bit float or 32-bit float values of ranks 1}}
+  %0 = asctile.arange %start, %step : tensor<4xi8, #asctile.local<UB>>
+  return %0 : tensor<4xi8, #asctile.local<UB>>
+}
+
+// -----
+
+// expected-note@below {{prior use here}}
+func.func @arange_start_step_type_mismatch(%start: f32, %step: i32) -> tensor<4xf32, #asctile.local<UB>> {
+  // expected-error@below {{use of value '%step' expects different type than prior uses: 'f32' vs 'i32'}}
+  %0 = asctile.arange %start, %step : tensor<4xf32, #asctile.local<UB>>
+  return %0 : tensor<4xf32, #asctile.local<UB>>
 }

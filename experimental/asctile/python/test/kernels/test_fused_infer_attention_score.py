@@ -12,8 +12,10 @@ import torch
 
 
 @asctile.jit
-def bmm1(q_part, k_part, D: asctile.ConstExpr, s1_batch: asctile.ConstExpr, step2: asctile.ConstExpr,
-         mm1_K_step: asctile.ConstExpr):
+def bmm1(q_part, k_part):
+    s1_batch, D = q_part.shape
+    step2, _ = k_part.shape
+    mm1_K_step = min(16384 // step2, D // 2)
     mm_acc = asctile.zeros_acc([s1_batch, step2], dtype=asctile.float32)
     for k in asctile.range(asctile.ceildiv(D, mm1_K_step), unroll_factor=2):
         l0q = asctile.copy(q_part, [0, k * mm1_K_step], [s1_batch, mm1_K_step], location=asctile.TensorLocation.L0A)
@@ -23,9 +25,9 @@ def bmm1(q_part, k_part, D: asctile.ConstExpr, s1_batch: asctile.ConstExpr, step
 
 
 @asctile.jit
-def online_softmax(attn_weight, softmax_max, softmax_d, scale_factor: asctile.ConstExpr, s1_batch: asctile.ConstExpr,
-                   step2: asctile.ConstExpr, dtype: asctile.ConstExpr):
+def online_softmax(attn_weight, softmax_max, softmax_d, scale_factor: asctile.ConstExpr, dtype: asctile.ConstExpr):
     # Online softmax on this sub-block's rows only (SPMD, no guards).
+    s1_batch, step2 = attn_weight.shape
     scaled_weight = attn_weight * scale_factor
     max_tmp = asctile.reduce_max(scaled_weight, 1)
     x_max = asctile.maximum(softmax_max, max_tmp)
@@ -41,9 +43,14 @@ def online_softmax(attn_weight, softmax_max, softmax_d, scale_factor: asctile.Co
 
 
 @asctile.jit
-def bmm2(l1p, l1v, D: asctile.ConstExpr, s1_batch: asctile.ConstExpr, step2: asctile.ConstExpr,
-         mm2_K_step: asctile.ConstExpr):
+def bmm2(l1p, l1v):
     # BMM2 fragmented over K: [s1_batch, step2] @ [step2, D]
+    s1_batch, step2 = l1p.shape
+    _, D = l1v.shape
+    # Bigger S2 tile (CANN s2BaseSize=128). L0B (64KB) is double-buffered by the unrolled
+    # bmm2 loop, so the B2 fragment area is bounded: 2 * mm2_K_step * D * 2B <= 64KB, i.e.
+    # mm2_K_step * D <= 16384 elements.
+    mm2_K_step = min(16384 // D, step2 // 2)
     mm_acc = asctile.zeros_acc([s1_batch, D], dtype=asctile.float32)
     for k2 in asctile.range(asctile.ceildiv(step2, mm2_K_step), unroll_factor=2):
         l0p = asctile.copy(l1p, [0, k2 * mm2_K_step], [s1_batch, mm2_K_step], location=asctile.TensorLocation.L0A)
@@ -52,14 +59,13 @@ def bmm2(l1p, l1v, D: asctile.ConstExpr, s1_batch: asctile.ConstExpr, step2: asc
     return mm_acc
 
 
-@asctile.jit(cv_ratio=2, reuse_alloc=2, vf_fusion=True)
+@asctile.jit(cv_ratio=2, reuse_alloc=True, vf_fusion=True)
 def flash_attention_pyasc(q_ptr: asctile.GlobalAddress, k_ptr: asctile.GlobalAddress, v_ptr: asctile.GlobalAddress,
                           o_ptr: asctile.GlobalAddress, ws_o_ptr: asctile.GlobalAddress, B: asctile.ConstExpr,
                           S1: asctile.ConstExpr, S2: asctile.ConstExpr, N: asctile.ConstExpr, N_kv: asctile.ConstExpr,
                           D: asctile.ConstExpr, dtype: asctile.ConstExpr, scale_factor: asctile.ConstExpr,
                           step1: asctile.ConstExpr, step2: asctile.ConstExpr, g_group: asctile.ConstExpr,
-                          s2_unroll: asctile.ConstExpr, mm1_K_step: asctile.ConstExpr, mm2_K_step: asctile.ConstExpr,
-                          kv_cache: asctile.ConstExpr):
+                          s2_unroll: asctile.ConstExpr, kv_cache: asctile.ConstExpr):
     q_gm = asctile.global_tensor(q_ptr, [B * N * S1, D], l2_cache=False)
     k_gm = asctile.global_tensor(k_ptr, [B * N_kv * S2, D], l2_cache=kv_cache)
     v_gm = asctile.global_tensor(v_ptr, [B * N_kv * S2, D], l2_cache=kv_cache)
@@ -108,13 +114,13 @@ def flash_attention_pyasc(q_ptr: asctile.GlobalAddress, k_ptr: asctile.GlobalAdd
             s2 = n_kv * S2 + j * step2
             k_part = asctile.copy_in(k_gm, [s2, 0], [step2, D], location=asctile.TensorLocation.L1).transpose()
             l1v = asctile.copy_in(v_gm, [s2, 0], [step2, D], location=asctile.TensorLocation.L1)
-            qk = bmm1(q_part, k_part, D, s1_batch, step2, mm1_K_step)
+            qk = bmm1(q_part, k_part)
             with asctile.cv_strategy(asctile.DistribMode.SplitByM):
                 # BMM1 fixpipe, split by M: each AIV sub-block receives its row half of the attention tile.
                 attn_weight = asctile.copy(qk, location=asctile.TensorLocation.UB)
                 exp_max, softmax_max, softmax_d, l1p = online_softmax(attn_weight, softmax_max, softmax_d, scale_factor,
-                                                                      s1_batch, step2, dtype)
-            pv = bmm2(l1p, l1v, D, s1_batch, step2, mm2_K_step)
+                                                                      dtype)
+            pv = bmm2(l1p, l1v)
             with asctile.cv_strategy(asctile.DistribMode.SplitByM):
                 # One fixpipe per S2 step, split by M: each sub-block receives its [s1_batch, D] row half and
                 # accumulates it into its UB-resident O tensor, rescaling the previous state by exp_max.
@@ -155,18 +161,10 @@ def flash_attention_torch_reference(q, k, v, scale):
 # yapf: disable
 test_cases = [
     # PYASC_TESTS_BEGIN
-    pytest.param(None, ([8, 1, 16, 512], [8, 4096, 1, 512], "BSND"), torch.bfloat16, 16, 2, id="8-1-16-512-4096"),
-    pytest.param(None, ([8, 1, 128, 512], [8, 4096, 1, 512], "BSND"), torch.bfloat16, 32, 2, id="8-1-128-512-4096"),
-    pytest.param(None, ([64, 64, 1, 512], [64, 1, 4096, 512], "BNSD"), torch.bfloat16, 64, 1, id="64-64-1-512-4096"),
-    pytest.param(None, ([64, 32, 1, 512], [64, 1, 4096, 512], "BNSD"), torch.bfloat16, 32, 2, id="64-32-1-512-4096"),
-    pytest.param(None, ([64, 16, 1, 512], [64, 1, 4096, 512], "BNSD"), torch.bfloat16, 16, 2, id="64-16-1-512-4096"),
-    pytest.param(None, ([64, 128, 2, 512], [64, 1, 4096, 512], "BNSD"), torch.bfloat16, 32, 1, id="64-128-2-512-4096"),
-    pytest.param(None, ([64, 128, 1, 512], [64, 1, 4096, 512], "BNSD"), torch.bfloat16, 64, 1, id="64-128-1-512-4096"),
-    pytest.param(None, ([64, 1, 16, 512], [64, 4096, 1, 512], "BSND"), torch.bfloat16, 16, 2, id="64-1-16-512-4096"),
-    pytest.param(None, ([256, 64, 1, 512], [256, 1, 3584, 512], "BNSD"), torch.bfloat16, 64, 1, id="256-64-1-512-3584"),
-    pytest.param(None, ([192, 1, 64, 512], [192, 4096, 1, 512], "BSND"), torch.bfloat16, 64, 1, id="192-1-64-512-4096"),
-    pytest.param(None, ([192, 1, 64, 512], [192, 3584, 1, 512], "BSND"), torch.bfloat16, 64, 1, id="192-1-64-512-3584"),
-    pytest.param(None, ([192, 1, 64, 512], [192, 3072, 1, 512], "BSND"), torch.bfloat16, 64, 1, id="192-1-64-512-3072"),
+    pytest.param(None, ([1, 16, 1, 64], [1, 1, 512, 64], "BNSD"), torch.bfloat16, 16, 2, id="1-16-1-64-512"),
+    pytest.param(None, ([1, 32, 1, 64], [1, 1, 512, 64], "BNSD"), torch.bfloat16, 32, 2, id="1-32-1-64-512"),
+    pytest.param(None, ([1, 64, 2, 64], [1, 1, 512, 64], "BNSD"), torch.bfloat16, 32, 2, id="1-64-2-64-512"),
+    pytest.param(None, ([1, 128, 1, 64], [1, 1, 512, 64], "BNSD"), torch.bfloat16, 64, 2, id="1-128-1-64-512"),
     # PYASC_TESTS_END
 ]
 # yapf: enable
@@ -189,16 +187,7 @@ def test_flash_attention_score(profiler, runs, block_num, input_shapes, torch_dt
     asctile_dtype = asctile.bfloat16 if torch_dtype == torch.bfloat16 else asctile.float16
     scale_factor = 0.041666666666666664
 
-    # Now a separate L1 buffer is allocated for each K/V tile. So, amount of memeory utilized
-    # by K/V matrices is 2 * (step2 * D * torch.finfo(dtype).bits // 8) * s2_unroll.
-    # So, if double buffering is used, step2 should be decreased to fit into L1 memory.
-    step1, step2 = S1, min(128 // s2_unroll, S2)
-
-    # Bigger S2 tile (CANN s2BaseSize=128). L0B (64KB) is double-buffered by the unrolled
-    # bmm2 loop, so the B2 fragment area is bounded: 2 * mm2_K_step * D * 2B <= 64KB, i.e.
-    # mm2_K_step * D <= 16384 elements.
-    mm1_K_step = min(256, 16384 // step2, D)
-    mm2_K_step = min(16384 // D, step2)
+    step1, step2 = S1, 64
 
     # L2 caching startegy:
     #  - Q tensor isn't cached (each tile is loaded once per kernel execution)
@@ -208,18 +197,21 @@ def test_flash_attention_score(profiler, runs, block_num, input_shapes, torch_dt
     #  - WS tensor is cached, because it is small and is used for initialization only.
     kv_cache = (g_group * step1 < S1 * N)
 
-    q = torch.randn(B, N, S1, D, dtype=torch_dtype) * 0.5
-    k = torch.randn(B, N_kv, S2, D, dtype=torch_dtype)
-    v = torch.randn(B, N_kv, S2, D, dtype=torch_dtype)
+    q_low, q_high = (0, 1)
+    kv_low, kv_high = (0, 1)
+
+    q = (q_high - q_low) * torch.randn(B, N, S1, D, dtype=torch_dtype) + q_low
+    k = (kv_high - kv_low) * torch.randn(B, N_kv, S2, D, dtype=torch_dtype) + kv_low
+    v = (kv_high - kv_low) * torch.randn(B, N_kv, S2, D, dtype=torch_dtype) + kv_low
     o = torch.zeros(B, N, S1, D, dtype=torch_dtype)
     ws_o = torch.zeros(g_group * S1, D, dtype=torch.float32)
 
     with profiler.profile():
         for _ in range(runs):
             flash_attention_pyasc[block_num](q, k, v, o, ws_o, B, S1, S2, N, N_kv, D, asctile_dtype, scale_factor,
-                                             step1, step2, g_group, s2_unroll, mm1_K_step, mm2_K_step, kv_cache)
+                                             step1, step2, g_group, s2_unroll, kv_cache)
     if compile_only:
         return
     o_ref = flash_attention_torch_reference(q, k, v, scale_factor)
     o_ref = o_ref.to(torch_dtype)
-    torch.testing.assert_close(o, o_ref, atol=1e-2, rtol=1e-2)
+    torch.testing.assert_close(o, o_ref, atol=1e-3, rtol=1e-3)

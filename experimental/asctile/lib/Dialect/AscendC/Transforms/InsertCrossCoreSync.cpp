@@ -261,8 +261,11 @@ Operation* getCopyDstRoot(Operation* op)
     return resolveCanonical(dst, op).getDefiningOp();
 }
 
-// A pending before/after-loop sync to be hoisted outside its owning loop.
+// A cross-core flag op hoisted out of a loop or an scf.if, keyed by flag id until
+// emitted. `anchor` is placed before for primes and after for drains/if-sets;
+// `groupOp` only supplies the location and the IfAIC/IfAIV wrapper kind.
 struct HoistedSync {
+    Operation* anchor;
     int32_t flagId;
     bool isAIV;
     ascendc::Pipe pipe;
@@ -270,7 +273,6 @@ struct HoistedSync {
 };
 
 class InsertCrossCoreSync {
-    using HoistedSyncMap = DenseMap<std::pair<scf::ForOp, int>, HoistedSync>;
     using IfSyncMap = DenseMap<std::pair<scf::IfOp, int>, HoistedSync>;
     OpBuilder& builder;
     bool dualSync;
@@ -279,9 +281,15 @@ class InsertCrossCoreSync {
     // Maps a producer's dst root to the flagId already assigned to it, so a
     // second trigger writing the same buffer reuses the flag (ping-pong).
     DenseMap<Operation*, int32_t> dstFlagId;
-    // Hoisted syncs keyed by (owning loop, flagId), emitted after all groups.
-    HoistedSyncMap beforeLoopSync;
-    HoistedSyncMap afterLoopSync;
+    // Innermost loop enclosing every trigger of a dst root (missing when the
+    // triggers live in sibling loop nests). The flag's prime/drain bracket it so
+    // the carry is seeded and drained exactly once; priming or draining inside a
+    // nested loop instead would desync the flag (a per-iteration prime leaks a
+    // token, an inner-loop drain steals the token an outer trigger waits for).
+    DenseMap<Operation*, scf::ForOp> flagCommonLoop;
+    // One prime and one drain per flag, emitted after all groups are processed.
+    DenseMap<int32_t, HoistedSync> beforeLoopSync;
+    DenseMap<int32_t, HoistedSync> afterLoopSync;
     // Producer SetFlag hoisted outside an enclosing scf.if, keyed by (if, flagId).
     // A set emitted inside one branch would hang a consumer that always waits, so
     // the set is moved to after the if where it fires unconditionally. Deduped by
@@ -332,17 +340,40 @@ class InsertCrossCoreSync {
         SmallVector<Operation*> syncOps = collectOps(groupOp, isSyncTriggerOp);
         if (syncOps.empty())
             return;
-        // The immediately enclosing loop owns the in-loop carry syncs, and the
-        // hoisted prime (before) / drain (after) bracket exactly this loop.
+        // The immediately enclosing loop owns the in-loop carry syncs; the
+        // hoisted prime/drain bracket the loop that owns the whole flag (see
+        // flagCommonLoop / processTrigger).
         scf::ForOp loopOp = groupOp->getParentOfType<scf::ForOp>();
         for (auto* op : syncOps)
             processTrigger(op, isAIV, loopOp, groupOp);
     }
 
+    // For every dst root, find the innermost loop enclosing all of its triggers:
+    // the flag's prime/drain bracket that loop. Sibling loop nests leave the root
+    // unmapped and fall back to each trigger's own loop (see processTrigger).
+    // Runs over the groups collected for processing, so a trigger's loop is the
+    // one enclosing the group its syncs attach to.
+    void computeFlagCommonLoops(ArrayRef<Operation*> groupOps)
+    {
+        for (Operation* group : groupOps) {
+            scf::ForOp loop = group->getParentOfType<scf::ForOp>();
+            for (Operation* op : collectOps(group, isSyncTriggerOp)) {
+                Operation* dstRoot = getCopyDstRoot(op);
+                if (!dstRoot)
+                    continue;
+                auto [it, inserted] = flagCommonLoop.try_emplace(dstRoot, loop);
+                // Lift the common loop outwards until it encloses this trigger too.
+                while (it->second && !it->second->isAncestor(group))
+                    it->second = it->second->getParentOfType<scf::ForOp>();
+            }
+        }
+    }
+
     // Process one trigger op. Does nothing if it has no consumers and is not a
     // re-trigger of an existing flag. For a new dst root this allocates a new
-    // flagId and schedules the prime/drain syncs; for a re-trigger it reuses
-    // the existing flagId and emits only the in-loop carry pair.
+    // flagId and schedules the prime; every processed trigger (re)records the
+    // drain, so the last one in program order owns it. For a re-trigger the
+    // existing flagId is reused and the in-loop carry pair is emitted.
     void processTrigger(Operation* op, bool isAIV, scf::ForOp loopOp, Operation* groupOp)
     {
         Operation* dstDefiningOp = getCopyDstRoot(op);
@@ -363,6 +394,12 @@ class InsertCrossCoreSync {
             nextFlagId = (nextFlagId + 1) % maxTensorId;
             dstFlagId[dstDefiningOp] = flagId;
         }
+        // Loop that brackets the whole flag (see computeFlagCommonLoops); fall
+        // back to the trigger's own loop when the triggers are not nested in a
+        // common loop.
+        scf::ForOp owningLoop = flagCommonLoop.lookup(dstDefiningOp);
+        if (!owningLoop)
+            owningLoop = loopOp;
         Block& groupBody = groupOp->getRegion(0).front();
         bool producerDual = dualSync && !isAIV;
         // In-loop carry: wait for the previous stage's Set at the producer start
@@ -374,9 +411,16 @@ class InsertCrossCoreSync {
             builder.setInsertionPointToStart(&groupBody);
             createWaitFlag(builder, op->getLoc(), flagId, producerPipe, producerDual);
         }
-        // After-loop drain (one per new flagId): wait once after the owning loop.
-        if (loopOp && !isSecondTrigger)
-            afterLoopSync.try_emplace({loopOp, flagId}, HoistedSync{flagId, isAIV, producerPipe, groupOp});
+        // After-loop drain: one per flag, after the loop that closes its carry.
+        // The first trigger fixes the producer identity (it pairs with the prime);
+        // later triggers only move the anchor, so the drain ends up after the last
+        // loop the flag is used in.
+        if (owningLoop) {
+            auto [drainIt, inserted] =
+                afterLoopSync.try_emplace(flagId, HoistedSync{owningLoop, flagId, isAIV, producerPipe, groupOp});
+            if (!inserted)
+                drainIt->second.anchor = owningLoop;
+        }
         // Producer SetFlag + consumer-side carry. Emitted for re-triggers too
         // (the producer still signals its write even if this trigger's own
         // consumers were served by the first trigger's syncs).
@@ -389,7 +433,7 @@ class InsertCrossCoreSync {
             // same buffer hoist a single set (the second trigger reuses the
             // flagId and finds the entry already present).
             if (auto ifOp = groupOp->getParentOfType<scf::IfOp>()) {
-                afterIfSync.try_emplace({ifOp, flagId}, HoistedSync{flagId, isAIV, producerPipe, groupOp});
+                afterIfSync.try_emplace({ifOp, flagId}, HoistedSync{ifOp, flagId, isAIV, producerPipe, groupOp});
             } else {
                 builder.setInsertionPoint(groupBody.getTerminator());
                 createSetFlag(builder, op->getLoc(), flagId, producerPipe, producerDual);
@@ -397,29 +441,43 @@ class InsertCrossCoreSync {
             ascendc::Pipe pipe = producerPipe;
             if (!users.empty())
                 pipe = processUsers(users, flagId);
-            // Before-loop prime (one per new flagId): set once before the
-            // owning loop to seed the carry; uses the consumer pipe.
-            if (!isSecondTrigger && loopOp)
-                beforeLoopSync.try_emplace({loopOp, flagId}, HoistedSync{flagId, !isAIV, pipe, groupOp});
+            // Before-loop prime: set once before that loop to seed the carry;
+            // uses the consumer pipe.
+            if (!isSecondTrigger && owningLoop)
+                beforeLoopSync.try_emplace(flagId, HoistedSync{owningLoop, flagId, !isAIV, pipe, groupOp});
         }
     }
 
-    // Emit the hoisted before/after-loop syncs just outside the loop that owns
-    // the carry (`loopOp`): the prime SetFlag fires once before that loop, and
-    // the drain WaitFlag fires once after it. Also emit the producer SetFlags
-    // hoisted outside enclosing scf.if ops (see afterIfSync).
+    // Snapshot a sync map ordered by flag id, so emission does not depend on
+    // DenseMap iteration order.
+    template <typename MapT>
+    SmallVector<HoistedSync> sortedByFlag(MapT& map)
+    {
+        SmallVector<HoistedSync> syncs;
+        for (auto& entry : map)
+            syncs.push_back(entry.second);
+        llvm::sort(syncs, [](const HoistedSync& a, const HoistedSync& b) { return a.flagId < b.flagId; });
+        return syncs;
+    }
+
+    // Emit the hoisted syncs: primes before the loop that brackets the flag,
+    // drains after it, and producer sets after an enclosing scf.if (see
+    // afterIfSync). Inserting after the same op pushes earlier insertions down,
+    // so the after-anchor lists are walked backwards.
     void emitHoistedSyncs()
     {
-        for (auto& [key, sync] : beforeLoopSync) {
-            builder.setInsertionPoint(key.first ? key.first : sync.groupOp);
+        for (HoistedSync& sync : sortedByFlag(beforeLoopSync)) {
+            builder.setInsertionPoint(sync.anchor);
             insertFlagGroup<ascendc::CrossCoreSetFlagOp>(sync.groupOp, sync.isAIV, sync.flagId, sync.pipe);
         }
-        for (auto& [key, sync] : afterIfSync) {
-            builder.setInsertionPointAfter(key.first);
+        SmallVector<HoistedSync> ifSyncs = sortedByFlag(afterIfSync);
+        for (HoistedSync& sync : llvm::reverse(ifSyncs)) {
+            builder.setInsertionPointAfter(sync.anchor);
             insertFlagGroup<ascendc::CrossCoreSetFlagOp>(sync.groupOp, sync.isAIV, sync.flagId, sync.pipe);
         }
-        for (auto& [key, sync] : afterLoopSync) {
-            builder.setInsertionPointAfter(key.first ? key.first : sync.groupOp);
+        SmallVector<HoistedSync> drains = sortedByFlag(afterLoopSync);
+        for (HoistedSync& sync : llvm::reverse(drains)) {
+            builder.setInsertionPointAfter(sync.anchor);
             insertFlagGroup<ascendc::CrossCoreWaitFlagOp>(sync.groupOp, sync.isAIV, sync.flagId, sync.pipe);
         }
     }
@@ -433,6 +491,7 @@ public:
         SmallVector<Operation*> groupOps = collectGroupOps(funcOp);
         if (groupOps.size() < 2)
             return;
+        computeFlagCommonLoops(groupOps);
         for (auto* groupOp : groupOps)
             processGroup(groupOp);
         emitHoistedSyncs();

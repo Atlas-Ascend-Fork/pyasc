@@ -193,18 +193,20 @@ def LowerTensor : Pass<"asclower-tensor", "func::FuncOp"> {
 }
 
 def RealizeConversionCast : Pass<"asclower-realize-conversion-cast", "func::FuncOp"> {
-  let summary = "Convert unrealized conversion casts between tensor types into ascendc reinterpret cast operations";
+  let summary = "Collapse mixed conversion cast chains and realize local tensor casts";
   let constructor = "mlir::asclower::createRealizeConversionCastPass()";
   let dependentDialects = ["ascendc::AscendCDialect"];
   let description = [{
-    Simplifies and materializes `UnrealizedConversionCastOp` chains between tensor types:
-    1. **FoldCastChain**: Eliminates redundant cast chains where source and destination types match
-       (e.g., cast(cast(x → y) → x) → x, or three-level chains)
-    2. **RewriteReinterpretCast**: Converts nested casts between compatible tensor types to
-       `LocalTensorReinterpretCastOp` when memory size is identical
+    Simplifies and materializes conversion artifacts left by dialect conversion:
 
-    Compatible tensors have same total memory size (numElements × bitWidth), enabling type reinterpretation
-    without data movement. This pass cleans up conversion artifacts from the dialect conversion process.
+    1. **FoldCastChain**: Walks through arbitrary chains of `UnrealizedConversionCastOp` and
+       `LocalTensorReinterpretCastOp`. A chain is replaced by one `UnrealizedConversionCastOp` from the original operand
+        to the final result type.
+    2. **RealizeReinterpretCast**: Converts a direct `UnrealizedConversionCastOp` between AscendC local tensor types to
+       `LocalTensorReinterpretCastOp`.
+
+    Treating unrealized and reinterpret casts uniformly removes chains that cross tensor, memref, and local tensor
+    representations while preserving the original conversion endpoints.
   }];
 }
 

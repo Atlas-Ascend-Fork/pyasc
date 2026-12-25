@@ -12,6 +12,7 @@ import csv
 import glob
 import os
 import shutil
+import statistics
 import subprocess
 import time
 from pathlib import Path
@@ -121,16 +122,16 @@ def profile_one(example_dir, out_root, bench_script, ascendc_demo, op_types, bac
         "shape": shape,
         "elements": shape[0] * shape[1] * shape[2],
         "task_avg_us": task_us,
-        "task_min_us": task_us,
-        "task_max_us": task_us,
-        "task_std_us": 0.0,
+        "task_min_us": min(timed),
+        "task_max_us": max(timed),
+        "task_std_us": statistics.pstdev(timed) if len(timed) > 1 else 0.0,
         "block_dim": int(to_float(all_rows[0].get("Block Dim"))),
         "vec_avg_us": max_field(pipe_rows, "aiv_vec_time(us)"),
         "scalar_avg_us": max_field(pipe_rows, "aiv_scalar_time(us)"),
         "mte2_avg_us": max_field(pipe_rows, "aiv_mte2_time(us)"),
         "mte3_avg_us": max_field(pipe_rows, "aiv_mte3_time(us)"),
-        "used_rows": 1,
-        "matched_rows": 1,
+        "used_rows": len(timed),
+        "matched_rows": len(all_rows),
         "source_csv": str(basic_path),
         "pipe_source_csv": str(pipe_path),
     }
@@ -156,8 +157,8 @@ def write_summary(path, rows):
                 f"{(p['task_avg_us'] if p else 0):.6f}",
                 f"{(a['task_avg_us'] if a else 0):.6f}",
                 f"{(t['task_avg_us'] if t else 0):.6f}",
-                f"{((p['task_avg_us'] / a['task_avg_us']) if p and a else 0):.6f}",
-                f"{((p['task_avg_us'] / t['task_avg_us']) if p and t else 0):.6f}",
+                f"{((p['task_avg_us'] / a['task_avg_us']) if p and a and a['task_avg_us'] else 0):.6f}",
+                f"{((p['task_avg_us'] / t['task_avg_us']) if p and t and t['task_avg_us'] else 0):.6f}",
                 p["source_csv"] if p else "N/A",
                 a["source_csv"] if a else "N/A",
                 t["source_csv"] if t else "N/A",
@@ -197,7 +198,7 @@ def main():
     bench_script = example_dir / "bench_swiglu.py"
     op_types = {"pyasc": "swiglu_kernel", "ascendc": "swi_glu_kernel", "torch_npu": "SwiGlu"}
     ascendc_demo = example_dir / "ascendc" / "build" / "demo"
-    out_dir = args.output or (example_dir / "prof_results" / time.strftime("msprof_op_%Y%m%d_%H%M%S"))
+    out_dir = (args.output or (example_dir / "prof_results" / time.strftime("msprof_op_%Y%m%d_%H%M%S"))).resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
 
     rows = []
