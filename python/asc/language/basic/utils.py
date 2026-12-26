@@ -6827,8 +6827,8 @@ def axpy_docstring():
         - 操作数 32 位：mask ∈ [1, 64]
         - 操作数 64 位：mask ∈ [1, 32]
 
-    - repeat_time：重复迭代次数。矢量计算单元，每次读取连续的256Bytes数据进行计算，为完成对输入数据的处理，
-      必须通过多次迭代（repeat）才能完成所有数据的读取与计算。repeat_time表示迭代的次数。
+    - repeat_times：重复迭代次数。矢量计算单元，每次读取连续的256Bytes数据进行计算，为完成对输入数据的处理，
+      必须通过多次迭代（repeat）才能完成所有数据的读取与计算。repeat_times表示迭代的次数。
     - repeat_params：控制操作数地址步长的参数。UnaryRepeatParams类型，包含操作数相邻迭代间相同data_block的地址步长，操作数同一迭代内不同data_block的地址步长等参数。
     """
 
@@ -6850,7 +6850,7 @@ def axpy_docstring():
       .. code-block:: python
 
           params = asc.UnaryRepeatParams(1, 1, 8, 8)
-          asc.axpy(dst, src, 2.0, mask=128, repeat_time=4, repeat_params=params)
+          asc.axpy(dst, src, 2.0, mask=128, repeat_times=4, repeat_params=params)
 
     - tensor高维切分计算样例-mask逐bit模式
 
@@ -6859,7 +6859,7 @@ def axpy_docstring():
           uint64_max = 2**64 - 1
           mask = [uint64_max, uint64_max]
           params = asc.UnaryRepeatParams(1, 1, 8, 8)
-          asc.axpy(dst, src, 2.0, mask=mask, repeat_time=4, repeat_params=params)
+          asc.axpy(dst, src, 2.0, mask=mask, repeat_times=4, repeat_params=params)
 
     - tensor前n个数据计算样例
 
@@ -6948,8 +6948,8 @@ def cast_deq_docstring():
         - 操作数 32 位：mask ∈ [1, 64]
         - 操作数 64 位：mask ∈ [1, 32]
 
-    - repeat_time：重复迭代次数。矢量计算单元，每次读取连续的256Bytes数据进行计算，
-      为完成对输入数据的处理，必须通过多次迭代（repeat）才能完成所有数据的读取与计算。repeat_time表示迭代的次数。
+    - repeat_times：重复迭代次数。矢量计算单元，每次读取连续的256Bytes数据进行计算，
+      为完成对输入数据的处理，必须通过多次迭代（repeat）才能完成所有数据的读取与计算。repeat_times表示迭代的次数。
     - repeat_params：控制操作数地址步长的参数。UnaryRepeatParams类型，包含操作数相邻迭代间相同data_block的地址步长，操作数同一迭代内不同data_block的地址步长等参数。
     """
 
@@ -6968,7 +6968,7 @@ def cast_deq_docstring():
       .. code-block:: python
 
           params = asc.UnaryRepeatParams(1, 1, 8, 8)
-          asc.cast_deq(dst, src, mask=128, repeat_time=4, repeat_params=params)
+          asc.cast_deq(dst, src, mask=128, repeat_times=4, repeat_params=params)
 
     - tensor高维切分计算样例-mask逐bit模式
 
@@ -6977,7 +6977,7 @@ def cast_deq_docstring():
           uint64_max = 2**64 - 1
           mask = [uint64_max, uint64_max]
           params = asc.UnaryRepeatParams(1, 1, 8, 8)
-          asc.cast_deq(dst, src, mask=mask, repeat_time=4, repeat_params=params)
+          asc.cast_deq(dst, src, mask=mask, repeat_times=4, repeat_params=params)
 
     - tensor前n个数据计算样例
 
@@ -7106,8 +7106,8 @@ def gatherb_docstring():
     - src0: 源操作数。类型为LocalTensor，支持的TPosition为VECIN/VECCALC/VECOUT。LocalTensor的起始地址需要32字节对齐。
     - offset：每个datablock在源操作数中对应的地址偏移。类型为LocalTensor，支持的TPosition为VECIN/VECCALC/VECOUT。LocalTensor的起始地址需要32字节对齐。
       该偏移量是相对于src0的基地址而言的。每个元素值要大于等于0，单位为字节；且需要保证偏移后的地址满足32字节对齐。
-    - repeat_time：重复迭代次数，每次迭代完成8个data_block的数据收集，数据范围：repeat_time∈（0,255]。
-    - dst_rep_stride：目的操作数相邻迭代间的地址步长。以一个repeat_time归约后的长度为单位。每个repeat_time(8个data_block)归约后，得到8个元素，所以输入类型为half类型时，rep_stride单位为16Byte；输入类型为float类型时，rep_stride单位为32Byte。
+    - repeat_times：重复迭代次数，每次迭代完成8个data_block的数据收集，数据范围：repeat_times∈（0,255]。
+    - dst_rep_stride：目的操作数相邻迭代间的地址步长。以一次迭代归约后的长度为单位。每次迭代(8个data_block)归约后，得到8个元素，所以输入类型为half类型时，rep_stride单位为16Byte；输入类型为float类型时，rep_stride单位为32Byte。
     """
 
     constraint_list = """
@@ -7122,7 +7122,7 @@ def gatherb_docstring():
     .. code-block:: python
 
         params = asc.GatherRepeatParams(1, 8)
-        asc.gatherb(y_buf, x_buf, offset_buf, repeat_time=2, repeat_params=params)
+        asc.gatherb(y_buf, x_buf, offset_buf, repeat_times=2, repeat_params=params)
     """
 
     return [func_introduction, cpp_signature, param_list, "", constraint_list, py_example]
