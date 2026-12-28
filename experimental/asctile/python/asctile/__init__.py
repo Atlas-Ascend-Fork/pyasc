@@ -162,6 +162,7 @@ from .language.unary_ops import (
     tanh,
 )
 from .language.indexing_ops import (
+    insert_slice,
     mask,
     reindex,
     where,
@@ -285,6 +286,7 @@ __all__ += [
     "tan",
     "tanh",
     # .language.indexing_ops
+    "insert_slice",
     "mask",
     "reindex",
     "where",

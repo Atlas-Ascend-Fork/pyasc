@@ -172,7 +172,10 @@ struct AbsorbOpsBeforeGroup : OpRewritePattern<GroupOp> {
                 worklist.push_back(innerOp);
             });
         };
-        markInside(groupOp);
+        // A definition used as an explicit group operand must still dominate the
+        // group itself. Only uses in its body can move together with the producer.
+        for (Operation& op : groupOp->getRegion(0).front())
+            markInside(&op);
         SetVector<Operation*> candidates;
         while (!worklist.empty()) {
             Operation* cur = worklist.pop_back_val();

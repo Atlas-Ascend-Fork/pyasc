@@ -93,6 +93,17 @@ std::optional<TL> getSourceLoc(Value value)
         return std::nullopt;
     if (auto castOp = dyn_cast<tensor::CastOp>(definingOp))
         return getSourceLoc(castOp.getOperand());
+    if (auto ifOp = dyn_cast<scf::IfOp>(definingOp)) {
+        auto result = dyn_cast<OpResult>(value);
+        if (!result)
+            return std::nullopt;
+        unsigned idx = result.getResultNumber();
+        auto thenLoc = getSourceLoc(ifOp.thenYield().getOperand(idx));
+        auto elseLoc = ifOp.elseBlock() ? getSourceLoc(ifOp.elseYield().getOperand(idx)) : std::nullopt;
+        if (thenLoc && elseLoc)
+            return (*thenLoc == *elseLoc) ? thenLoc : std::nullopt;
+        return thenLoc ? thenLoc : elseLoc;
+    }
     auto concatOp = dyn_cast<tensor::ConcatOp>(definingOp);
     if (!concatOp)
         return std::nullopt;
@@ -305,6 +316,7 @@ struct AcceptAnyLoc : OpRewritePattern<typename Traits::Op> {
 };
 
 using AcceptLoadLoc = AcceptAnyLoc<Traits<LoadOp>, 0>;
+using AcceptEmptyLoc = AcceptAnyLoc<Traits<tensor::EmptyOp>, 0>;
 using AcceptCopyLoc = AcceptAnyLoc<Traits<CopyOp, &CopyOp::getBaseMutable>, 0>;
 using AcceptSetValueLoc = AcceptAnyLoc<Traits<SetValueOp, &SetValueOp::getValueMutable>>;
 using AcceptDumpTensorLoc = AcceptAnyLoc<Traits<DumpTensorOp, &DumpTensorOp::getTensorMutable>>;
@@ -330,13 +342,29 @@ struct AcceptForLoc : OpRewritePattern<scf::ForOp> {
                     initArgs.push_back(&arg);
         if (initArgs.empty())
             return failure();
+        bool changed = false;
         for (auto* initArg : initArgs) {
             auto blockArg = op.getTiedLoopRegionIterArg(initArg);
-            auto loc = findRequiredLoc(blockArg);
-            if (!loc)
-                return failure();
             auto* yielded = op.getTiedLoopYieldedValue(blockArg);
+            auto loc = findRequiredLoc(blockArg);
+            if (!loc) {
+                auto initLoc = getSourceLoc(initArg->get());
+                auto yieldLoc = getSourceLoc(yielded->get());
+                if (initLoc && yieldLoc) {
+                    if (*initLoc == *yieldLoc)
+                        loc = initLoc;
+                } else if (initLoc) {
+                    loc = initLoc;
+                } else if (yieldLoc) {
+                    loc = yieldLoc;
+                } else {
+                    loc = findRequiredLoc(op.getTiedLoopResult(blockArg));
+                }
+            }
+            if (!loc)
+                continue;
             auto newType = withLoc(blockArg.getType(), *loc);
+            rewriter.setInsertionPoint(op);
             Value newInit = rewriter.create<tensor::CastOp>(initArg->get().getLoc(), newType, initArg->get());
             rewriter.setInsertionPoint(op.getBody()->getTerminator());
             Value newYield = rewriter.create<tensor::CastOp>(yielded->get().getLoc(), newType, yielded->get());
@@ -346,8 +374,9 @@ struct AcceptForLoc : OpRewritePattern<scf::ForOp> {
             blockArg.setType(newType);
             yielded->set(newYield);
             rewriter.finalizeOpModification(op);
+            changed = true;
         }
-        return success();
+        return success(changed);
     }
 };
 
@@ -456,8 +485,8 @@ void populateFirstStage(RewritePatternSet& patterns)
     auto* context = patterns.getContext();
     populateCommon(patterns);
     patterns.add<
-        AcceptLoadLoc, AcceptStoreLoc, AcceptCastLoc, AcceptReluLoc, AcceptReshapeLoc, AcceptTransposeLoc,
-        AcceptBindScaleArg1Loc, AcceptBindScaleArg2Loc>(context);
+        AcceptLoadLoc, AcceptEmptyLoc, AcceptStoreLoc, AcceptCastLoc, AcceptReluLoc, AcceptReshapeLoc,
+        AcceptTransposeLoc, AcceptBindScaleArg1Loc, AcceptBindScaleArg2Loc>(context);
 }
 
 void populateSecondStage(RewritePatternSet& patterns)
@@ -465,11 +494,12 @@ void populateSecondStage(RewritePatternSet& patterns)
     enum : unsigned { LowBenefit = 1, HighBenefit = 10 };
     auto* context = patterns.getContext();
     populateCommon(patterns, LowBenefit);
-    patterns.add<RequireSameLoc<LoadOp>>(context, LocRange{}, TL::UB, LowBenefit)
+    patterns.add<RequireSameLoc<LoadOp, tensor::EmptyOp>>(context, LocRange{}, TL::UB, LowBenefit)
         .add<RequireSameLoc<StoreOp>>(context, LocRange{TL::UB, TL::L0C}, TL::UB, LowBenefit)
         .add<RequireSameLoc<CastOp, ReluOp>>(context, LocRange{TL::UB, TL::L0C}, TL::UB, HighBenefit)
         .add<RequireSameLoc<tensor::ConcatOp>>(context, LocRange{TL::UB, TL::L0C}, TL::UB, HighBenefit)
         .add<RequireSameLoc<ReshapeOp>>(context, LocRange{}, TL::UB, HighBenefit)
+        .add<RequireSameLoc<InsertSliceOp>>(context, LocRange{TL::UB}, TL::UB, HighBenefit)
         .add<RequireSameLoc<TransposeOp>>(context, LocRange{TL::UB, TL::L1, TL::L0A, TL::L0B}, TL::UB, HighBenefit);
 }
 

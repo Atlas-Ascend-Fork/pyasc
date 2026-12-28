@@ -19,7 +19,7 @@ from asc.language.core.dtype import DataType
 
 from ..language.local_tensor import RoundMode
 from ..language.memory_ops import DistribMode
-from ..language.validation import check_type
+from ..language.validation import check_type, verify_insert_slice
 from .patch import override
 from .types import GlobalAddress, GlobalTensor, LocalTensor, cast_data, dtype_to_numpy
 
@@ -355,6 +355,19 @@ def bind_tensor_method(obj: Any = None, *, binary: bool = False) -> Any:
     if callable(obj):
         return bind(obj, None)
     return lambda fn: bind(fn, obj)
+
+
+@bind_tensor_method
+@override
+def insert_slice(dst: LocalTensor, src: LocalTensor, offsets: Iterable[Any]) -> LocalTensor:
+    # Runtime integer arguments can arrive as NumPy scalars. Never truncate fractional offsets.
+    indices = (int(off) if isinstance(off, np.integer) else off for off in offsets)
+    offsets = verify_insert_slice(dst, src, indices, LocalTensor)
+    data = dst.data.copy()
+    if not any(off < 0 for off in offsets):
+        region, head = clip(offsets, src.shape, dst.shape)
+        data[region] = src.data[head]
+    return LocalTensor(data)
 
 
 class MaskContext:

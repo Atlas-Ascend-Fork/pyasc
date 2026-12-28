@@ -27,6 +27,7 @@
 #include "mlir/Dialect/SCF/IR/SCF.h"
 #include "mlir/IR/BuiltinTypes.h"
 #include "mlir/IR/Location.h"
+#include "mlir/IR/Matchers.h"
 #include "mlir/Pass/Pass.h"
 
 #include <algorithm>
@@ -809,6 +810,130 @@ struct ConvertInline : ConvertOp<asctile::InlineOp> {
     }
 };
 
+struct ConvertInsertSlice : ConvertOp<asctile::InsertSliceOp> {
+    using ConvertOp::ConvertOp;
+    using ConvertOp::createTensorOp;
+
+    LogicalResult matchAndRewrite(asctile::InsertSliceOp op, ConvertRewriter& rewriter) const override
+    {
+        auto srcType = op.getSource().getType();
+        auto dstType = op.getDest().getType();
+        if (srcType.getLoc() != asctile::TensorLocation::UB || dstType.getLoc() != asctile::TensorLocation::UB)
+            return op.emitOpError("operand and result must be local tensors located in UB");
+        int64_t rank = srcType.getRank();
+        if (rank < 1 || rank > 2 || rank != dstType.getRank())
+            return op.emitOpError("only supports 1D or 2D tensors as operand and result");
+        if (!isa<IntegerType, FloatType>(dstType.getElementType()) || dstType.getElementTypeBitWidth() < 8)
+            return op.emitOpError("requires byte-addressable numeric elements");
+
+        auto loc = op.getLoc();
+        ascir::ConstantOpBuilder consts(rewriter);
+        Value zero = consts.i32(0);
+        Value one = consts.i32(1);
+        SmallVector<Value, 2> starts, sizes;
+        for (auto [axis, rawOffset] : llvm::enumerate(op.getOffsets())) {
+            Value offset = rewriter.getRemappedValue(rawOffset);
+            Value extent = consts.i32(dstType.getDimSize(axis));
+            Value negative = rewriter.createOrFold<arith::CmpIOp>(loc, arith::CmpIPredicate::slt, offset, zero);
+            Value upper = rewriter.createOrFold<arith::MinSIOp>(loc, offset, extent);
+            Value start = rewriter.createOrFold<arith::SelectOp>(loc, negative, extent, upper);
+            Value available = rewriter.createOrFold<arith::SubIOp>(loc, extent, start);
+            Value size = rewriter.createOrFold<arith::MinSIOp>(loc, consts.i32(srcType.getDimSize(axis)), available);
+            if (matchPattern(size, m_Zero())) {
+                rewriter.replaceOp(op, rewriter.getRemappedValue(op.getDest()));
+                return success();
+            }
+            starts.push_back(start);
+            sizes.push_back(size);
+        }
+
+        Value src = rewriter.getRemappedValue(op.getSource());
+        Value dst = createTensorOp(rewriter, loc, dstType);
+        int64_t elemsPerBlock = ascendc::ubBlockSize / ascendc::getElementTypeSize(dstType);
+        // Preserve the original SSA value until allocation reuse proves that it has no later readers.
+        int64_t alignedElems = static_cast<int64_t>(llvm::alignTo(dstType.getNumElements(), elemsPerBlock));
+        Value original = rewriter.getRemappedValue(op.getDest());
+        auto init = rewriter.create<ascendc::DataCopyL2Op>(loc, dst, original, consts.i32(alignedElems));
+        init.setDirection(ascendc::TPosition::VECCALC, ascendc::TPosition::VECCALC);
+
+        int64_t srcCols = srcType.getShape().back();
+        int64_t dstCols = dstType.getShape().back();
+        Value rows = rank == 1 ? one : sizes.front();
+        Value cols = sizes.back();
+        Value offset = starts.front();
+        if (rank == 2) {
+            offset = rewriter.createOrFold<arith::MulIOp>(loc, offset, consts.i32(dstCols));
+            offset = rewriter.createOrFold<arith::AddIOp>(loc, offset, starts.back());
+        }
+
+        // Copy complete aligned blocks only. Any partial final block is written
+        // element by element so that the destination suffix remains unchanged.
+        Value bulk = zero;
+        if (rank == 1 || (srcCols % elemsPerBlock == 0 && dstCols % elemsPerBlock == 0)) {
+            Value width = consts.i32(elemsPerBlock);
+            // With aligned row strides, only the column offset affects alignment.
+            // A dynamic row index must not introduce a scalar path for a whole-row update.
+            Value blocks = rewriter.createOrFold<arith::DivSIOp>(loc, cols, width);
+            APInt constCol;
+            const bool alignedColumn =
+                matchPattern(starts.back(), m_ConstantInt(&constCol)) && (constCol.getSExtValue() % elemsPerBlock == 0);
+            if (!alignedColumn) {
+                Value rem = rewriter.createOrFold<arith::RemSIOp>(loc, offset, width);
+                Value aligned = rewriter.createOrFold<arith::CmpIOp>(loc, arith::CmpIPredicate::eq, rem, zero);
+                blocks = rewriter.createOrFold<arith::SelectOp>(loc, aligned, blocks, zero);
+            }
+            APInt constLen;
+            const bool wholeBlocks = alignedColumn && matchPattern(cols, m_ConstantInt(&constLen)) &&
+                                     (constLen.getSExtValue() % elemsPerBlock == 0);
+            bulk = wholeBlocks ? cols : rewriter.createOrFold<arith::MulIOp>(loc, blocks, width);
+            Value hasBlocks = rewriter.createOrFold<arith::CmpIOp>(loc, arith::CmpIPredicate::sgt, blocks, zero);
+            Value hasRows = rewriter.createOrFold<arith::CmpIOp>(loc, arith::CmpIPredicate::sgt, rows, zero);
+            Value nonempty = rewriter.createOrFold<arith::AndIOp>(loc, hasBlocks, hasRows);
+            auto copyIf = rewriter.create<scf::IfOp>(loc, nonempty);
+            ConvertRewriter::InsertionGuard guard(rewriter);
+            rewriter.setInsertionPointToStart(copyIf.thenBlock());
+            Value view = rewriter.create<ascendc::LocalTensorSubIndexOp>(loc, dst.getType(), dst, offset);
+            auto gap = [&](int64_t stride) {
+                if (rank == 1)
+                    return zero;
+                return rewriter.createOrFold<arith::SubIOp>(loc, consts.i32(stride / elemsPerBlock), blocks);
+            };
+            auto ui16 = rewriter.getIntegerType(16, false);
+            Value params = rewriter.create<ascendc::ConstructOp>(
+                loc, rewriter.getType<ascendc::DataCopyParamsType>(),
+                ValueRange{rows, blocks, gap(srcCols), gap(dstCols)},
+                rewriter.getTypeArrayAttr({ui16, ui16, ui16, ui16}));
+            auto copy = rewriter.create<ascendc::DataCopyL2Op>(loc, view, src, params);
+            copy.setDirection(ascendc::TPosition::VECCALC, ascendc::TPosition::VECCALC);
+        }
+        if (bulk != cols) {
+            Value hasTail = rewriter.createOrFold<arith::CmpIOp>(loc, arith::CmpIPredicate::slt, bulk, cols);
+            auto tailIf = rewriter.create<scf::IfOp>(loc, hasTail);
+            ConvertRewriter::InsertionGuard guard(rewriter);
+            rewriter.setInsertionPointToStart(tailIf.thenBlock());
+            Value srcBase = zero;
+            Value dstBase = offset;
+            if (rank == 2) {
+                auto rowLoop = rewriter.create<scf::ForOp>(loc, zero, rows, one);
+                rewriter.setInsertionPointToStart(rowLoop.getBody());
+                Value row = rowLoop.getInductionVar();
+                srcBase = rewriter.create<arith::MulIOp>(loc, row, consts.i32(srcCols));
+                Value shift = rewriter.create<arith::MulIOp>(loc, row, consts.i32(dstCols));
+                dstBase = rewriter.create<arith::AddIOp>(loc, shift, offset);
+            }
+            auto colLoop = rewriter.create<scf::ForOp>(loc, bulk, cols, one);
+            rewriter.setInsertionPointToStart(colLoop.getBody());
+            Value col = colLoop.getInductionVar();
+            Value srcIdx = rewriter.createOrFold<arith::AddIOp>(loc, srcBase, col);
+            Value dstIdx = rewriter.createOrFold<arith::AddIOp>(loc, dstBase, col);
+            Value element = rewriter.create<ascendc::LocalTensorGetValueOp>(loc, dstType.getElementType(), src, srcIdx);
+            rewriter.create<ascendc::LocalTensorSetValueOp>(loc, dst, dstIdx, element);
+        }
+        rewriter.replaceOp(op, dst);
+        return success();
+    }
+};
+
 struct LowerAscTilePass : public asclower::impl::LowerAscTileBase<LowerAscTilePass> {
     void runOnOperation() override
     {
@@ -820,7 +945,7 @@ struct LowerAscTilePass : public asclower::impl::LowerAscTileBase<LowerAscTilePa
             //
             asctile::TensorOp, asctile::AccumulatorOp, asctile::ArangeOp, asctile::SoftmaxOp, asctile::ReshapeOp,
             asctile::BroadcastOp, asctile::ReduceOp, asctile::InlineVFOp, asctile::CubeGroupOp, asctile::VectorGroupOp,
-            asctile::PowerOp, asctile::AssertOp, asctile::DumpTensorOp, asctile::InlineOp
+            asctile::PowerOp, asctile::AssertOp, asctile::DumpTensorOp, asctile::InlineOp, asctile::InsertSliceOp
             //
             >();
         target.addLegalDialect<
@@ -834,7 +959,7 @@ struct LowerAscTilePass : public asclower::impl::LowerAscTileBase<LowerAscTilePa
             ConvertRmsNorm, ConvertLayerNorm, ConvertReduce, ConvertInlineVF,
             ConvertCVGroup<asctile::CubeGroupOp, ascendc::IfAICOp>,
             ConvertCVGroup<asctile::VectorGroupOp, ascendc::IfAIVOp>, ConvertPower, ConvertAssert, ConvertDumpTensor,
-            ConvertInline
+            ConvertInline, ConvertInsertSlice
             //
             >(converter, context);
         if (applyPartialConversion(funcOp, target, std::move(patterns)).failed())

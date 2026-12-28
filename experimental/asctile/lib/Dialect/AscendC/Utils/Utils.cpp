@@ -24,35 +24,37 @@ namespace ascendc {
 
 namespace {
 
-void appendImplicitUses(Value value, SmallVectorImpl<OpOperand*>& allUses)
+void appendImplicitUses(Value value, SmallVectorImpl<OpOperand*>& allUses, DenseSet<Value>& visited)
 {
+    if (!visited.insert(value).second)
+        return;
     llvm::transform(value.getUses(), std::back_inserter(allUses), [](OpOperand& o) { return &o; });
     for (auto& use : value.getUses()) {
         auto opndNum = use.getOperandNumber();
         auto* user = use.getOwner();
         if (isa<CastOpInterface>(user) || isa<LocalTensorSubIndexOp>(user)) {
-            appendImplicitUses(user->getResult(0), allUses);
+            appendImplicitUses(user->getResult(0), allUses, visited);
         } else if (auto forOp = dyn_cast<scf::ForOp>(user)) {
             // if value use as init value then this memory use for first iteration and life interval must include
             // lifeInterval iterArg
-            appendImplicitUses(forOp.getRegionIterArg(opndNum - forOp.getNumControlOperands()), allUses);
+            appendImplicitUses(forOp.getRegionIterArg(opndNum - forOp.getNumControlOperands()), allUses, visited);
         } else if (auto yieldOp = dyn_cast<scf::YieldOp>(user)) {
             // if value return in yield op then it is accumulator and it is used as return value in forOp
             if (auto forOp = dyn_cast<scf::ForOp>(yieldOp->getParentOp())) {
                 allUses.push_back(&forOp.getInitArgsMutable()[opndNum]);
-                appendImplicitUses(forOp.getRegionIterArg(opndNum), allUses);
-                appendImplicitUses(forOp->getResult(opndNum), allUses);
+                appendImplicitUses(forOp.getRegionIterArg(opndNum), allUses, visited);
+                appendImplicitUses(forOp->getResult(opndNum), allUses, visited);
             } else if (auto ifOp = dyn_cast<scf::IfOp>(yieldOp->getParentOp())) {
-                appendImplicitUses(ifOp->getResult(opndNum), allUses);
+                appendImplicitUses(ifOp->getResult(opndNum), allUses, visited);
             }
         } else if (auto yieldOp = dyn_cast<ascendc::YieldOp>(user)) {
             Operation* ifCoreOp = yieldOp->getParentOp();
             if (isa<ascendc::IfAIVOp, ascendc::IfAICOp>(ifCoreOp)) {
-                appendImplicitUses(ifCoreOp->getResult(opndNum), allUses);
+                appendImplicitUses(ifCoreOp->getResult(opndNum), allUses, visited);
             }
         }
         if (auto selectOp = dyn_cast<arith::SelectOp>(user)) {
-            appendImplicitUses(selectOp->getResult(0), allUses);
+            appendImplicitUses(selectOp->getResult(0), allUses, visited);
         }
     }
 }
@@ -62,7 +64,8 @@ void appendImplicitUses(Value value, SmallVectorImpl<OpOperand*>& allUses)
 SmallVector<OpOperand*> collectAllUses(LocalTensorAutoOp tensorOp)
 {
     SmallVector<OpOperand*> uses;
-    appendImplicitUses(tensorOp, uses);
+    DenseSet<Value> visited;
+    appendImplicitUses(tensorOp, uses, visited);
     return uses;
 }
 

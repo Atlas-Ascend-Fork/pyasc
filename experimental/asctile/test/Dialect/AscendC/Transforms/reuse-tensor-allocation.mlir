@@ -1311,3 +1311,284 @@ func.func @reuse_cast_if_output_type_width_less(%arg0: !ascendc.global_tensor<?x
   ascendc.cast_l2 %dst, %src, %c8_i64 {roundMode = 0 : i32} : !ascendc.local_tensor<8xi8>, !ascendc.local_tensor<8xi32>, i64
   return
 }
+
+// CHECK-LABEL: func.func @inplace_coalesce_straight_line(%arg0: !ascendc.global_tensor<?xf32>, %arg1: f32) {
+// CHECK:       %0 = ascendc.local_tensor_auto veccalc() : <32xf32>
+// CHECK-NOT:   ascendc.local_tensor_auto
+// CHECK:       ascendc.data_copy_l2 %0, %arg0, %c32_i32
+// CHECK-NOT:   ascendc.data_copy_l2 %0, %0
+// CHECK:       ascendc.local_tensor.set_value %0, %c0_i32, %arg1
+// CHECK:       ascendc.data_copy_l2 %arg0, %0, %c32_i32
+// CHECK-NEXT:  return
+// CHECK-NEXT:}
+func.func @inplace_coalesce_straight_line(%arg0: !ascendc.global_tensor<?xf32>, %arg1: f32) {
+  %c0_i32 = arith.constant 0 : i32
+  %c32_i32 = arith.constant 32 : i32
+  %0 = ascendc.local_tensor_auto veccalc() : <32xf32>
+  ascendc.data_copy_l2 %0, %arg0, %c32_i32 {direction = #ascendc.copy_direction<gm, veccalc>} : !ascendc.local_tensor<32xf32>, !ascendc.global_tensor<?xf32>, i32
+  %1 = ascendc.local_tensor_auto veccalc() : <32xf32>
+  ascendc.data_copy_l2 %1, %0, %c32_i32 {direction = #ascendc.copy_direction<veccalc, veccalc>} : !ascendc.local_tensor<32xf32>, !ascendc.local_tensor<32xf32>, i32
+  ascendc.local_tensor.set_value %1, %c0_i32, %arg1 : !ascendc.local_tensor<32xf32>, i32, f32
+  ascendc.data_copy_l2 %arg0, %1, %c32_i32 {direction = #ascendc.copy_direction<veccalc, gm>} : !ascendc.global_tensor<?xf32>, !ascendc.local_tensor<32xf32>, i32
+  return
+}
+
+// CHECK-LABEL: func.func @inplace_coalesce_for_iter_arg(%arg0: !ascendc.global_tensor<?xf32>, %arg1: !ascendc.global_tensor<?xf32>) {
+// CHECK:       %[[MAT:.*]] = ascendc.local_tensor_auto veccalc() : <8x16xf32>
+// CHECK:       scf.for
+// CHECK:         %[[ROW:.*]] = ascendc.local_tensor_auto veccalc() : <1x16xf32>
+// CHECK-NOT:     ascendc.local_tensor_auto
+// CHECK-NOT:     ascendc.data_copy_l2 %{{.*}}, %{{.*}}, %c128_i32
+// CHECK-NOT:     ascendc.data_copy_l2 %[[MAT]], %[[MAT]]
+// CHECK:         ascendc.local_tensor.subindex %[[MAT]]
+// CHECK:         ascendc.data_copy_l2 %{{.*}}, %[[ROW]], %c16_i32
+// CHECK:       ascendc.data_copy_l2 %arg1, %[[MAT]], %c128_i32
+// CHECK-NEXT:  return
+// CHECK-NEXT:}
+func.func @inplace_coalesce_for_iter_arg(%arg0: !ascendc.global_tensor<?xf32>, %arg1: !ascendc.global_tensor<?xf32>) {
+  %c0 = arith.constant 0 : index
+  %c8 = arith.constant 8 : index
+  %c1 = arith.constant 1 : index
+  %c16_i32 = arith.constant 16 : i32
+  %c128_i32 = arith.constant 128 : i32
+  %mat0 = ascendc.local_tensor_auto veccalc() : <8x16xf32>
+  ascendc.data_copy_l2 %mat0, %arg0, %c128_i32 {direction = #ascendc.copy_direction<gm, veccalc>} : !ascendc.local_tensor<8x16xf32>, !ascendc.global_tensor<?xf32>, i32
+  %res = scf.for %i = %c0 to %c8 step %c1 iter_args(%cur = %mat0) -> (!ascendc.local_tensor<8x16xf32>) {
+    %row = ascendc.local_tensor_auto veccalc() : <1x16xf32>
+    ascendc.data_copy_l2 %row, %arg0, %c16_i32 {direction = #ascendc.copy_direction<gm, veccalc>} : !ascendc.local_tensor<1x16xf32>, !ascendc.global_tensor<?xf32>, i32
+    %next = ascendc.local_tensor_auto veccalc() : <8x16xf32>
+    ascendc.data_copy_l2 %next, %cur, %c128_i32 {direction = #ascendc.copy_direction<veccalc, veccalc>} : !ascendc.local_tensor<8x16xf32>, !ascendc.local_tensor<8x16xf32>, i32
+    %idx = arith.index_cast %i : index to i32
+    %off = arith.muli %idx, %c16_i32 : i32
+    %sub = ascendc.local_tensor.subindex %next[%off] : !ascendc.local_tensor<8x16xf32>, i32, !ascendc.local_tensor<8x16xf32>
+    ascendc.data_copy_l2 %sub, %row, %c16_i32 {direction = #ascendc.copy_direction<veccalc, veccalc>} : !ascendc.local_tensor<8x16xf32>, !ascendc.local_tensor<1x16xf32>, i32
+    scf.yield %next : !ascendc.local_tensor<8x16xf32>
+  }
+  ascendc.data_copy_l2 %arg1, %res, %c128_i32 {direction = #ascendc.copy_direction<veccalc, gm>} : !ascendc.global_tensor<?xf32>, !ascendc.local_tensor<8x16xf32>, i32
+  return
+}
+
+// CHECK-LABEL: func.func @inplace_coalesce_if_in_for(%arg0: !ascendc.global_tensor<?xf32>, %arg1: i1, %arg2: f32) {
+// CHECK:       %[[BUF:.*]] = ascendc.local_tensor_auto veccalc() : <32xf32>
+// CHECK-NOT:   ascendc.local_tensor_auto
+// CHECK:       scf.for
+// CHECK:         scf.if %arg1
+// CHECK-NOT:       ascendc.data_copy_l2
+// CHECK:           ascendc.local_tensor.set_value %[[BUF]]
+// CHECK:       ascendc.data_copy_l2 %arg0, %[[BUF]], %c32_i32
+// CHECK-NEXT:  return
+// CHECK-NEXT:}
+func.func @inplace_coalesce_if_in_for(%arg0: !ascendc.global_tensor<?xf32>, %arg1: i1, %arg2: f32) {
+  %c0 = arith.constant 0 : index
+  %c4 = arith.constant 4 : index
+  %c1 = arith.constant 1 : index
+  %c32_i32 = arith.constant 32 : i32
+  %buf0 = ascendc.local_tensor_auto veccalc() : <32xf32>
+  ascendc.data_copy_l2 %buf0, %arg0, %c32_i32 {direction = #ascendc.copy_direction<gm, veccalc>} : !ascendc.local_tensor<32xf32>, !ascendc.global_tensor<?xf32>, i32
+  %res = scf.for %i = %c0 to %c4 step %c1 iter_args(%cur = %buf0) -> (!ascendc.local_tensor<32xf32>) {
+    %upd = scf.if %arg1 -> (!ascendc.local_tensor<32xf32>) {
+      %next = ascendc.local_tensor_auto veccalc() : <32xf32>
+      ascendc.data_copy_l2 %next, %cur, %c32_i32 {direction = #ascendc.copy_direction<veccalc, veccalc>} : !ascendc.local_tensor<32xf32>, !ascendc.local_tensor<32xf32>, i32
+      %idx = arith.index_cast %i : index to i32
+      ascendc.local_tensor.set_value %next, %idx, %arg2 : !ascendc.local_tensor<32xf32>, i32, f32
+      scf.yield %next : !ascendc.local_tensor<32xf32>
+    } else {
+      scf.yield %cur : !ascendc.local_tensor<32xf32>
+    }
+    scf.yield %upd : !ascendc.local_tensor<32xf32>
+  }
+  ascendc.data_copy_l2 %arg0, %res, %c32_i32 {direction = #ascendc.copy_direction<veccalc, gm>} : !ascendc.global_tensor<?xf32>, !ascendc.local_tensor<32xf32>, i32
+  return
+}
+
+// CHECK-LABEL: func.func @inplace_no_coalesce_live_reader(%arg0: !ascendc.global_tensor<?xf32>, %arg1: !ascendc.global_tensor<?xf32>, %arg2: f32) {
+// CHECK:       %[[B0:.*]] = ascendc.local_tensor_auto veccalc() : <32xf32>
+// CHECK:       %[[B1:.*]] = ascendc.local_tensor_auto veccalc() : <32xf32>
+// CHECK:       ascendc.data_copy_l2 %[[B0]], %arg0, %c32_i32
+// CHECK:       ascendc.data_copy_l2 %[[B1]], %[[B0]], %c32_i32 {direction = #ascendc.copy_direction<veccalc, veccalc>}
+// CHECK:       ascendc.local_tensor.set_value %[[B1]], %c0_i32, %arg2
+// CHECK:       ascendc.data_copy_l2 %arg0, %[[B0]], %c32_i32
+// CHECK:       ascendc.data_copy_l2 %arg1, %[[B1]], %c32_i32
+// CHECK-NEXT:  return
+// CHECK-NEXT:}
+func.func @inplace_no_coalesce_live_reader(%arg0: !ascendc.global_tensor<?xf32>, %arg1: !ascendc.global_tensor<?xf32>, %arg2: f32) {
+  %c0_i32 = arith.constant 0 : i32
+  %c32_i32 = arith.constant 32 : i32
+  %0 = ascendc.local_tensor_auto veccalc() : <32xf32>
+  ascendc.data_copy_l2 %0, %arg0, %c32_i32 {direction = #ascendc.copy_direction<gm, veccalc>} : !ascendc.local_tensor<32xf32>, !ascendc.global_tensor<?xf32>, i32
+  %1 = ascendc.local_tensor_auto veccalc() : <32xf32>
+  ascendc.data_copy_l2 %1, %0, %c32_i32 {direction = #ascendc.copy_direction<veccalc, veccalc>} : !ascendc.local_tensor<32xf32>, !ascendc.local_tensor<32xf32>, i32
+  ascendc.local_tensor.set_value %1, %c0_i32, %arg2 : !ascendc.local_tensor<32xf32>, i32, f32
+  ascendc.data_copy_l2 %arg0, %0, %c32_i32 {direction = #ascendc.copy_direction<veccalc, gm>} : !ascendc.global_tensor<?xf32>, !ascendc.local_tensor<32xf32>, i32
+  ascendc.data_copy_l2 %arg1, %1, %c32_i32 {direction = #ascendc.copy_direction<veccalc, gm>} : !ascendc.global_tensor<?xf32>, !ascendc.local_tensor<32xf32>, i32
+  return
+}
+
+// CHECK-LABEL: func.func @inplace_coalesce_hoisted_select_in_for(%arg0: !ascendc.global_tensor<?xi16>, %arg1: i1) {
+// CHECK:       %[[BUF:.*]] = ascendc.local_tensor_auto veccalc() : <32xi16>
+// CHECK-NOT:   ascendc.local_tensor_auto
+// CHECK-NOT:   arith.select
+// CHECK:       scf.for
+// CHECK:         scf.if %arg1
+// CHECK-NOT:       ascendc.data_copy_l2
+// CHECK:           ascendc.local_tensor.set_value %[[BUF]]
+// CHECK:       ascendc.data_copy_l2 %arg0, %[[BUF]], %c32_i32
+// CHECK-NEXT:  return
+// CHECK-NEXT:}
+func.func @inplace_coalesce_hoisted_select_in_for(%arg0: !ascendc.global_tensor<?xi16>, %arg1: i1) {
+  %c0 = arith.constant 0 : index
+  %c4 = arith.constant 4 : index
+  %c1 = arith.constant 1 : index
+  %c0_i16 = arith.constant 0 : i16
+  %c32_i32 = arith.constant 32 : i32
+  %buf0 = ascendc.local_tensor_auto veccalc() : <32xi16>
+  %hoisted = ascendc.local_tensor_auto veccalc() : <32xi16>
+  ascendc.data_copy_l2 %buf0, %arg0, %c32_i32 {direction = #ascendc.copy_direction<gm, veccalc>} : !ascendc.local_tensor<32xi16>, !ascendc.global_tensor<?xi16>, i32
+  %res = scf.for %i = %c0 to %c4 step %c1 iter_args(%cur = %buf0) -> (!ascendc.local_tensor<32xi16>) {
+    %sel = arith.select %arg1, %hoisted, %cur : !ascendc.local_tensor<32xi16>
+    scf.if %arg1 {
+      ascendc.data_copy_l2 %hoisted, %cur, %c32_i32 {direction = #ascendc.copy_direction<veccalc, veccalc>} : !ascendc.local_tensor<32xi16>, !ascendc.local_tensor<32xi16>, i32
+      %idx = arith.index_cast %i : index to i32
+      ascendc.local_tensor.set_value %hoisted, %idx, %c0_i16 : !ascendc.local_tensor<32xi16>, i32, i16
+    }
+    scf.yield %sel : !ascendc.local_tensor<32xi16>
+  }
+  ascendc.data_copy_l2 %arg0, %res, %c32_i32 {direction = #ascendc.copy_direction<veccalc, gm>} : !ascendc.global_tensor<?xi16>, !ascendc.local_tensor<32xi16>, i32
+  return
+}
+
+// CHECK-LABEL: func.func @inplace_no_coalesce_selected_reader(
+// CHECK:       ascendc.data_copy_l2 %[[OLD:.*]], %arg0, %c32_i32
+// CHECK:       ascendc.data_copy_l2 %[[NEW:.*]], %[[OLD]], %c32_i32 {direction = #ascendc.copy_direction<veccalc, veccalc>}
+// CHECK:       ascendc.local_tensor.set_value %[[NEW]]
+// CHECK:       ascendc.data_copy_l2 %arg0,
+// CHECK:       ascendc.data_copy_l2 %arg1, %[[NEW]],
+func.func @inplace_no_coalesce_selected_reader(%x: !ascendc.global_tensor<?xf32>, %y: !ascendc.global_tensor<?xf32>, %v: f32, %flag: i1, %fallback: !ascendc.local_tensor<32xf32>) {
+  %c8 = arith.constant 8 : i32
+  %c32 = arith.constant 32 : i32
+  %old = ascendc.local_tensor_auto veccalc() : <32xf32>
+  ascendc.data_copy_l2 %old, %x, %c32 {direction = #ascendc.copy_direction<gm, veccalc>} : !ascendc.local_tensor<32xf32>, !ascendc.global_tensor<?xf32>, i32
+  %alias = arith.select %flag, %old, %fallback : !ascendc.local_tensor<32xf32>
+  %new = ascendc.local_tensor_auto veccalc() : <32xf32>
+  ascendc.data_copy_l2 %new, %old, %c32 {direction = #ascendc.copy_direction<veccalc, veccalc>} : !ascendc.local_tensor<32xf32>, !ascendc.local_tensor<32xf32>, i32
+  ascendc.local_tensor.set_value %new, %c8, %v : !ascendc.local_tensor<32xf32>, i32, f32
+  ascendc.data_copy_l2 %x, %alias, %c8 {direction = #ascendc.copy_direction<veccalc, gm>} : !ascendc.global_tensor<?xf32>, !ascendc.local_tensor<32xf32>, i32
+  ascendc.data_copy_l2 %y, %new, %c32 {direction = #ascendc.copy_direction<veccalc, gm>} : !ascendc.global_tensor<?xf32>, !ascendc.local_tensor<32xf32>, i32
+  return
+}
+
+// CHECK-LABEL: func.func @inplace_no_coalesce_subindex_reader(
+// CHECK:       ascendc.data_copy_l2 %[[OLD:.*]], %arg0, %c32_i32
+// CHECK:       ascendc.data_copy_l2 %[[NEW:.*]], %[[OLD]], %c32_i32 {direction = #ascendc.copy_direction<veccalc, veccalc>}
+// CHECK:       ascendc.local_tensor.set_value %[[NEW]]
+// CHECK:       ascendc.data_copy_l2 %arg0,
+// CHECK:       ascendc.data_copy_l2 %arg1, %[[NEW]],
+func.func @inplace_no_coalesce_subindex_reader(%x: !ascendc.global_tensor<?xf32>, %y: !ascendc.global_tensor<?xf32>, %v: f32, %flag: i1, %fallback: !ascendc.local_tensor<32xf32>) {
+  %c8 = arith.constant 8 : i32
+  %c32 = arith.constant 32 : i32
+  %old = ascendc.local_tensor_auto veccalc() : <32xf32>
+  ascendc.data_copy_l2 %old, %x, %c32 {direction = #ascendc.copy_direction<gm, veccalc>} : !ascendc.local_tensor<32xf32>, !ascendc.global_tensor<?xf32>, i32
+  %sub = ascendc.local_tensor.subindex %old[%c8] : !ascendc.local_tensor<32xf32>, i32, !ascendc.local_tensor<32xf32>
+  %alias = ascendc.reinterpret_cast %sub : !ascendc.local_tensor<32xf32> to !ascendc.local_tensor<24xf32>
+  %new = ascendc.local_tensor_auto veccalc() : <32xf32>
+  ascendc.data_copy_l2 %new, %old, %c32 {direction = #ascendc.copy_direction<veccalc, veccalc>} : !ascendc.local_tensor<32xf32>, !ascendc.local_tensor<32xf32>, i32
+  ascendc.local_tensor.set_value %new, %c8, %v : !ascendc.local_tensor<32xf32>, i32, f32
+  ascendc.data_copy_l2 %x, %alias, %c8 {direction = #ascendc.copy_direction<veccalc, gm>} : !ascendc.global_tensor<?xf32>, !ascendc.local_tensor<24xf32>, i32
+  ascendc.data_copy_l2 %y, %new, %c32 {direction = #ascendc.copy_direction<veccalc, gm>} : !ascendc.global_tensor<?xf32>, !ascendc.local_tensor<32xf32>, i32
+  return
+}
+
+// The second iteration receives the external buffer, which must remain unchanged.
+// CHECK-LABEL: func.func @inplace_no_coalesce_external_backedge(
+// CHECK:       scf.for {{.*}} iter_args(%[[CUR:arg[0-9]+]] =
+// CHECK:       ascendc.data_copy_l2 %[[DST:.*]], %[[CUR]],
+// CHECK:       ascendc.local_tensor.set_value %[[DST]],
+func.func @inplace_no_coalesce_external_backedge(%x: !ascendc.global_tensor<?xf32>, %external: !ascendc.local_tensor<8xf32>, %v: f32) -> (!ascendc.local_tensor<8xf32>, !ascendc.local_tensor<8xf32>) {
+  %c0 = arith.constant 0 : index
+  %c1 = arith.constant 1 : index
+  %c2 = arith.constant 2 : index
+  %n = arith.constant 8 : i32
+  %init = ascendc.local_tensor_auto veccalc() : <8xf32>
+  ascendc.data_copy_l2 %init, %x, %n : !ascendc.local_tensor<8xf32>, !ascendc.global_tensor<?xf32>, i32
+  %res = scf.for %i = %c0 to %c2 step %c1 iter_args(%cur = %init) -> (!ascendc.local_tensor<8xf32>) {
+    %updated = ascendc.local_tensor_auto veccalc() : <8xf32>
+    ascendc.data_copy_l2 %updated, %cur, %n : !ascendc.local_tensor<8xf32>, !ascendc.local_tensor<8xf32>, i32
+    ascendc.local_tensor.set_value %updated, %i, %v : !ascendc.local_tensor<8xf32>, index, f32
+    %first = arith.cmpi eq, %i, %c0 : index
+    %next = arith.select %first, %external, %updated : !ascendc.local_tensor<8xf32>
+    scf.yield %next : !ascendc.local_tensor<8xf32>
+  }
+  return %res, %external : !ascendc.local_tensor<8xf32>, !ascendc.local_tensor<8xf32>
+}
+
+// The unmodified branch passes the same value to two distinct iter_args.
+// CHECK-LABEL: func.func @inplace_no_coalesce_shared_backedge(
+// CHECK:       scf.for {{.*}} iter_args(%[[CUR:arg[0-9]+]] =
+// CHECK:       scf.if
+// CHECK:       ascendc.data_copy_l2 %[[DST:.*]], %[[CUR]],
+// CHECK:       ascendc.local_tensor.set_value %[[DST]],
+func.func @inplace_no_coalesce_shared_backedge(%x: !ascendc.global_tensor<?xf32>, %other: !ascendc.local_tensor<8xf32>, %v: f32) -> (!ascendc.local_tensor<8xf32>, !ascendc.local_tensor<8xf32>) {
+  %c0 = arith.constant 0 : index
+  %c1 = arith.constant 1 : index
+  %c2 = arith.constant 2 : index
+  %n = arith.constant 8 : i32
+  %init = ascendc.local_tensor_auto veccalc() : <8xf32>
+  ascendc.data_copy_l2 %init, %x, %n : !ascendc.local_tensor<8xf32>, !ascendc.global_tensor<?xf32>, i32
+  %a, %b = scf.for %i = %c0 to %c2 step %c1 iter_args(%cur = %init, %saved = %other) -> (!ascendc.local_tensor<8xf32>, !ascendc.local_tensor<8xf32>) {
+    %second = arith.cmpi eq, %i, %c1 : index
+    %next, %keep = scf.if %second -> (!ascendc.local_tensor<8xf32>, !ascendc.local_tensor<8xf32>) {
+      %updated = ascendc.local_tensor_auto veccalc() : <8xf32>
+      ascendc.data_copy_l2 %updated, %cur, %n : !ascendc.local_tensor<8xf32>, !ascendc.local_tensor<8xf32>, i32
+      ascendc.local_tensor.set_value %updated, %i, %v : !ascendc.local_tensor<8xf32>, index, f32
+      scf.yield %updated, %saved : !ascendc.local_tensor<8xf32>, !ascendc.local_tensor<8xf32>
+    } else {
+      scf.yield %cur, %cur : !ascendc.local_tensor<8xf32>, !ascendc.local_tensor<8xf32>
+    }
+    scf.yield %next, %keep : !ascendc.local_tensor<8xf32>, !ascendc.local_tensor<8xf32>
+  }
+  return %a, %b : !ascendc.local_tensor<8xf32>, !ascendc.local_tensor<8xf32>
+}
+
+// Reloading the source must not overwrite the previous result before its reader.
+// CHECK-LABEL: func.func @inplace_no_coalesce_reloaded_source(
+// CHECK:       scf.for
+// CHECK:       ascendc.data_copy_l2 %[[SRC:.*]], %arg0,
+// CHECK:       ascendc.data_copy_l2 %arg1,
+// CHECK:       ascendc.data_copy_l2 %[[DST:.*]], %[[SRC]],
+// CHECK:       ascendc.local_tensor.set_value %[[DST]],
+func.func @inplace_no_coalesce_reloaded_source(%x: !ascendc.global_tensor<?xf32>, %y: !ascendc.global_tensor<?xf32>, %init: !ascendc.local_tensor<8xf32>, %v: f32) -> !ascendc.local_tensor<8xf32> {
+  %c0 = arith.constant 0 : index
+  %c1 = arith.constant 1 : index
+  %c2 = arith.constant 2 : index
+  %n = arith.constant 8 : i32
+  %res = scf.for %i = %c0 to %c2 step %c1 iter_args(%prev = %init) -> (!ascendc.local_tensor<8xf32>) {
+    %src = ascendc.local_tensor_auto veccalc() : <8xf32>
+    ascendc.data_copy_l2 %src, %x, %n : !ascendc.local_tensor<8xf32>, !ascendc.global_tensor<?xf32>, i32
+    ascendc.data_copy_l2 %y, %prev, %n : !ascendc.global_tensor<?xf32>, !ascendc.local_tensor<8xf32>, i32
+    %updated = ascendc.local_tensor_auto veccalc() : <8xf32>
+    ascendc.data_copy_l2 %updated, %src, %n : !ascendc.local_tensor<8xf32>, !ascendc.local_tensor<8xf32>, i32
+    ascendc.local_tensor.set_value %updated, %i, %v : !ascendc.local_tensor<8xf32>, index, f32
+    scf.yield %updated : !ascendc.local_tensor<8xf32>
+  }
+  return %res : !ascendc.local_tensor<8xf32>
+}
+
+// CHECK-LABEL: func.func @dont_widen_selected_buffer_in_place(
+// CHECK-COUNT-2: ascendc.local_tensor_auto veccalc() : <4480xbf16>
+// CHECK: %[[DST:.*]] = ascendc.local_tensor_auto veccalc() : <4480xf32>
+// CHECK: ascendc.cast_l2 %[[DST]],
+func.func @dont_widen_selected_buffer_in_place(%cond: i1, %src: !ascendc.global_tensor<?xbf16>) {
+  %a = ascendc.local_tensor_auto veccalc() : <4480xbf16>
+  %b = ascendc.local_tensor_auto veccalc() : <4480xbf16>
+  %out = ascendc.local_tensor_auto veccalc() : <4480xf32>
+  %n = arith.constant 4480 : i64
+  ascendc.data_copy_l2 %a, %src, %n : !ascendc.local_tensor<4480xbf16>, !ascendc.global_tensor<?xbf16>, i64
+  ascendc.data_copy_l2 %b, %src, %n : !ascendc.local_tensor<4480xbf16>, !ascendc.global_tensor<?xbf16>, i64
+  %w = scf.if %cond -> (!ascendc.local_tensor<4480xbf16>) {
+    scf.yield %a : !ascendc.local_tensor<4480xbf16>
+  } else {
+    scf.yield %b : !ascendc.local_tensor<4480xbf16>
+  }
+  ascendc.cast_l2 %out, %w, %n {roundMode = 0 : i32} : !ascendc.local_tensor<4480xf32>, !ascendc.local_tensor<4480xbf16>, i64
+  return
+}
