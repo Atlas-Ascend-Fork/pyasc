@@ -10,7 +10,7 @@ from typing import Any, Iterable, Optional, Protocol, Tuple, Type, Union
 from typing_extensions import TypeGuard
 
 from asc.common.compat import isinstance
-from asc.language.core.dtype import DataType
+from asc.language.core.dtype import DataType, KnownTypes as KT
 from asc.language.core.ir_value import PlainValue, RuntimeInt
 from asc.language.core.utils import get_type_name
 
@@ -73,6 +73,24 @@ def verify_runtime_ints(values: Iterable[Any], name: str, size: Optional[int] = 
     if not all(is_runtime_int(value) for value in values):
         raise TypeError(f"All values in '{name}' must be int or integer PlainValue")
     return values
+
+
+def verify_insert_slice(dst: Any, src: Any, offsets: Iterable[Any], tensor_type: Type) -> Tuple[RuntimeInt, ...]:
+    """Check a tile update using the local tensor class of the JIT or interpreter."""
+    check_type("dst", dst, tensor_type)
+    check_type("src", src, tensor_type)
+    if dst.dtype != src.dtype:
+        raise RuntimeError(f"'dst' and 'src' must have the same dtype, got {dst.dtype} and {src.dtype}")
+    if dst.dtype == KT.int1:
+        raise RuntimeError("'insert_slice' requires byte-addressable numeric elements")
+    if dst.rank not in (1, 2):
+        raise RuntimeError(f"'dst' must be a 1D or 2D tensor, got rank {dst.rank}")
+    if src.rank != dst.rank:
+        raise RuntimeError(f"'src' rank {src.rank} must match 'dst' rank {dst.rank}")
+    for dim, (src_dim, dst_dim) in enumerate(zip(src.shape, dst.shape)):
+        if src_dim > dst_dim:
+            raise RuntimeError(f"'src' shape {src.shape} exceeds 'dst' shape {dst.shape} at dimension {dim}")
+    return verify_runtime_ints(offsets, "offsets", dst.rank)
 
 
 def verify_shape(shape: Iterable[int], name: str = "shape", size: Optional[int] = None) -> Tuple[int, ...]:

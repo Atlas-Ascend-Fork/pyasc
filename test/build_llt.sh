@@ -532,14 +532,14 @@ function run_python_ut()
                 -o cache_dir="${COV_DIR}/.pytest_cache"
         elif [[ "${PYTHON_TEST_TARGET}" != "all" ]] \
             && [[ "${PYTHON_TEST_TARGET}" != "lib/host" ]]; then
-            python3 -m pytest -v ${test_path} -n auto \
+            python3 -m pytest -v "${test_path}" -n auto \
                 --cov="$SRC_DIR" --cov-report= \
                 -o cache_dir="${COV_DIR}/.pytest_cache"
         else
-            python3 -m pytest -v ${test_path} -n auto -k "not host" \
+            python3 -m pytest -v "${test_path}" -n auto -k "not host" \
                 --cov="$SRC_DIR" --cov-report= \
                 -o cache_dir="${COV_DIR}/.pytest_cache"
-            python3 -m pytest -v ${test_path} -n 1 -k "host" \
+            python3 -m pytest -v "${test_path}" -n 1 -k "host" \
                 --cov="$SRC_DIR" --cov-append --cov-report= \
                 -o cache_dir="${COV_DIR}/.pytest_cache"
         fi
@@ -553,10 +553,10 @@ function run_python_ut()
         if [[ "${PYTHON_TEST_TARGET}" == "lib/host" ]] && [[ "${test_path}" == "$UT_PATH/lib/host" ]]; then
             python3 -m pytest -v "${test_path}" -n 1 -k "host"
         elif [[ "${PYTHON_TEST_TARGET}" != "all" ]] && [[ "${PYTHON_TEST_TARGET}" != "lib/host" ]]; then
-            python3 -m pytest -v ${test_path} -n auto
+            python3 -m pytest -v "${test_path}" -n auto
         else
-            python3 -m pytest -v ${test_path} -n auto -k "not host"
-            python3 -m pytest -v ${test_path} -n 1 -k "host"
+            python3 -m pytest -v "${test_path}" -n auto -k "not host"
+            python3 -m pytest -v "${test_path}" -n 1 -k "host"
         fi
     fi
 }

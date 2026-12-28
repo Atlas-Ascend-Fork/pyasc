@@ -538,3 +538,79 @@ func.func @lower_arange_runtime_i32(%arg0: i32, %arg1: i32) -> tensor<64xi32, #a
   %0 = asctile.arange %arg0, %arg1 : tensor<64xi32, #asctile.local<UB>>
   return %0 : tensor<64xi32, #asctile.local<UB>>
 }
+
+// -----
+
+// CHECK-LABEL: func.func @lower_insert_slice_1d(
+// CHECK:       %[[DST:.*]] = ascendc.local_tensor_auto veccalc() : <64xf32>
+// CHECK:       ascendc.data_copy_l2 %[[DST]], %{{.*}}, %c64_i32 {direction = #ascendc.copy_direction<veccalc, veccalc>}
+// CHECK:       %[[SUB:.*]] = ascendc.local_tensor.subindex %[[DST]][%c8_i32]
+// CHECK:       ascendc.data_copy_l2 %[[SUB]],
+// CHECK-NOT:   ascendc.local_tensor.set_value
+// CHECK:       return
+// RESULT-LABEL: func.func @lower_insert_slice_1d(
+// RESULT:      return
+func.func @lower_insert_slice_1d(%dst: tensor<64xf32, #asctile.local<UB>>, %src: tensor<16xf32, #asctile.local<UB>>) -> tensor<64xf32, #asctile.local<UB>> {
+  %c8_i32 = arith.constant 8 : i32
+  %0 = asctile.insert_slice %src into %dst[%c8_i32] : tensor<16xf32, #asctile.local<UB>> into tensor<64xf32, #asctile.local<UB>>
+  return %0 : tensor<64xf32, #asctile.local<UB>>
+}
+
+// CHECK-LABEL: func.func @lower_insert_slice_2d_strided(
+// CHECK:       %[[DST:.*]] = ascendc.local_tensor_auto veccalc() : <16x32xf32>
+// CHECK:       ascendc.data_copy_l2 %[[DST]], %{{.*}}, %c512_i32 {direction = #ascendc.copy_direction<veccalc, veccalc>}
+// CHECK:       %[[SUB:.*]] = ascendc.local_tensor.subindex %[[DST]][%c72_i32]
+// CHECK:       %[[PARAMS:.*]] = ascendc.construct !ascendc.data_copy_params(%c4_i32, %c2_i32, %c0_i32, %c2_i32)
+// CHECK:       ascendc.data_copy_l2 %[[SUB]], %{{.*}}, %[[PARAMS]]
+// CHECK-NOT:   ascendc.local_tensor.set_value
+// CHECK:       return
+func.func @lower_insert_slice_2d_strided(%dst: tensor<16x32xf32, #asctile.local<UB>>, %src: tensor<4x16xf32, #asctile.local<UB>>) -> tensor<16x32xf32, #asctile.local<UB>> {
+  %c2_i32 = arith.constant 2 : i32
+  %c8_i32 = arith.constant 8 : i32
+  %0 = asctile.insert_slice %src into %dst[%c2_i32, %c8_i32] : tensor<4x16xf32, #asctile.local<UB>> into tensor<16x32xf32, #asctile.local<UB>>
+  return %0 : tensor<16x32xf32, #asctile.local<UB>>
+}
+
+// CHECK-LABEL: func.func @lower_insert_slice_1d_clipped(
+// CHECK:       %[[DST:.*]] = ascendc.local_tensor_auto veccalc() : <64xf32>
+// CHECK:       ascendc.data_copy_l2 %[[DST]], %{{.*}}, %c64_i32 {direction = #ascendc.copy_direction<veccalc, veccalc>}
+// CHECK:       scf.if
+// CHECK:         ascendc.data_copy_l2
+// CHECK:       scf.if
+// CHECK:         scf.for
+// CHECK:           ascendc.local_tensor.get_value
+// CHECK:           ascendc.local_tensor.set_value %[[DST]],
+// CHECK-NOT:   asctile.insert_slice
+// CHECK:       return
+func.func @lower_insert_slice_1d_clipped(%dst: tensor<64xf32, #asctile.local<UB>>, %src: tensor<32xf32, #asctile.local<UB>>, %offset: i32) -> tensor<64xf32, #asctile.local<UB>> {
+  %0 = asctile.insert_slice %src into %dst[%offset] : tensor<32xf32, #asctile.local<UB>> into tensor<64xf32, #asctile.local<UB>>
+  return %0 : tensor<64xf32, #asctile.local<UB>>
+}
+
+// CHECK-LABEL: func.func @lower_insert_slice_unaligned(
+// CHECK:       %[[DST:.*]] = ascendc.local_tensor_auto veccalc() : <64xf32>
+// CHECK:       ascendc.data_copy_l2 %[[DST]], %{{.*}}, %c64_i32 {direction = #ascendc.copy_direction<veccalc, veccalc>}
+// CHECK-NOT:   ascendc.data_copy_l2
+// CHECK:       scf.for
+// CHECK:         ascendc.local_tensor.get_value
+// CHECK:         ascendc.local_tensor.set_value %[[DST]],
+// CHECK:       return
+func.func @lower_insert_slice_unaligned(%dst: tensor<64xf32, #asctile.local<UB>>, %src: tensor<16xf32, #asctile.local<UB>>) -> tensor<64xf32, #asctile.local<UB>> {
+  %c3_i32 = arith.constant 3 : i32
+  %0 = asctile.insert_slice %src into %dst[%c3_i32] : tensor<16xf32, #asctile.local<UB>> into tensor<64xf32, #asctile.local<UB>>
+  return %0 : tensor<64xf32, #asctile.local<UB>>
+}
+
+// CHECK-LABEL: func.func @insert_dynamic_rows(
+// CHECK-NOT:   ascendc.local_tensor.get_value
+// CHECK:       ascendc.local_tensor.subindex
+// CHECK:       ascendc.data_copy_l2
+// CHECK-NOT:   ascendc.local_tensor.get_value
+// CHECK-NOT:   ascendc.local_tensor.set_value
+// CHECK-NOT:   scf.for
+// CHECK:       return
+func.func @insert_dynamic_rows(%dst: tensor<16x32xf32, #asctile.local<UB>>, %src: tensor<4x32xf32, #asctile.local<UB>>, %row: i32) -> tensor<16x32xf32, #asctile.local<UB>> {
+  %c0_i32 = arith.constant 0 : i32
+  %u = asctile.insert_slice %src into %dst[%row, %c0_i32] : tensor<4x32xf32, #asctile.local<UB>> into tensor<16x32xf32, #asctile.local<UB>>
+  return %u : tensor<16x32xf32, #asctile.local<UB>>
+}

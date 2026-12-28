@@ -16,10 +16,10 @@ from asc.language.core.dtype import KnownTypes as KT
 from asc.language.core.ir_value import RuntimeInt, RuntimeNumeric, materialize_ir_value as _mat
 from asc.language.core.utils import global_builder, require_jit
 
-from .local_tensor import LocalTensor
+from .local_tensor import LocalTensor, bind_tensor_method
 from .tensor_location import TensorLocation
 from .utils import cast_tensor_location as cast_loc, create_tile, infer_common_dtype
-from .validation import check_dtype, check_runtime_int, check_type, verify_runtime_ints
+from .validation import check_dtype, check_runtime_int, check_type, verify_insert_slice, verify_runtime_ints
 
 
 @require_jit
@@ -225,4 +225,48 @@ def reindex(src: LocalTensor, index: LocalTensor) -> LocalTensor:
     index = cast_loc(index, TensorLocation.UB)
     ir_type = asctile.ir.get_asctile_LocalTensorType(index.shape, src.dtype.to_ir(), TensorLocation.UB)
     handle = global_builder.get_ir_builder().create_asctile_ReindexOp(ir_type, src.to_ir(), index.to_ir())
+    return cast_loc(LocalTensor(handle))
+
+
+@bind_tensor_method
+@require_jit
+def insert_slice(dst: LocalTensor, src: LocalTensor, offsets: Iterable[RuntimeInt]) -> LocalTensor:
+    """
+    Insert a local tensor slice into a destination local tensor in UB at static or dynamic offsets.
+
+    The result is a new value. The compiler may reuse the destination buffer only when
+    doing so preserves all readers of the original tensor. Each dimension is clipped to
+    the remaining destination extent. Negative or out-of-range offsets write nothing.
+
+    Args:
+        dst: The destination 1D or 2D local tensor in UB.
+        src: The source slice tensor with the same rank and dtype as ``dst`` and shape ``<= dst.shape``.
+        offsets: Destination offsets along each dimension of ``dst``.
+
+    Returns:
+        LocalTensor: The updated local tensor with the same shape and dtype as ``dst``.
+
+    Raises:
+        TypeError: If ``dst`` or ``src`` is not a ``LocalTensor``, or ``offsets`` contains non-integer values.
+        ValueError: If ``len(offsets)`` does not match ``dst.rank``.
+        RuntimeError: If dtypes, ranks, or shapes are incompatible.
+
+    Examples:
+        Insert a 1D slice into a 1D UB tensor at a static offset: ::
+
+            updated = asctile.insert_slice(dst, src, [8])
+
+        Update one row of a 2D UB tensor inside a loop using method syntax: ::
+
+            acc = asctile.zeros([4, 32], dtype=asctile.float32)
+            for row in asctile.range(4):
+                acc = acc.insert_slice(row_tile, [row, 0])
+    """
+    offsets = verify_insert_slice(dst, src, offsets, LocalTensor)
+    dst = cast_loc(dst, TensorLocation.UB)
+    src = cast_loc(src, TensorLocation.UB)
+    offsets_ir = [_mat(v, KT.int32).to_ir() for v in offsets]
+    dst_ir = dst.to_ir()
+    builder = global_builder.get_ir_builder()
+    handle = builder.create_asctile_InsertSliceOp(dst_ir.get_type(), src.to_ir(), dst_ir, offsets_ir)
     return cast_loc(LocalTensor(handle))

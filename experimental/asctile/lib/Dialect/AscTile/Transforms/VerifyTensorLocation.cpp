@@ -119,6 +119,11 @@ void VerifyTensorLocationPass::runOnOperation()
         if (badLoc(op, result, "result", {TL::UB, TL::L0C}))
             signalPassFailure();
     });
+    funcOp.walk([this](InsertSliceOp op) {
+        if (badLoc(op, op.getSource().getType(), "source", TL::UB) ||
+            badLoc(op, op.getDest().getType(), "dest", TL::UB))
+            signalPassFailure();
+    });
 }
 
 } // namespace

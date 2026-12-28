@@ -431,4 +431,14 @@ def ReindexOp : AscTile_Op<"reindex", [AllElementTypesMatch<["src", "result"]>]>
   let assemblyFormat = "$src `,` $index attr-dict `:` type($src) `,` type($index) `,` type($result)";
 }
 
+def InsertSliceOp : AscTile_Op<"insert_slice", [
+  Pure, AllTypesMatch<["dest", "result"]>, AllElementTypesMatch<["source", "dest"]>, AllRanksMatch<["source", "dest"]>
+]> {
+  let summary = "Return a new UB local tensor with a slice updated at the given offsets";
+  let arguments = (ins NumericLocalTensor:$source, NumericLocalTensor:$dest, Variadic<I32>:$offsets);
+  let results = (outs NumericLocalTensor:$result);
+  let assemblyFormat = "$source `into` $dest `[` $offsets `]` attr-dict `:` type($source) `into` type($dest)";
+  let hasVerifier = 1;
+}
+
 #endif // ASCTILE_OPS_TD

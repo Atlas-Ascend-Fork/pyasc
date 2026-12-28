@@ -548,7 +548,7 @@
             y = [1, 2]
         z = y + 2   # y未定义
     ```
-  注：由于`x`为变量，无法在编译期确定if语句结果。可通过使用`x: asc.ConsExpr[int]`解决该问题。
+  注：若 `x` 是运行时变量，编译期无法确定执行哪个分支。将参数声明为 `x: asc.ConstExpr[int]` 并传入编译期常量后，编译器只处理选中的分支。若之后还要使用 `y`，需确保选中的分支已为它赋值，且它的类型支持后续运算。
 
 - 无符号整数类型进行比较运算
 
@@ -560,7 +560,7 @@
     def cmpi_function(mask_low: np.uint64, mask_high: np.uint64):
         if mask_low > 0 and mask_high > 0:  # 数字0也为无符号整数类型
             mask = [mask_low, mask_high]
-            asc.add(z, x, y, mask=mask, repeat_time=1, repeat_params=asc.BinaryRepeatParams(1, 1, 1, 8, 8, 8))
+            asc.add(z, x, y, mask=mask, repeat_times=1, repeat_params=asc.BinaryRepeatParams(1, 1, 1, 8, 8, 8))
 
     mask_low = np.uint64(2**64-1)
     mask_high = np.uint64(2**64-1)
@@ -574,7 +574,7 @@
     def cmpi_function(mask_low: np.int64, mask_high: np.int64):
         if mask_low != 0 and mask_high != 0:
             mask = [mask_low, mask_high]
-            asc.add(z, x, y, mask=mask, repeat_time=1, repeat_params=asc.BinaryRepeatParams(1, 1, 1, 8, 8, 8))
+            asc.add(z, x, y, mask=mask, repeat_times=1, repeat_params=asc.BinaryRepeatParams(1, 1, 1, 8, 8, 8))
 
     mask_low = np.int64(-1)    # int64(-1)在强转为uint64时等于2**64-1
     mask_high = np.int64(-1)

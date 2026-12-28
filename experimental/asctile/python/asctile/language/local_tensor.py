@@ -11,7 +11,7 @@ from __future__ import annotations
 import functools
 import inspect
 import math
-from typing import Callable, Final, Optional, Tuple, TypeVar, Union, overload
+from typing import Callable, Final, Iterable, Optional, Tuple, TypeVar, Union, overload
 from typing_extensions import Self, TypeAlias
 
 from asc._C import ir
@@ -326,6 +326,11 @@ class LocalTensor(IRValue):
         ...
 
     def transpose(self, *axis: int) -> Self:
+        ...
+
+    # Indexing operations
+
+    def insert_slice(self, src: Self, offsets: Iterable[RuntimeInt]) -> Self:
         ...
 
 

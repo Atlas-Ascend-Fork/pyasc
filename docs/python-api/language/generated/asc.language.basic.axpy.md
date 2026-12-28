@@ -50,8 +50,8 @@ dst[i] = src[i] \* scalar + dst[i]
     - 操作数 16 位：mask ∈ [1, 128]
     - 操作数 32 位：mask ∈ [1, 64]
     - 操作数 64 位：mask ∈ [1, 32]
-- repeat_time：重复迭代次数。矢量计算单元，每次读取连续的256Bytes数据进行计算，为完成对输入数据的处理，
-  必须通过多次迭代（repeat）才能完成所有数据的读取与计算。repeat_time表示迭代的次数。
+- repeat_times：重复迭代次数。矢量计算单元，每次读取连续的256Bytes数据进行计算，为完成对输入数据的处理，
+  必须通过多次迭代（repeat）才能完成所有数据的读取与计算。repeat_times表示迭代的次数。
 - repeat_params：控制操作数地址步长的参数。UnaryRepeatParams类型，包含操作数相邻迭代间相同data_block的地址步长，操作数同一迭代内不同data_block的地址步长等参数。
 
 **约束说明**
@@ -68,14 +68,14 @@ dst[i] = src[i] \* scalar + dst[i]
 - tensor高维切分计算样例-mask连续模式
   ```python
   params = asc.UnaryRepeatParams(1, 1, 8, 8)
-  asc.axpy(dst, src, 2.0, mask=128, repeat_time=4, repeat_params=params)
+  asc.axpy(dst, src, 2.0, mask=128, repeat_times=4, repeat_params=params)
   ```
 - tensor高维切分计算样例-mask逐bit模式
   ```python
   uint64_max = 2**64 - 1
   mask = [uint64_max, uint64_max]
   params = asc.UnaryRepeatParams(1, 1, 8, 8)
-  asc.axpy(dst, src, 2.0, mask=mask, repeat_time=4, repeat_params=params)
+  asc.axpy(dst, src, 2.0, mask=mask, repeat_times=4, repeat_params=params)
   ```
 - tensor前n个数据计算样例
   ```python

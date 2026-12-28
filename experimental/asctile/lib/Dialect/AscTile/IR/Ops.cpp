@@ -534,6 +534,25 @@ LogicalResult CVStrategyOp::verify()
 }
 
 //===----------------------------------------------------------------------===//
+// InsertSliceOp
+//===----------------------------------------------------------------------===//
+
+LogicalResult InsertSliceOp::verify()
+{
+    auto srcType = getSource().getType();
+    auto dstType = getDest().getType();
+    int64_t rank = srcType.getRank();
+    if (rank < 1 || rank > 2)
+        return emitOpError("only supports 1D or 2D tensors as operand and result");
+    if (static_cast<int64_t>(getOffsets().size()) != rank)
+        return emitOpError("number of offsets must match tensor rank");
+    for (auto [srcDim, dstDim] : llvm::zip_equal(srcType.getShape(), dstType.getShape()))
+        if (srcDim > dstDim)
+            return emitOpError("source slice shape must not exceed destination tensor shape");
+    return success();
+}
+
+//===----------------------------------------------------------------------===//
 // AscTileDialect
 //===----------------------------------------------------------------------===//
 

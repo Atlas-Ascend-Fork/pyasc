@@ -57,6 +57,34 @@ printf 'ROUTING=%s|%s|%s|%s\\n' "$NEED_CPP_TEST" "$CPP_TEST_TARGET" "$NEED_PYTHO
         self.assertIn("ROUTING=", result.stdout)
         return tuple(result.stdout.rsplit("ROUTING=", 1)[1].strip().split("|"))
 
+    def test_python_ut_preserves_spaces_in_path(self):
+        command = """source "$1"
+UT_PATH="$PWD/unit tests"
+PYTHON_TEST_TARGET="$2"
+COV="$3"
+mkdir -p "$UT_PATH/language/core"
+python3() {
+    if [[ "$1" == "-m" && "$2" == "pytest" ]]; then
+        printf '%s\\n' "$4"
+    elif [[ "$2" == *pkg_resources* ]]; then
+        printf '%s\\n' "$PWD"
+    fi
+}
+coverage() { :; }
+run_python_ut
+"""
+        for target, cov, calls in (("all", "false", 2), ("language/core", "false", 1), ("all", "true", 2),
+                                   ("language/core", "true", 1)):
+            with self.subTest(target=target, cov=cov):
+                result = subprocess.run(
+                    ["bash", "-c", command, "paths", str(self.functions), target, cov], cwd=self.directory,
+                    env=self.environment, text=True, capture_output=True, timeout=30)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                test_path = (self.directory / "unit tests").resolve()
+                if target != "all":
+                    test_path /= target
+                self.assertEqual(result.stdout.splitlines().count(str(test_path)), calls)
+
     def test_cmake_files_are_excluded_from_whitelist(self):
         for filename in ("CMakeLists.txt", "cmake/CMakeLists.txt", "lib/Target/AscendC/Adv/CMakeLists.txt"):
             with self.subTest(filename=filename):

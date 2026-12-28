@@ -154,6 +154,7 @@ Indexing operations
     :toctree: generated
     :nosignatures:
 
+    insert_slice
     mask
     reindex
     where

@@ -42,13 +42,17 @@
 #include "asctile/Dialect/AscendC/Utils/Utils.h"
 
 #include "ascir/Dialect/Asc/IR/Asc.h"
+#include "ascir/Dialect/Asc/Utils/Constants.h"
 #include "ascir/Dialect/Asc/Utils/Utils.h"
 #include "ascir/Dialect/Utils/Utils.h"
 
+#include "mlir/Dialect/Arith/IR/Arith.h"
 #include "mlir/Dialect/Func/IR/FuncOps.h"
 #include "mlir/Dialect/SCF/IR/SCF.h"
+#include "mlir/IR/Matchers.h"
 #include "llvm/ADT/STLExtras.h"
 #include "llvm/Support/Debug.h"
+#include "llvm/Support/MathExtras.h"
 
 #include <unordered_map>
 #include <unordered_set>
@@ -141,7 +145,7 @@ class LifetimeInfo {
         auto* lastOp = lastUse->getOwner();
         Block* commonBlock = di->findNearestCommonDominator(getBeginLifeOp()->getBlock(), lastOp->getBlock());
 
-        Operation* lastUseParentOp;
+        Operation* lastUseParentOp = nullptr;
         if (auto blockArg = llvm::dyn_cast<BlockArgument>(lastUse->get()))
             lastUseParentOp = blockArg.getOwner()->getParentOp();
 
@@ -376,6 +380,10 @@ bool canReuse(const LifetimeInfo& topTensorLTI, const LifetimeInfo& bottomTensor
             else if (root == bottom)
                 bottomOpnds.push_back(&operand);
         }
+        // A branch or select can hide the allocation behind a merged value.
+        // Without both operands we cannot verify that the operation permits in-place reuse.
+        if (topOpnds.empty() || bottomOpnds.empty())
+            return false;
         for (auto* topOpnd : topOpnds) {
             for (auto* bottomOpnd : bottomOpnds) {
                 if (!reuse.canReuse(*topOpnd, *bottomOpnd)) {
@@ -477,11 +485,385 @@ void processTensorList(ArrayRef<LifetimeInfo> tensorsLifeTimes, DominanceInfo& d
     }
 }
 
+bool areMutuallyExclusiveIfBranches(Operation* a, Operation* b)
+{
+    DenseMap<Operation*, bool> aIfSides;
+    for (Operation* cur = a; cur != nullptr; cur = cur->getParentOp()) {
+        if (auto ifOp = dyn_cast_or_null<scf::IfOp>(cur->getParentOp())) {
+            bool inThen = (cur->getParentRegion() == &ifOp.getThenRegion());
+            aIfSides[ifOp.getOperation()] = inThen;
+        }
+    }
+    for (Operation* cur = b; cur != nullptr; cur = cur->getParentOp()) {
+        if (auto ifOp = dyn_cast_or_null<scf::IfOp>(cur->getParentOp())) {
+            auto it = aIfSides.find(ifOp.getOperation());
+            if (it != aIfSides.end()) {
+                bool inThen = (cur->getParentRegion() == &ifOp.getThenRegion());
+                if (inThen != it->second)
+                    return true;
+            }
+        }
+    }
+    return false;
+}
+
+Operation* getNearestEnclosingLoop(Operation* op)
+{
+    for (Operation* cur = op->getParentOp(); cur != nullptr; cur = cur->getParentOp()) {
+        if (isa<scf::ForOp, scf::WhileOp>(cur))
+            return cur;
+    }
+    return nullptr;
+}
+
+void collectDirectAndViewUses(Value val, SmallVectorImpl<OpOperand*>& uses)
+{
+    for (OpOperand& use : val.getUses()) {
+        Operation* owner = use.getOwner();
+        if (isa<CastOpInterface>(owner) || isa<ascendc::LocalTensorSubIndexOp>(owner))
+            collectDirectAndViewUses(owner->getResult(0), uses);
+        else
+            uses.push_back(&use);
+    }
+}
+
+// A hoisted select may keep the old buffer only on the path on which no update runs.
+// Ordering the select before the copy says nothing about readers of its result.
+bool selectsUnmodifiedBranch(OpOperand& use, Operation* mutationPoint)
+{
+    auto select = cast<arith::SelectOp>(use.getOwner());
+    for (auto* op = mutationPoint; op; op = op->getParentOp()) {
+        auto branch = dyn_cast_or_null<scf::IfOp>(op->getParentOp());
+        if (branch && branch.getCondition() == select.getCondition()) {
+            bool updatesThen = op->getParentRegion() == &branch.getThenRegion();
+            return use.getOperandNumber() == (updatesThen ? 2U : 1U);
+        }
+    }
+    return false;
+}
+
+bool canMutateValueInPlace(Value val, Operation* mutationPoint, DominanceInfo& di)
+{
+    Operation* loop = getNearestEnclosingLoop(mutationPoint);
+    auto blockArg = dyn_cast<BlockArgument>(val);
+    if (blockArg) {
+        if (!loop || !isa<scf::ForOp>(loop) || blockArg.getOwner()->getParentOp() != loop ||
+            blockArg.getArgNumber() == 0)
+            return false;
+    } else {
+        auto alloc = val.getDefiningOp<TensorOp>();
+        // A captured value can be read again on the next iteration.
+        if (!alloc || alloc.getPosition() != ascendc::TPosition::VECCALC || getNearestEnclosingLoop(alloc) != loop)
+            return false;
+    }
+
+    SmallVector<OpOperand*> uses;
+    collectDirectAndViewUses(val, uses);
+    bool seenMutation = false;
+    for (OpOperand* use : uses) {
+        Operation* user = use->getOwner();
+        if (user == mutationPoint) {
+            // Two iter_args initialized from the same allocation must stay independent.
+            if (seenMutation)
+                return false;
+            seenMutation = true;
+            continue;
+        }
+        if (areMutuallyExclusiveIfBranches(user, mutationPoint))
+            continue;
+        if (isa<arith::SelectOp>(user) && selectsUnmodifiedBranch(*use, mutationPoint))
+            continue;
+        // Values escaping through an earlier region or select may still have readers.
+        if (isa<arith::SelectOp, scf::YieldOp, scf::ForOp, scf::WhileOp, ascendc::YieldOp>(user) ||
+            user->isAncestor(mutationPoint) || !ascendc::opPrecedes(user, mutationPoint, di))
+            return false;
+    }
+    if (!blockArg)
+        return true;
+    Value initArg = cast<scf::ForOp>(loop).getTiedLoopInit(blockArg)->get();
+    return canMutateValueInPlace(initArg, loop, di);
+}
+
+bool yieldsOnlyToSlot(Value val, scf::ForOp forOp, std::optional<unsigned> expectedSlot)
+{
+    SmallVector<Value> worklist{val};
+    DenseSet<Value> visited;
+    while (!worklist.empty()) {
+        Value cur = worklist.pop_back_val();
+        if (!visited.insert(cur).second)
+            continue;
+        for (OpOperand& use : cur.getUses()) {
+            Operation* owner = use.getOwner();
+            if (isa<CastOpInterface, ascendc::LocalTensorSubIndexOp, arith::SelectOp>(owner)) {
+                worklist.push_back(owner->getResult(0));
+            } else if (auto yieldOp = dyn_cast<scf::YieldOp>(owner)) {
+                Operation* parent = yieldOp->getParentOp();
+                if (parent == forOp.getOperation()) {
+                    if (use.getOperandNumber() != expectedSlot)
+                        return false;
+                } else if (auto ifOp = dyn_cast<scf::IfOp>(parent)) {
+                    worklist.push_back(ifOp.getResult(use.getOperandNumber()));
+                } else {
+                    return false;
+                }
+            } else if (isa<scf::ForOp, scf::WhileOp, ascendc::YieldOp>(owner)) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+// On every iteration, the incoming value must still refer to this slot's private
+// buffer. A select or if that can supply an external buffer invalidates the proof.
+bool hasPrivateBackedge(scf::ForOp loop, BlockArgument arg, Value updated)
+{
+    unsigned slot = arg.getArgNumber() - 1;
+    if (!yieldsOnlyToSlot(arg, loop, slot) || !yieldsOnlyToSlot(updated, loop, slot))
+        return false;
+    SmallVector<Value> worklist{loop.getBody()->getTerminator()->getOperand(slot)};
+    DenseSet<Value> visited;
+    while (!worklist.empty()) {
+        Value value = worklist.pop_back_val();
+        if (value == arg || value == updated || !visited.insert(value).second)
+            continue;
+        if (auto select = value.getDefiningOp<arith::SelectOp>()) {
+            worklist.push_back(select.getTrueValue());
+            worklist.push_back(select.getFalseValue());
+        } else if (auto branch = value.getDefiningOp<scf::IfOp>()) {
+            unsigned index = cast<OpResult>(value).getResultNumber();
+            worklist.push_back(branch.thenYield().getOperand(index));
+            worklist.push_back(branch.elseYield().getOperand(index));
+        } else {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool areSelectUsesAfterCopy(arith::SelectOp selOp, Operation* copyOp, Operation* mutLoop, DominanceInfo& di)
+{
+    if (getNearestEnclosingLoop(selOp) != mutLoop)
+        return false;
+    Operation* copyAnchor = selOp->getBlock()->findAncestorOpInBlock(*copyOp);
+    if (!copyAnchor)
+        return false;
+    SmallVector<Value> worklist{selOp.getResult()};
+    DenseSet<Value> visited;
+    while (!worklist.empty()) {
+        Value cur = worklist.pop_back_val();
+        if (!visited.insert(cur).second)
+            continue;
+        for (OpOperand& use : cur.getUses()) {
+            Operation* owner = use.getOwner();
+            if (isa<CastOpInterface, ascendc::LocalTensorSubIndexOp, arith::SelectOp>(owner)) {
+                worklist.push_back(owner->getResult(0));
+                continue;
+            }
+            if (auto yieldOp = dyn_cast<scf::YieldOp>(owner)) {
+                Operation* parent = yieldOp->getParentOp();
+                if (parent == mutLoop)
+                    continue;
+                if (auto ifOp = dyn_cast<scf::IfOp>(parent)) {
+                    worklist.push_back(ifOp.getResult(use.getOperandNumber()));
+                    continue;
+                }
+            }
+            if (mutLoop && !mutLoop->isAncestor(owner))
+                return false;
+            if (!ascendc::opPrecedes(copyAnchor, owner, di))
+                return false;
+        }
+    }
+    return true;
+}
+
+bool simplifyTrivialScfResults(func::FuncOp funcOp)
+{
+    bool changed = false;
+    SmallVector<arith::SelectOp> deadSelects;
+    funcOp.walk([&](arith::SelectOp selOp) {
+        if (selOp.getTrueValue() == selOp.getFalseValue())
+            deadSelects.push_back(selOp);
+    });
+    for (arith::SelectOp selOp : deadSelects) {
+        if (!selOp)
+            continue;
+        selOp.getResult().replaceAllUsesWith(selOp.getTrueValue());
+        selOp.erase();
+        changed = true;
+    }
+    funcOp.walk([&](scf::IfOp ifOp) {
+        if (ifOp.getNumResults() == 0 || !ifOp.elseBlock())
+            return;
+        auto thenYield = ifOp.thenYield();
+        auto elseYield = ifOp.elseYield();
+        for (unsigned i = 0; i < ifOp.getNumResults(); ++i) {
+            Value res = ifOp.getResult(i);
+            if (!res.use_empty() && thenYield.getOperand(i) == elseYield.getOperand(i)) {
+                res.replaceAllUsesWith(thenYield.getOperand(i));
+                changed = true;
+            }
+        }
+    });
+    funcOp.walk([&](scf::ForOp forOp) {
+        if (forOp.getNumResults() == 0)
+            return;
+        auto yieldOp = cast<scf::YieldOp>(forOp.getBody()->getTerminator());
+        for (unsigned i = 0; i < forOp.getNumResults(); ++i) {
+            Value iterArg = forOp.getRegionIterArg(i);
+            Value initArg = forOp.getInitArgs()[i];
+            if (yieldOp.getOperand(i) == iterArg) {
+                Value res = forOp.getResult(i);
+                if (!res.use_empty()) {
+                    res.replaceAllUsesWith(initArg);
+                    changed = true;
+                }
+                if (!iterArg.use_empty()) {
+                    SmallVector<OpOperand*> toReplace;
+                    for (OpOperand& use : iterArg.getUses()) {
+                        if (use.getOwner() != yieldOp.getOperation())
+                            toReplace.push_back(&use);
+                    }
+                    for (OpOperand* u : toReplace) {
+                        u->set(initArg);
+                        changed = true;
+                    }
+                }
+            }
+        }
+    });
+    return changed;
+}
+
+bool isFullUbToUbCopy(ascendc::DataCopyL2Op copyOp)
+{
+    if (auto dir = copyOp.getDirection();
+        dir && (dir->first != ascendc::TPosition::VECCALC || dir->second != ascendc::TPosition::VECCALC))
+        return false;
+    auto dstType = dyn_cast<ascendc::LocalTensorType>(copyOp.getDst().getType());
+    auto srcType = dyn_cast<ascendc::LocalTensorType>(copyOp.getSrc().getType());
+    if (!dstType || !srcType || dstType != srcType || !dstType.hasStaticShape())
+        return false;
+    APInt countVal;
+    if (!matchPattern(copyOp.getCalCount(), m_ConstantInt(&countVal)))
+        return false;
+    int64_t elemSize = ascendc::getElementTypeSize(dstType);
+    if (elemSize <= 0 || elemSize > ascendc::ubBlockSize)
+        return false;
+    int64_t elemsPerBlock = ascendc::ubBlockSize / elemSize;
+    int64_t alignedElems = static_cast<int64_t>(llvm::alignTo(dstType.getNumElements(), elemsPerBlock));
+    int64_t count = countVal.getSExtValue();
+    return count == dstType.getNumElements() || count == alignedElems;
+}
+
+void coalesceInplaceCopies(func::FuncOp funcOp, DominanceInfo& di)
+{
+    bool progress = true;
+    while (progress) {
+        progress = false;
+        SmallVector<ascendc::DataCopyL2Op> candidates;
+        funcOp.walk<WalkOrder::PreOrder>([&](ascendc::DataCopyL2Op copyOp) {
+            if (isFullUbToUbCopy(copyOp))
+                candidates.push_back(copyOp);
+        });
+        for (ascendc::DataCopyL2Op copyOp : candidates) {
+            if (!copyOp)
+                continue;
+            Value dstVal = copyOp.getDst();
+            Value srcVal = copyOp.getSrc();
+            if (dstVal.getType() != srcVal.getType() || dstVal == srcVal)
+                continue;
+            // Replacing even an unused view requires its new operand to dominate it.
+            if (llvm::any_of(dstVal.getUsers(), [&](Operation* user) { return !di.dominates(srcVal, user); }))
+                continue;
+            auto dstAlloc = dstVal.getDefiningOp<TensorOp>();
+            if (!dstAlloc || dstAlloc.getPosition() != ascendc::TPosition::VECCALC)
+                continue;
+            if (dstAlloc.getLoc()->findInstanceOf<FusedLocWith<asctile::BufferAttr>>())
+                continue;
+            auto srcRoot = ascendc::getAllocationRoot(srcVal);
+            if (srcRoot && srcRoot.getLoc()->findInstanceOf<FusedLocWith<asctile::BufferAttr>>())
+                continue;
+            Operation* mutLoop = getNearestEnclosingLoop(copyOp);
+            SmallVector<OpOperand*> dstUses;
+            collectDirectAndViewUses(dstAlloc, dstUses);
+            bool dstSafe = true;
+            for (OpOperand* u : dstUses) {
+                Operation* user = u->getOwner();
+                if (user == copyOp.getOperation())
+                    continue;
+                if (auto selOp = dyn_cast<arith::SelectOp>(user)) {
+                    if (areSelectUsesAfterCopy(selOp, copyOp, mutLoop, di))
+                        continue;
+                    dstSafe = false;
+                    break;
+                }
+                if ((mutLoop && !mutLoop->isAncestor(user)) || !di.dominates(copyOp.getOperation(), user)) {
+                    dstSafe = false;
+                    break;
+                }
+            }
+            if (!dstSafe)
+                continue;
+            if (!canMutateValueInPlace(srcVal, copyOp, di))
+                continue;
+            if (mutLoop) {
+                auto loop = dyn_cast<scf::ForOp>(mutLoop);
+                if (!loop)
+                    continue;
+                if (auto arg = dyn_cast<BlockArgument>(srcVal)) {
+                    if (!hasPrivateBackedge(loop, arg, dstVal))
+                        continue;
+                } else if (!yieldsOnlyToSlot(dstVal, loop, std::nullopt)) {
+                    // Reloading a local source must not overwrite a previous iteration's result.
+                    continue;
+                }
+            }
+            if (srcRoot) {
+                if (dstAlloc.getInput())
+                    srcRoot.setInput(true);
+                if (dstAlloc.getOutput())
+                    srcRoot.setOutput(true);
+            }
+            copyOp.erase();
+            dstAlloc->replaceAllUsesWith(ValueRange{srcVal});
+            dstAlloc.erase();
+            progress = true;
+            (void)simplifyTrivialScfResults(funcOp);
+            break;
+        }
+    }
+}
+
+void elideSelfCopies(func::FuncOp funcOp)
+{
+    SmallVector<ascendc::DataCopyL2Op> toErase;
+    funcOp.walk([&](ascendc::DataCopyL2Op copyOp) {
+        if (!isFullUbToUbCopy(copyOp))
+            return;
+        Value dst = copyOp.getDst();
+        Value src = copyOp.getSrc();
+        // Allocation roots forget subindex offsets and the current value of an iter_arg.
+        // Only reinterpretations are guaranteed to preserve the start address.
+        auto stripCasts = [](Value value) {
+            while (auto view = value.getDefiningOp<ascendc::LocalTensorReinterpretCastOp>())
+                value = view.getIn();
+            return value;
+        };
+        if (dst.getType() == src.getType() && stripCasts(dst) == stripCasts(src))
+            toErase.push_back(copyOp);
+    });
+    for (auto copyOp : toErase)
+        copyOp.erase();
+}
+
 struct ReuseTensorAllocationPass : public ascendc::impl::ReuseTensorAllocationBase<ReuseTensorAllocationPass> {
     void runOnOperation() override
     {
         func::FuncOp funcOp = getOperation();
         DominanceInfo di(funcOp);
+        coalesceInplaceCopies(funcOp, di);
 
         std::map<ascendc::TPosition, TensorLifeTimes> tensorsByPos;
         TensorSet crossGroup = collectCrossGroupTensors(funcOp);
@@ -518,6 +900,7 @@ struct ReuseTensorAllocationPass : public ascendc::impl::ReuseTensorAllocationBa
 
             processTensorList(tensorLifeTimes, di);
         }
+        elideSelfCopies(funcOp);
         funcOp.walk([](TensorOp op) {
             if (op->hasAttr(eraseMeAttr))
                 op.erase();

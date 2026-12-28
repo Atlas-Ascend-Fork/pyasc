@@ -444,3 +444,86 @@ func.func @cross_aiv_iter_arg(%arg0: !ascendc.local_tensor<16xf32>) {
     }
     return
 }
+
+// CHECK-LABEL: func.func @scf_for_yielded_from_scf_if_no_hazard(%arg0: !ascendc.local_tensor<16xf32>, %arg1: i1, %arg2: i32) {
+// CHECK:         %0 = ascendc.local_tensor_auto veccalc() : <64xf32>
+// CHECK-NEXT:    ascendc.duplicate_l2 %0, %cst, %c64_i64 : !ascendc.local_tensor<64xf32>, f32, i64
+// CHECK-NEXT:    %1 = scf.for %arg3 = %c0 to %c10 step %c1 iter_args(%arg4 = %0) -> (!ascendc.local_tensor<64xf32>) {
+// CHECK-NEXT:      %2 = scf.if %arg1 -> (!ascendc.local_tensor<64xf32>) {
+// CHECK-NEXT:        %3 = ascendc.local_tensor_auto veccalc() : <64xf32>
+// CHECK-NEXT:        ascendc.data_copy_l2 %3, %arg4, %c64_i64 {direction = #ascendc.copy_direction<veccalc, veccalc>} : !ascendc.local_tensor<64xf32>, !ascendc.local_tensor<64xf32>, i64
+// CHECK-NEXT:        %4 = ascendc.local_tensor.subindex %3[%arg2] : !ascendc.local_tensor<64xf32>, i32, !ascendc.local_tensor<64xf32>
+// CHECK-NEXT:        ascendc.data_copy_l2 %4, %arg0, %c16_i64 {direction = #ascendc.copy_direction<veccalc, veccalc>} : !ascendc.local_tensor<64xf32>, !ascendc.local_tensor<16xf32>, i64
+// CHECK-NEXT:        scf.yield %3 : !ascendc.local_tensor<64xf32>
+// CHECK-NEXT:      } else {
+// CHECK-NEXT:        scf.yield %arg4 : !ascendc.local_tensor<64xf32>
+// CHECK-NEXT:      }
+// CHECK-NEXT:      scf.yield %2 : !ascendc.local_tensor<64xf32>
+// CHECK-NEXT:    }
+// CHECK-NEXT:    return
+// CHECK-NEXT:  }
+func.func @scf_for_yielded_from_scf_if_no_hazard(%row: !ascendc.local_tensor<16xf32>, %cond: i1, %off: i32) {
+    %c0 = arith.constant 0 : index
+    %c10 = arith.constant 10 : index
+    %c1 = arith.constant 1 : index
+    %c16_i64 = arith.constant 16 : i64
+    %c64_i64 = arith.constant 64 : i64
+    %cst = arith.constant 0.0 : f32
+    %0 = ascendc.local_tensor_auto veccalc() : <64xf32>
+    ascendc.duplicate_l2 %0, %cst, %c64_i64 : !ascendc.local_tensor<64xf32>, f32, i64
+    %result = scf.for %i = %c0 to %c10 step %c1 iter_args(%tensor = %0) -> (!ascendc.local_tensor<64xf32>) {
+        %if_res = scf.if %cond -> (!ascendc.local_tensor<64xf32>) {
+            %clone = ascendc.local_tensor_auto veccalc() : <64xf32>
+            ascendc.data_copy_l2 %clone, %tensor, %c64_i64 {direction = #ascendc.copy_direction<veccalc, veccalc>} : !ascendc.local_tensor<64xf32>, !ascendc.local_tensor<64xf32>, i64
+            %view = ascendc.local_tensor.subindex %clone[%off] : !ascendc.local_tensor<64xf32>, i32, !ascendc.local_tensor<64xf32>
+            ascendc.data_copy_l2 %view, %row, %c16_i64 {direction = #ascendc.copy_direction<veccalc, veccalc>} : !ascendc.local_tensor<64xf32>, !ascendc.local_tensor<16xf32>, i64
+            scf.yield %clone : !ascendc.local_tensor<64xf32>
+        } else {
+            scf.yield %tensor : !ascendc.local_tensor<64xf32>
+        }
+        scf.yield %if_res : !ascendc.local_tensor<64xf32>
+    }
+    return
+}
+
+// CHECK-LABEL: func.func @scf_for_yielded_from_scf_if_used_after(%arg0: !ascendc.global_tensor<*xf32>, %arg1: i1) {
+// CHECK:         %0 = ascendc.local_tensor_auto veccalc() : <64xf32>
+// CHECK-NEXT:    %1 = scf.for %arg2 = %c0 to %c10 step %c1 iter_args(%arg3 = %0) -> (!ascendc.local_tensor<64xf32>) {
+// CHECK-NEXT:      %2 = scf.if %arg1 -> (!ascendc.local_tensor<64xf32>) {
+// CHECK-NEXT:        %4 = ascendc.local_tensor_auto veccalc() input : <64xf32>
+// CHECK-NEXT:        ascendc.data_copy_l2 %4, %arg0, %c64_i64 {direction = #ascendc.copy_direction<gm, veccalc>} : !ascendc.local_tensor<64xf32>, !ascendc.global_tensor<*xf32>, i64
+// CHECK-NEXT:        %5 = ascendc.local_tensor_auto veccalc() : <64xf32>
+// CHECK-NEXT:        ascendc.sub_l2 %5, %4, %arg3, %c64_i64 : !ascendc.local_tensor<64xf32>, !ascendc.local_tensor<64xf32>, !ascendc.local_tensor<64xf32>, i64
+// CHECK-NEXT:        scf.yield %4 : !ascendc.local_tensor<64xf32>
+// CHECK-NEXT:      } else {
+// CHECK-NEXT:        scf.yield %arg3 : !ascendc.local_tensor<64xf32>
+// CHECK-NEXT:      }
+// CHECK-NEXT:      %3 = ascendc.local_tensor_auto veccalc() : <64xf32>
+// CHECK-NEXT:      ascendc.if_aiv {
+// CHECK-NEXT:        %c64_i64_0 = arith.constant 64 : i64
+// CHECK-NEXT:        ascendc.data_copy_l2 %3, %2, %c64_i64_0 {direction = #ascendc.copy_direction<veccalc, veccalc>} : !ascendc.local_tensor<64xf32>, !ascendc.local_tensor<64xf32>, i64
+// CHECK-NEXT:      }
+// CHECK-NEXT:      scf.yield %3 : !ascendc.local_tensor<64xf32>
+// CHECK-NEXT:    }
+// CHECK-NEXT:    return
+// CHECK-NEXT:  }
+func.func @scf_for_yielded_from_scf_if_used_after(%arg0: !ascendc.global_tensor<*xf32>, %cond: i1) {
+    %c0 = arith.constant 0 : index
+    %c10 = arith.constant 10 : index
+    %c1 = arith.constant 1 : index
+    %c64_i64 = arith.constant 64 : i64
+    %0 = ascendc.local_tensor_auto veccalc() : <64xf32>
+    %result = scf.for %i = %c0 to %c10 step %c1 iter_args(%tensor = %0) -> (!ascendc.local_tensor<64xf32>) {
+        %if_res = scf.if %cond -> (!ascendc.local_tensor<64xf32>) {
+            %1 = ascendc.local_tensor_auto veccalc() : <64xf32>
+            ascendc.data_copy_l2 %1, %arg0, %c64_i64 {direction = #ascendc.copy_direction<gm, veccalc>} : !ascendc.local_tensor<64xf32>, !ascendc.global_tensor<*xf32>, i64
+            %2 = ascendc.local_tensor_auto veccalc() : <64xf32>
+            ascendc.sub_l2 %2, %1, %tensor, %c64_i64 : !ascendc.local_tensor<64xf32>, !ascendc.local_tensor<64xf32>, !ascendc.local_tensor<64xf32>, i64
+            scf.yield %1 : !ascendc.local_tensor<64xf32>
+        } else {
+            scf.yield %tensor : !ascendc.local_tensor<64xf32>
+        }
+        scf.yield %if_res : !ascendc.local_tensor<64xf32>
+    }
+    return
+}

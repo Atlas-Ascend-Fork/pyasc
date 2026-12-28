@@ -7,6 +7,7 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 
 from asc.experimental import asctile
+from asc.runtime.jit import MockValue
 import pytest
 
 from .helpers import copy_dtypes, index_dtypes
@@ -233,4 +234,80 @@ class TestReindex:
             asctile.reindex(src, index)
 
         with pytest.raises(RuntimeError, match="index"):
+            kernel[1]()
+
+
+class TestInsertSlice:
+
+    @pytest.mark.parametrize("dtype", valid_src_dtypes)
+    def test_insert_slice_1d_and_2d(self, jit_test, mock_launch, zero_tile, dtype):
+
+        @jit_test
+        def kernel(off: int):
+            dst1 = zero_tile([64], dtype)
+            src1 = zero_tile([16], dtype)
+            asctile.insert_slice(dst1, src1, [off])
+            dst1.insert_slice(src1, [61])
+            dst1.insert_slice(src1, [64])
+            dst1.insert_slice(src1, [0])
+            dst2 = zero_tile([16, 32], dtype)
+            src2 = zero_tile([4, 16], dtype)
+            dst2.insert_slice(src2, [off, 0])
+
+        kernel[1](MockValue(asctile.int32))
+        assert mock_launch.call_count == 1
+
+    def test_dtype_mismatch(self, jit_test, zero_tile):
+
+        @jit_test
+        def kernel():
+            dst = zero_tile([64], asctile.float32)
+            src = zero_tile([16], asctile.float16)
+            asctile.insert_slice(dst, src, [0])
+
+        with pytest.raises(RuntimeError, match="same dtype"):
+            kernel[1]()
+
+    def test_rank_invalid(self, jit_test, zero_tile):
+
+        @jit_test
+        def kernel():
+            dst = zero_tile([2, 4, 8], asctile.float32)
+            src = zero_tile([1, 2, 4], asctile.float32)
+            asctile.insert_slice(dst, src, [0, 0, 0])
+
+        with pytest.raises(RuntimeError, match="1D or 2D"):
+            kernel[1]()
+
+    def test_rank_mismatch(self, jit_test, zero_tile):
+
+        @jit_test
+        def kernel():
+            dst = zero_tile([8, 16], asctile.float32)
+            src = zero_tile([16], asctile.float32)
+            asctile.insert_slice(dst, src, [0, 0])
+
+        with pytest.raises(RuntimeError, match="rank"):
+            kernel[1]()
+
+    def test_shape_exceeds(self, jit_test, zero_tile):
+
+        @jit_test
+        def kernel():
+            dst = zero_tile([16], asctile.float32)
+            src = zero_tile([32], asctile.float32)
+            asctile.insert_slice(dst, src, [0])
+
+        with pytest.raises(RuntimeError, match="exceeds"):
+            kernel[1]()
+
+    def test_packed_bool(self, jit_test, zero_tile):
+
+        @jit_test
+        def kernel():
+            values = zero_tile([64], asctile.float32)
+            bits = values > 0
+            asctile.insert_slice(bits, bits, [0])
+
+        with pytest.raises(RuntimeError, match="byte-addressable"):
             kernel[1]()

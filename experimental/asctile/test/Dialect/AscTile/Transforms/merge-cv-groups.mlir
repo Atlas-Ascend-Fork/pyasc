@@ -568,3 +568,18 @@ func.func @interchange_for_with_yeild_arg(%arg0: tensor<32xf32, #asctile.local<U
   }
   return %0#0, %0#1 : tensor<32xf32, #asctile.local<UB>>, i32
 }
+
+// CHECK-LABEL: func.func @keep_explicit_group_operand(
+// CHECK:       %[[VIEW:.*]] = builtin.unrealized_conversion_cast %arg0 : tensor<64xf32> to tensor<64xf32, #asctile.local<UB>>
+// CHECK:       asctile.vector_group(%[[VIEW]] : tensor<64xf32, #asctile.local<UB>>) {
+// CHECK:         asctile.insert_slice %arg1 into %[[VIEW]][%c8_i32]
+// CHECK:       return
+func.func @keep_explicit_group_operand(%dst: tensor<64xf32>, %src: tensor<16xf32, #asctile.local<UB>>) -> tensor<64xf32, #asctile.local<UB>> {
+  %c8_i32 = arith.constant 8 : i32
+  %view = builtin.unrealized_conversion_cast %dst : tensor<64xf32> to tensor<64xf32, #asctile.local<UB>>
+  %result = asctile.vector_group(%view : tensor<64xf32, #asctile.local<UB>>) {
+    %updated = asctile.insert_slice %src into %view[%c8_i32] : tensor<16xf32, #asctile.local<UB>> into tensor<64xf32, #asctile.local<UB>>
+    asctile.yield %updated : tensor<64xf32, #asctile.local<UB>>
+  } : tensor<64xf32, #asctile.local<UB>>
+  return %result : tensor<64xf32, #asctile.local<UB>>
+}
