@@ -7,7 +7,10 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 
 from asc.experimental import asctile
+from asc.experimental.asctile.interpreter import operations as ops
+from asc.experimental.asctile.interpreter.types import GlobalAddress, GlobalTensor
 from asc.runtime.jit import MockTensor, MockValue
+import numpy as np
 import pytest
 
 from .helpers import copy_dtypes as valid_dtypes, index_dtypes
@@ -99,6 +102,33 @@ class TestCopyIn:
         with pytest.raises(RuntimeError, match="real_shape"):
             kernel[1](MockTensor(asctile.float32))
 
+    @pytest.mark.parametrize("loc", [
+        asctile.TensorLocation.L1,
+        asctile.TensorLocation.L0A,
+        asctile.TensorLocation.L0B,
+    ])
+    def test_real_shape_with_cube_2d(self, jit_test, mock_launch, loc):
+
+        @jit_test
+        def kernel(x_ptr: asctile.GlobalAddress, real_m: int, real_k: int):
+            # The last matmul tile has runtime bounds, but the GM row stride remains 48 elements.
+            x_gm = asctile.global_tensor(x_ptr, [48, 48])
+            asctile.copy_in(x_gm, [0, 0], [32, 32], loc, real_shape=[real_m, real_k], pad_value=0.0)
+
+        kernel[1](MockTensor(asctile.bfloat16), 5, 24)
+        kernel[1](MockTensor(asctile.bfloat16), 32, 32)
+        assert mock_launch.call_count == 2
+
+    def test_real_shape_with_bt_rejected(self, jit_test):
+
+        @jit_test
+        def kernel(x_ptr: asctile.GlobalAddress):
+            x_gm = asctile.global_tensor(x_ptr, [256])
+            asctile.copy_in(x_gm, [0], [128], asctile.TensorLocation.BT, real_shape=[64])
+
+        with pytest.raises(RuntimeError, match="real_shape"):
+            kernel[1](MockTensor(asctile.float32))
+
     def test_with_plain_value_offset(self, jit_test, mock_launch):
 
         @jit_test
@@ -111,6 +141,14 @@ class TestCopyIn:
 
 
 class TestCopyOut:
+
+    @pytest.mark.parametrize("shape", [(256, ), (1, 16, 16)])
+    def test_interpreter_rejects_non_matrix_l0c_store(self, shape):
+        dst = GlobalTensor(GlobalAddress(np.full(shape, -1, dtype=np.float32)), shape)
+        acc = ops.zeros_acc((16, 16), asctile.float32)
+        with pytest.raises(ValueError, match="2D global tensor"):
+            ops.copy_out(acc, dst, [0] * len(shape))
+        np.testing.assert_array_equal(dst.data, -1)
 
     @pytest.mark.parametrize("dtype", valid_dtypes)
     def test_copy_out(self, jit_test, mock_launch, zero_tile, dtype):

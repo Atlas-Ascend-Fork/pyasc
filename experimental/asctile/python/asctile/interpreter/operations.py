@@ -19,6 +19,7 @@ from asc.language.core.dtype import DataType
 
 from ..language.local_tensor import RoundMode
 from ..language.memory_ops import DistribMode
+from ..language.tensor_location import TensorLocation
 from ..language.validation import check_type, verify_insert_slice
 from .patch import override
 from .types import GlobalAddress, GlobalTensor, LocalTensor, cast_data, dtype_to_numpy
@@ -97,12 +98,15 @@ def global_tensor(base: GlobalAddress, shape: Iterable[Any], l2_cache: bool = Tr
     return GlobalTensor(base, shape)
 
 
-def clip(offsets: Iterable[Any], shape: Tuple[int, ...],
-         bounds: Tuple[int, ...]) -> Tuple[Tuple[slice, ...], Tuple[slice, ...]]:
+def clip(offsets: Iterable[Any], shape: Tuple[int, ...], bounds: Tuple[int, ...], *,
+         cube: bool = False) -> Tuple[Tuple[slice, ...], Tuple[slice, ...]]:
     offsets = tuple(map(int, offsets))
     if len(offsets) != len(bounds) or len(shape) != len(bounds):
         raise ValueError(f"offsets {offsets} and shape {shape} must have the rank of {bounds}")
     if any(off < 0 for off in offsets):
+        if cube and len(shape) == 2:
+            empty = (slice(0, 0), ) * 2
+            return empty, empty
         raise IndexError(f"offsets {offsets} are out of bounds for shape {bounds}")
     counts = tuple(max(0, min(dim, total - off)) for off, dim, total in zip(offsets, shape, bounds))
     region = tuple(slice(off, off + cnt) for off, cnt in zip(offsets, counts))
@@ -121,7 +125,6 @@ def verify_real_shape(real_shape: Iterable[int], shape: Tuple[int, ...]) -> Tupl
 def copy_in(src: GlobalTensor, offsets: Iterable[Any], shape: Optional[Iterable[int]] = None, location: Any = None, *,
             real_shape: Optional[Iterable[int]] = None,
             pad_value: Optional[Union[int, float]] = None) -> Union[LocalTensor, Number]:
-    del location
     check_type("src", src, GlobalTensor)
     if shape is None:
         return src.data[tuple(map(int, offsets))].item()
@@ -131,13 +134,15 @@ def copy_in(src: GlobalTensor, offsets: Iterable[Any], shape: Optional[Iterable[
     if real_shape is not None and pad_value is None:
         pad_value = 0
     load_shape = shape if real_shape is None else verify_real_shape(real_shape, shape)
-    region, head = clip(offsets, load_shape, src.shape)
+    loc = TensorLocation.Auto if location is None else TensorLocation(location)
+    cube = loc in (TensorLocation.L1, TensorLocation.L0A, TensorLocation.L0B)
+    region, head = clip(offsets, load_shape, src.shape, cube=cube)
     if real_shape is None:
         data = np.zeros(shape, dtype=src.data.dtype)
     else:
         data = np.full(shape, pad_value, dtype=src.data.dtype)
     data[head] = src.data[region]
-    return LocalTensor(data)
+    return LocalTensor(data, location=loc)
 
 
 @override
@@ -148,12 +153,15 @@ def copy_out(src: Union[LocalTensor, Number], dst: GlobalTensor, offsets: Iterab
         value = src.data[(0, ) * src.rank] if isinstance(src, LocalTensor) else src
         dst.data[tuple(map(int, offsets))] = value
         return
+    cube = src.location == TensorLocation.L0C
+    if cube and (src.rank != 2 or dst.rank != 2):
+        raise ValueError("Direct stores from L0C require a 2D tile and a 2D global tensor")
     store_shape = src.shape if real_shape is None else verify_real_shape(real_shape, src.shape)
     if src.rank < dst.rank:
         flat = int(np.ravel_multi_index(tuple(map(int, offsets)), dst.shape))
         dst.data.reshape(-1)[flat:flat + src.size] = src.data.reshape(-1)
         return
-    region, head = clip(offsets, store_shape, dst.shape)
+    region, head = clip(offsets, store_shape, dst.shape, cube=cube)
     dst.data[region] = src.data[head]
 
 
@@ -257,11 +265,12 @@ def zeros_acc(shape: Iterable[int], dtype: DataType, *, bias: Optional[LocalTens
     data = np.zeros(tuple(map(int, shape)), dtype=dtype_to_numpy(dtype))
     if bias is not None:
         data += bias.data.astype(data.dtype)
-    return LocalTensor(data)
+    return LocalTensor(data, location=TensorLocation.L0C)
 
 
 @override
-def matmul_acc(acc: LocalTensor, input: LocalTensor, other: LocalTensor) -> None:
+def matmul_acc(acc: LocalTensor, input: LocalTensor, other: LocalTensor, *, hf32: bool = False) -> None:
+    del hf32
     check_type("acc", acc, LocalTensor)
     check_type("input", input, LocalTensor)
     check_type("other", other, LocalTensor)
@@ -276,7 +285,7 @@ def matmul_acc(acc: LocalTensor, input: LocalTensor, other: LocalTensor) -> None
 def cast(input: Union[LocalTensor, Number], dtype: DataType,
          round_mode: Any = RoundMode.Default) -> Union[LocalTensor, Number]:
     if isinstance(input, LocalTensor):
-        return LocalTensor(cast_data(input.data, dtype, round_mode))
+        return LocalTensor(cast_data(input.data, dtype, round_mode), location=input.location)
     return cast_data(np.asarray(input), dtype).item()
 
 
@@ -504,7 +513,7 @@ def matmul(input: LocalTensor, other: LocalTensor, bias: Optional[LocalTensor] =
         result = input.data.astype(np.float32) @ other.data.astype(np.float32)
     if bias is not None:
         result = result + bias.data.astype(np.float32)
-    return LocalTensor(result)
+    return LocalTensor(result, location=TensorLocation.L0C)
 
 
 @override

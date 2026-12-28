@@ -151,9 +151,10 @@ class GlobalTensor:
 @override
 class LocalTensor:
 
-    def __init__(self, data: np.ndarray):
+    def __init__(self, data: np.ndarray, *, location: TensorLocation = TensorLocation.Auto):
         self.data = np.asarray(data)
         self.scale = None
+        self.location = location
 
     @property
     def dtype(self) -> DataType:
@@ -178,8 +179,10 @@ class LocalTensor:
     def to(self, dtype_or_location: Union[DataType, TensorLocation, str],
            round_mode: Any = RoundMode.Default) -> LocalTensor:
         if isinstance(dtype_or_location, DataType):
-            return LocalTensor(cast_data(self.data, dtype_or_location, round_mode))
-        return self
+            return LocalTensor(cast_data(self.data, dtype_or_location, round_mode), location=self.location)
+        result = LocalTensor(self.data, location=TensorLocation(dtype_or_location))
+        result.scale = self.scale
+        return result
 
     def __pos__(self) -> LocalTensor:
         return self

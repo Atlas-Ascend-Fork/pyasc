@@ -66,9 +66,29 @@ func.func @dim_index_exceeds_rank(%arg0: memref<*xf32, 22>) -> i32 {
 
 func.func @load_real_shape_non_ub(%arg0: tensor<64xf16, #asctile.global>, %arg1: f16, %arg2: i32) -> tensor<64xf16, #asctile.local<L1>> {
   %c0 = arith.constant 0 : i32
-  // expected-error@below {{only supports 'real_shape' with UB location, got L1}}
+  // expected-error@below {{only supports 2D 'real_shape' for cube location L1}}
   %0 = asctile.load %arg0[%c0], %arg1, (%arg2) : tensor<64xf16, #asctile.global>, tensor<64xf16, #asctile.local<L1>>
   return %0 : tensor<64xf16, #asctile.local<L1>>
+}
+
+// -----
+
+func.func @load_real_shape_bt(%arg0: tensor<64xf16, #asctile.global>, %arg1: f16, %arg2: i32) -> tensor<64xf16, #asctile.local<BT>> {
+  %c0 = arith.constant 0 : i32
+  // expected-error@below {{only supports 'real_shape' with UB, L1, L0A, L0B, or Auto location, got BT}}
+  %0 = asctile.load %arg0[%c0], %arg1, (%arg2) : tensor<64xf16, #asctile.global>, tensor<64xf16, #asctile.local<BT>>
+  return %0 : tensor<64xf16, #asctile.local<BT>>
+}
+
+// -----
+
+func.func @load_real_shape_l1_transpose_exceeds(%arg0: tensor<64x64xf16, #asctile.global>, %arg1: f16) -> tensor<32x64xf16, #asctile.local<L1>> {
+  %c0 = arith.constant 0 : i32
+  %c60 = arith.constant 60 : i32
+  %c40 = arith.constant 40 : i32
+  // expected-error@below {{real_shape exceeds tensor shape: real_dim is 40 but tile_dim is 32}}
+  %0 = asctile.load %arg0[%c0, %c0], %arg1, (%c60, %c40) {asctile.transpose_b_l1} : tensor<64x64xf16, #asctile.global>, tensor<32x64xf16, #asctile.local<L1>>
+  return %0 : tensor<32x64xf16, #asctile.local<L1>>
 }
 
 // -----
@@ -106,6 +126,34 @@ func.func @store_real_shape_exceeds_tile(%arg0: tensor<16x16xf32, #asctile.local
   %c32 = arith.constant 32 : i32
   // expected-error@below {{real_shape exceeds tensor shape}}
   asctile.store %arg0, %arg1[%c0, %c0], (%c32, %c32) : tensor<16x16xf32, #asctile.local<UB>>, tensor<?x?xf32, #asctile.global>
+  return
+}
+
+// -----
+
+func.func @store_fixpipe_flat_gm(%tile: tensor<16x16xf32, #asctile.local<L0C>>, %gm: tensor<256xf32, #asctile.global>) {
+  %c0 = arith.constant 0 : i32
+  %c16 = arith.constant 16 : i32
+  // expected-error@below {{requires a 2D L0C tile, a 2D global tensor and two offsets}}
+  asctile.store_fixpipe %tile, %gm[%c0], (%c16, %c16) : tensor<16x16xf32, #asctile.local<L0C>>, tensor<256xf32, #asctile.global>
+  return
+}
+
+// -----
+
+func.func @store_fixpipe_batched_gm(%tile: tensor<16x16xf32, #asctile.local<L0C>>, %gm: tensor<?x?x?xf32, #asctile.global>) {
+  %c0 = arith.constant 0 : i32
+  // expected-error@below {{requires a 2D L0C tile, a 2D global tensor and two offsets}}
+  asctile.store_fixpipe %tile, %gm[%c0, %c0, %c0] : tensor<16x16xf32, #asctile.local<L0C>>, tensor<?x?x?xf32, #asctile.global>
+  return
+}
+
+// -----
+
+func.func @store_fixpipe_missing_offset(%tile: tensor<16x16xf32, #asctile.local<L0C>>, %gm: tensor<?x?xf32, #asctile.global>) {
+  %c0 = arith.constant 0 : i32
+  // expected-error@below {{requires a 2D L0C tile, a 2D global tensor and two offsets}}
+  asctile.store_fixpipe %tile, %gm[%c0] : tensor<16x16xf32, #asctile.local<L0C>>, tensor<?x?xf32, #asctile.global>
   return
 }
 

@@ -212,14 +212,16 @@ func.func @lower_load_real_shape(%arg0: memref<*xf32, 22>, %arg1: i32, %arg2: i3
 // CHECK-NEXT:  %10 = arith.muli %9, %c4_i32 : i32
 // CHECK-NEXT:  %11 = arith.subi %c16_i32, %9 : i32
 // CHECK-NEXT:  %12 = arith.subi %c32_i32, %9 : i32
-// CHECK-NEXT:  %13 = arith.subi %c32_i32, %arg2 : i32
-// CHECK-NEXT:  %14 = arith.maxsi %13, %c0_i32 : i32
-// CHECK-NEXT:  %15 = arith.minsi %14, %c16_i32 : i32
-// CHECK-NEXT:  %16 = arith.muli %11, %c4_i32 : i32
-// CHECK-NEXT:  %17 = arith.divsi %16, %c32_i32 : i32
-// CHECK-NEXT:  %18 = arith.muli %12, %c4_i32 : i32
-// CHECK-NEXT:  %19 = ascendc.construct !ascendc.data_copy_ext_params(%15, %10, %17, %18, %c0_i32) [ui16, ui32, ui32, ui32, ui32] : i32, i32, i32, i32, i32
-// CHECK-NEXT:  ascendc.data_copy_pad_l2_ext %5, %0, %19 {direction = #ascendc.copy_direction<veccalc, gm>} : !ascendc.global_tensor<32x32xf32>, !ascendc.local_tensor<16x16xf32>, !ascendc.data_copy_ext_params
+// CHECK-NEXT:  %13 = arith.cmpi sge, %arg2, %c0_i32 : i32
+// CHECK-NEXT:  %14 = arith.select %13, %arg2, %c32_i32 : i32
+// CHECK-NEXT:  %15 = arith.subi %c32_i32, %14 : i32
+// CHECK-NEXT:  %16 = arith.minsi %15, %c16_i32 : i32
+// CHECK-NEXT:  %17 = arith.maxsi %16, %c0_i32 : i32
+// CHECK-NEXT:  %18 = arith.muli %11, %c4_i32 : i32
+// CHECK-NEXT:  %19 = arith.divsi %18, %c32_i32 : i32
+// CHECK-NEXT:  %20 = arith.muli %12, %c4_i32 : i32
+// CHECK-NEXT:  %21 = ascendc.construct !ascendc.data_copy_ext_params(%17, %10, %19, %20, %c0_i32) [ui16, ui32, ui32, ui32, ui32] : i32, i32, i32, i32, i32
+// CHECK-NEXT:  ascendc.data_copy_pad_l2_ext %5, %0, %21 {direction = #ascendc.copy_direction<veccalc, gm>} : !ascendc.global_tensor<32x32xf32>, !ascendc.local_tensor<16x16xf32>, !ascendc.data_copy_ext_params
 // CHECK-NEXT:  return
 // CHECK-NEXT:}
 func.func @lower_store_static(%arg0: memref<*xf32, 22>, %arg1: tensor<16x16xf32, #asctile.local<UB>>, %arg2: i32, %arg3: i32) {
@@ -242,14 +244,16 @@ func.func @lower_store_static(%arg0: memref<*xf32, 22>, %arg1: tensor<16x16xf32,
 // CHECK-NEXT:  %10 = arith.muli %9, %c4_i32 : i32
 // CHECK-NEXT:  %11 = arith.subi %c16_i32, %9 : i32
 // CHECK-NEXT:  %12 = arith.subi %arg5, %9 : i32
-// CHECK-NEXT:  %13 = arith.subi %arg4, %arg2 : i32
-// CHECK-NEXT:  %14 = arith.maxsi %13, %c0_i32 : i32
-// CHECK-NEXT:  %15 = arith.minsi %14, %c16_i32 : i32
-// CHECK-NEXT:  %16 = arith.muli %11, %c4_i32 : i32
-// CHECK-NEXT:  %17 = arith.divsi %16, %c32_i32 : i32
-// CHECK-NEXT:  %18 = arith.muli %12, %c4_i32 : i32
-// CHECK-NEXT:  %19 = ascendc.construct !ascendc.data_copy_ext_params(%15, %10, %17, %18, %c0_i32) [ui16, ui32, ui32, ui32, ui32] : i32, i32, i32, i32, i32
-// CHECK-NEXT:  ascendc.data_copy_pad_l2_ext %5, %0, %19 {direction = #ascendc.copy_direction<veccalc, gm>} : !ascendc.global_tensor<?x?xf32>, !ascendc.local_tensor<16x16xf32>, !ascendc.data_copy_ext_params
+// CHECK-NEXT:  %13 = arith.cmpi sge, %arg2, %c0_i32 : i32
+// CHECK-NEXT:  %14 = arith.select %13, %arg2, %arg4 : i32
+// CHECK-NEXT:  %15 = arith.subi %arg4, %14 : i32
+// CHECK-NEXT:  %16 = arith.minsi %15, %c16_i32 : i32
+// CHECK-NEXT:  %17 = arith.maxsi %16, %c0_i32 : i32
+// CHECK-NEXT:  %18 = arith.muli %11, %c4_i32 : i32
+// CHECK-NEXT:  %19 = arith.divsi %18, %c32_i32 : i32
+// CHECK-NEXT:  %20 = arith.muli %12, %c4_i32 : i32
+// CHECK-NEXT:  %21 = ascendc.construct !ascendc.data_copy_ext_params(%17, %10, %19, %20, %c0_i32) [ui16, ui32, ui32, ui32, ui32] : i32, i32, i32, i32, i32
+// CHECK-NEXT:  ascendc.data_copy_pad_l2_ext %5, %0, %21 {direction = #ascendc.copy_direction<veccalc, gm>} : !ascendc.global_tensor<?x?xf32>, !ascendc.local_tensor<16x16xf32>, !ascendc.data_copy_ext_params
 // CHECK-NEXT:  return
 // CHECK-NEXT:}
 func.func @lower_store_dynamic(%arg0: memref<*xf32, 22>, %arg1: tensor<16x16xf32, #asctile.local<UB>>, %arg2: i32, %arg3: i32, %arg4: i32, %arg5: i32) {
@@ -258,130 +262,99 @@ func.func @lower_store_dynamic(%arg0: memref<*xf32, 22>, %arg1: tensor<16x16xf32
   return
 }
 
-// CHECK-LABEL: func.func @lower_store_fixpipe_static(%arg0: memref<*xf32, 22>, %arg1: tensor<16x16xf32, #asctile.local<L0C>>, %arg2: i32, %arg3: i32) {
-// CHECK:       %0 = builtin.unrealized_conversion_cast %arg1 : tensor<16x16xf32, #asctile.local<L0C>> to !ascendc.local_tensor<16x16xf32>
-// CHECK-NEXT:  %1 = asctile.tensor %arg0() : memref<*xf32, 22>, tensor<32x32xf32, #asctile.global>
-// CHECK-NEXT:  %2 = builtin.unrealized_conversion_cast %1 : tensor<32x32xf32, #asctile.global> to !ascendc.global_tensor<32x32xf32>
-// CHECK-NEXT:  %3 = arith.muli %arg2, %c32_i32 : i32
-// CHECK-NEXT:  %4 = arith.addi %arg3, %3 : i32
-// CHECK-NEXT:  %5 = ascendc.global_tensor.subindex %2[%4] : !ascendc.global_tensor<32x32xf32>, i32, !ascendc.global_tensor<32x32xf32>
-// CHECK-NEXT:  %6 = arith.subi %c32_i32, %arg3 : i32
-// CHECK-NEXT:  %7 = arith.cmpi slt, %6, %c0_i32 : i32
-// CHECK-NEXT:  %8 = arith.select %7, %c0_i32, %6 : i32
-// CHECK-NEXT:  %9 = arith.minsi %8, %c16_i32 : i32
-// CHECK-NEXT:  %10 = arith.subi %c32_i32, %arg2 : i32
-// CHECK-NEXT:  %11 = arith.maxsi %10, %c0_i32 : i32
-// CHECK-NEXT:  %12 = arith.minsi %11, %c16_i32 : i32
-// CHECK-NEXT:  %13 = emitasc.init_struct !ascendc.fixpipe_params_v220("nSize" = %9 : i32, "mSize" = %12 : i32, "srcStride" = %c16_i32 : i32, "dstStride" = %c32_i32 : i32)
-// CHECK-NEXT:  %14 = ascendc.construct !ascendc.co2_layout(%c1_i32) constexpr static : i32
-// CHECK-NEXT:  %15 = ascendc.construct !ascendc.fixpipe_config(%14) constexpr static : !ascendc.co2_layout
-// CHECK-NEXT:  ascendc.fixpipe %5, %0, %13, %15 {direction = #ascendc.copy_direction<co1, gm>} : !ascendc.global_tensor<32x32xf32>, !ascendc.local_tensor<16x16xf32>, !ascendc.fixpipe_params_v220, !ascendc.fixpipe_config
-// CHECK-NEXT:  return
-// CHECK-NEXT:}
+// CHECK-LABEL: func.func @lower_store_fixpipe_static(
+// CHECK: %[[NONNEG_N:.*]] = arith.cmpi sge, %arg3, %c0_i32
+// CHECK: %[[SAFE_N:.*]] = arith.select %[[NONNEG_N]], %arg3, %c32_i32
+// CHECK: %[[LEFT_N:.*]] = arith.subi %c32_i32, %[[SAFE_N]]
+// CHECK: %[[TILE_N:.*]] = arith.minsi %[[LEFT_N]], %c16_i32
+// CHECK: %[[N:.*]] = arith.maxsi %[[TILE_N]], %c0_i32
+// CHECK: %[[NONNEG_M:.*]] = arith.cmpi sge, %arg2, %c0_i32
+// CHECK: %[[SAFE_M:.*]] = arith.select %[[NONNEG_M]], %arg2, %c32_i32
+// CHECK: %[[LEFT_M:.*]] = arith.subi %c32_i32, %[[SAFE_M]]
+// CHECK: %[[TILE_M:.*]] = arith.minsi %[[LEFT_M]], %c16_i32
+// CHECK: %[[M:.*]] = arith.maxsi %[[TILE_M]], %c0_i32
+// CHECK: %[[HAS_M:.*]] = arith.cmpi sgt, %[[M]], %c0_i32
+// CHECK: %[[HAS_N:.*]] = arith.cmpi sgt, %[[N]], %c0_i32
+// CHECK: %[[ACTIVE:.*]] = arith.andi %[[HAS_M]], %[[HAS_N]]
+// CHECK-NOT: ascendc.global_tensor.subindex
+// CHECK: scf.if %[[ACTIVE]] {
+// CHECK: %[[ROW:.*]] = arith.muli %arg2, %c32_i32
+// CHECK: %[[OFFSET:.*]] = arith.addi %arg3, %[[ROW]]
+// CHECK: %[[GM:.*]] = ascendc.global_tensor.subindex {{.*}}[%[[OFFSET]]]
+// CHECK: %[[PARAMS:.*]] = emitasc.init_struct !ascendc.fixpipe_params_v220("nSize" = %[[N]] : i32, "mSize" = %[[M]] : i32, "srcStride" = %c16_i32 : i32, "dstStride" = %c32_i32 : i32)
+// CHECK: %[[LAYOUT:.*]] = ascendc.construct !ascendc.co2_layout(%c1_i32)
+// CHECK: %[[CONFIG:.*]] = ascendc.construct !ascendc.fixpipe_config(%[[LAYOUT]]) constexpr static
+// CHECK: ascendc.fixpipe %[[GM]], {{.*}}, %[[PARAMS]], %[[CONFIG]] {direction = #ascendc.copy_direction<co1, gm>}
+// CHECK-NEXT: }
+// CHECK-NEXT: return
 func.func @lower_store_fixpipe_static(%arg0: memref<*xf32, 22>, %arg1: tensor<16x16xf32, #asctile.local<L0C>>, %arg2: i32, %arg3: i32) {
   %0 = asctile.tensor %arg0() : memref<*xf32, 22>, tensor<32x32xf32, #asctile.global>
   asctile.store_fixpipe %arg1, %0 [%arg2, %arg3] : tensor<16x16xf32, #asctile.local<L0C>>, tensor<32x32xf32, #asctile.global>
   return
 }
 
-// CHECK-LABEL: func.func @lower_store_fixpipe_static_relu(%arg0: memref<*xf32, 22>, %arg1: tensor<16x16xf32, #asctile.local<L0C>>, %arg2: i32, %arg3: i32) {
-// CHECK:       %0 = builtin.unrealized_conversion_cast %arg1 : tensor<16x16xf32, #asctile.local<L0C>> to !ascendc.local_tensor<16x16xf32>
-// CHECK-NEXT:  %1 = asctile.tensor %arg0() : memref<*xf32, 22>, tensor<32x32xf32, #asctile.global>
-// CHECK-NEXT:  %2 = builtin.unrealized_conversion_cast %1 : tensor<32x32xf32, #asctile.global> to !ascendc.global_tensor<32x32xf32>
-// CHECK-NEXT:  %3 = arith.muli %arg2, %c32_i32 : i32
-// CHECK-NEXT:  %4 = arith.addi %arg3, %3 : i32
-// CHECK-NEXT:  %5 = ascendc.global_tensor.subindex %2[%4] : !ascendc.global_tensor<32x32xf32>, i32, !ascendc.global_tensor<32x32xf32>
-// CHECK-NEXT:  %6 = arith.subi %c32_i32, %arg3 : i32
-// CHECK-NEXT:  %7 = arith.cmpi slt, %6, %c0_i32 : i32
-// CHECK-NEXT:  %8 = arith.select %7, %c0_i32, %6 : i32
-// CHECK-NEXT:  %9 = arith.minsi %8, %c16_i32 : i32
-// CHECK-NEXT:  %10 = arith.subi %c32_i32, %arg2 : i32
-// CHECK-NEXT:  %11 = arith.maxsi %10, %c0_i32 : i32
-// CHECK-NEXT:  %12 = arith.minsi %11, %c16_i32 : i32
-// CHECK-NEXT:  %13 = emitasc.init_struct !ascendc.fixpipe_params_v220("nSize" = %9 : i32, "mSize" = %12 : i32, "srcStride" = %c16_i32 : i32, "dstStride" = %c32_i32 : i32, "reluEn" = %c1_i32 : i32)
-// CHECK-NEXT:  %14 = ascendc.construct !ascendc.co2_layout(%c1_i32) constexpr static : i32
-// CHECK-NEXT:  %15 = ascendc.construct !ascendc.fixpipe_config(%14) constexpr static : !ascendc.co2_layout
-// CHECK-NEXT:  ascendc.fixpipe %5, %0, %13, %15 {direction = #ascendc.copy_direction<co1, gm>} : !ascendc.global_tensor<32x32xf32>, !ascendc.local_tensor<16x16xf32>, !ascendc.fixpipe_params_v220, !ascendc.fixpipe_config
-// CHECK-NEXT:  return
-// CHECK-NEXT:}
+// CHECK-LABEL: func.func @lower_store_fixpipe_static_relu(
+// CHECK: scf.if
+// CHECK: ascendc.global_tensor.subindex
+// CHECK: emitasc.init_struct !ascendc.fixpipe_params_v220("nSize" = {{.*}} : i32, "mSize" = {{.*}} : i32, "srcStride" = %c16_i32 : i32, "dstStride" = %c32_i32 : i32, "reluEn" = %c1_i32 : i32)
+// CHECK: ascendc.fixpipe {{.*}} {direction = #ascendc.copy_direction<co1, gm>}
+// CHECK-NEXT: }
 func.func @lower_store_fixpipe_static_relu(%arg0: memref<*xf32, 22>, %arg1: tensor<16x16xf32, #asctile.local<L0C>>, %arg2: i32, %arg3: i32) {
   %0 = asctile.tensor %arg0() : memref<*xf32, 22>, tensor<32x32xf32, #asctile.global>
   asctile.store_fixpipe %arg1, %0 [%arg2, %arg3] {relu} : tensor<16x16xf32, #asctile.local<L0C>>, tensor<32x32xf32, #asctile.global>
   return
 }
 
-// CHECK-LABEL: func.func @lower_store_fixpipe_static_quantize(%arg0: memref<*xf32, 22>, %arg1: tensor<16x16xf32, #asctile.local<L0C>>, %arg2: i32, %arg3: i32) {
-// CHECK:       %0 = builtin.unrealized_conversion_cast %arg1 : tensor<16x16xf32, #asctile.local<L0C>> to !ascendc.local_tensor<16x16xf32>
-// CHECK-NEXT:  %1 = asctile.tensor %arg0() : memref<*xf32, 22>, tensor<32x32xf16, #asctile.global>
-// CHECK-NEXT:  %2 = builtin.unrealized_conversion_cast %1 : tensor<32x32xf16, #asctile.global> to !ascendc.global_tensor<32x32xf16>
-// CHECK-NEXT:  %3 = arith.muli %arg2, %c32_i32 : i32
-// CHECK-NEXT:  %4 = arith.addi %arg3, %3 : i32
-// CHECK-NEXT:  %5 = ascendc.global_tensor.subindex %2[%4] : !ascendc.global_tensor<32x32xf16>, i32, !ascendc.global_tensor<32x32xf16>
-// CHECK-NEXT:  %6 = arith.subi %c32_i32, %arg3 : i32
-// CHECK-NEXT:  %7 = arith.cmpi slt, %6, %c0_i32 : i32
-// CHECK-NEXT:  %8 = arith.select %7, %c0_i32, %6 : i32
-// CHECK-NEXT:  %9 = arith.minsi %8, %c16_i32 : i32
-// CHECK-NEXT:  %10 = arith.subi %c32_i32, %arg2 : i32
-// CHECK-NEXT:  %11 = arith.maxsi %10, %c0_i32 : i32
-// CHECK-NEXT:  %12 = arith.minsi %11, %c16_i32 : i32
-// CHECK-NEXT:  %13 = ascendc.construct !ascendc.quant_mode_t(%c1_i32) [!ascendc.quant_mode_t] constexpr static : i32
-// CHECK-NEXT:  %14 = emitasc.init_struct !ascendc.fixpipe_params_v220("nSize" = %9 : i32, "mSize" = %12 : i32, "srcStride" = %c16_i32 : i32, "dstStride" = %c32_i32 : i32, "reluEn" = %c1_i32 : i32, "quantPre" = %13 : !ascendc.quant_mode_t)
-// CHECK-NEXT:  %15 = ascendc.construct !ascendc.co2_layout(%c1_i32) constexpr static : i32
-// CHECK-NEXT:  %16 = ascendc.construct !ascendc.fixpipe_config(%15) constexpr static : !ascendc.co2_layout
-// CHECK-NEXT:  ascendc.fixpipe %5, %0, %14, %16 {direction = #ascendc.copy_direction<co1, gm>} : !ascendc.global_tensor<32x32xf16>, !ascendc.local_tensor<16x16xf32>, !ascendc.fixpipe_params_v220, !ascendc.fixpipe_config
-// CHECK-NEXT:  return
-// CHECK-NEXT:}
+// CHECK-LABEL: func.func @lower_store_fixpipe_static_quantize(
+// CHECK: scf.if
+// CHECK: ascendc.global_tensor.subindex
+// CHECK: %[[QUANT:.*]] = ascendc.construct !ascendc.quant_mode_t(%c1_i32)
+// CHECK: emitasc.init_struct !ascendc.fixpipe_params_v220("nSize" = {{.*}} : i32, "mSize" = {{.*}} : i32, "srcStride" = %c16_i32 : i32, "dstStride" = %c32_i32 : i32, "reluEn" = %c1_i32 : i32, "quantPre" = %[[QUANT]] : !ascendc.quant_mode_t)
+// CHECK: ascendc.fixpipe {{.*}} {direction = #ascendc.copy_direction<co1, gm>}
+// CHECK-NEXT: }
 func.func @lower_store_fixpipe_static_quantize(%arg0: memref<*xf32, 22>, %arg1: tensor<16x16xf32, #asctile.local<L0C>>, %arg2: i32, %arg3: i32) {
   %0 = asctile.tensor %arg0() : memref<*xf32, 22>, tensor<32x32xf16, #asctile.global>
   asctile.store_fixpipe %arg1, %0 [%arg2, %arg3] {quantize, relu} : tensor<16x16xf32, #asctile.local<L0C>>, tensor<32x32xf16, #asctile.global>
   return
 }
 
-// CHECK-LABEL: func.func @lower_store_fixpipe_dynamic_relu_quantize(%arg0: memref<*xf32, 22>, %arg1: tensor<16x16xf32, #asctile.local<L0C>>, %arg2: i32, %arg3: i32, %arg4: i32, %arg5: i32) {
-// CHECK:       %0 = builtin.unrealized_conversion_cast %arg1 : tensor<16x16xf32, #asctile.local<L0C>> to !ascendc.local_tensor<16x16xf32>
-// CHECK-NEXT:  %1 = asctile.tensor %arg0(%arg4, %arg5) : memref<*xf32, 22>, tensor<?x?xf16, #asctile.global>
-// CHECK-NEXT:  %2 = builtin.unrealized_conversion_cast %1 : tensor<?x?xf16, #asctile.global> to !ascendc.global_tensor<?x?xf16>
-// CHECK-NEXT:  %3 = arith.muli %arg2, %arg5 : i32
-// CHECK-NEXT:  %4 = arith.addi %arg3, %3 : i32
-// CHECK-NEXT:  %5 = ascendc.global_tensor.subindex %2[%4] : !ascendc.global_tensor<?x?xf16>, i32, !ascendc.global_tensor<?x?xf16>
-// CHECK-NEXT:  %6 = arith.subi %arg5, %arg3 : i32
-// CHECK-NEXT:  %7 = arith.cmpi slt, %6, %c0_i32 : i32
-// CHECK-NEXT:  %8 = arith.select %7, %c0_i32, %6 : i32
-// CHECK-NEXT:  %9 = arith.minsi %8, %c16_i32 : i32
-// CHECK-NEXT:  %10 = arith.subi %arg4, %arg2 : i32
-// CHECK-NEXT:  %11 = arith.maxsi %10, %c0_i32 : i32
-// CHECK-NEXT:  %12 = arith.minsi %11, %c16_i32 : i32
-// CHECK-NEXT:  %13 = ascendc.construct !ascendc.quant_mode_t(%c1_i32) [!ascendc.quant_mode_t] constexpr static : i32
-// CHECK-NEXT:  %14 = emitasc.init_struct !ascendc.fixpipe_params_v220("nSize" = %9 : i32, "mSize" = %12 : i32, "srcStride" = %c16_i32 : i32, "dstStride" = %arg5 : i32, "reluEn" = %c1_i32 : i32, "quantPre" = %13 : !ascendc.quant_mode_t)
-// CHECK-NEXT:  %15 = ascendc.construct !ascendc.co2_layout(%c1_i32) constexpr static : i32
-// CHECK-NEXT:  %16 = ascendc.construct !ascendc.fixpipe_config(%15) constexpr static : !ascendc.co2_layout
-// CHECK-NEXT:  ascendc.fixpipe %5, %0, %14, %16 {direction = #ascendc.copy_direction<co1, gm>} : !ascendc.global_tensor<?x?xf16>, !ascendc.local_tensor<16x16xf32>, !ascendc.fixpipe_params_v220, !ascendc.fixpipe_config
-// CHECK-NEXT:  return
-// CHECK-NEXT:}
+// CHECK-LABEL: func.func @lower_store_fixpipe_dynamic_relu_quantize(
+// CHECK: scf.if
+// CHECK: ascendc.global_tensor.subindex
+// CHECK: %[[QUANT:.*]] = ascendc.construct !ascendc.quant_mode_t(%c1_i32)
+// CHECK: emitasc.init_struct !ascendc.fixpipe_params_v220("nSize" = {{.*}} : i32, "mSize" = {{.*}} : i32, "srcStride" = %c16_i32 : i32, "dstStride" = %arg5 : i32, "reluEn" = %c1_i32 : i32, "quantPre" = %[[QUANT]] : !ascendc.quant_mode_t)
+// CHECK: ascendc.fixpipe {{.*}} {direction = #ascendc.copy_direction<co1, gm>}
+// CHECK-NEXT: }
 func.func @lower_store_fixpipe_dynamic_relu_quantize(%arg0: memref<*xf32, 22>, %arg1: tensor<16x16xf32, #asctile.local<L0C>>, %arg2: i32, %arg3: i32, %arg4: i32, %arg5: i32) {
   %0 = asctile.tensor %arg0(%arg4, %arg5) : memref<*xf32, 22>, tensor<?x?xf16, #asctile.global>
   asctile.store_fixpipe %arg1, %0 [%arg2, %arg3] {quantize, relu} : tensor<16x16xf32, #asctile.local<L0C>>, tensor<?x?xf16, #asctile.global>
   return
 }
 
-// CHECK-LABEL: func.func @lower_store_fixpipe_real_shape(%arg0: memref<*xf32, 22>, %arg1: tensor<16x16xf32, #asctile.local<L0C>>, %arg2: i32, %arg3: i32, %arg4: i32, %arg5: i32, %arg6: i32, %arg7: i32) {
-// CHECK:       %0 = builtin.unrealized_conversion_cast %arg1 : tensor<16x16xf32, #asctile.local<L0C>> to !ascendc.local_tensor<16x16xf32>
-// CHECK-NEXT:  %1 = asctile.tensor %arg0(%arg4, %arg5) : memref<*xf32, 22>, tensor<?x?xf32, #asctile.global>
-// CHECK-NEXT:  %2 = builtin.unrealized_conversion_cast %1 : tensor<?x?xf32, #asctile.global> to !ascendc.global_tensor<?x?xf32>
-// CHECK-NEXT:  %3 = arith.muli %arg2, %arg5 : i32
-// CHECK-NEXT:  %4 = arith.addi %arg3, %3 : i32
-// CHECK-NEXT:  %5 = ascendc.global_tensor.subindex %2[%4] : !ascendc.global_tensor<?x?xf32>, i32, !ascendc.global_tensor<?x?xf32>
-// CHECK-NEXT:  %6 = arith.subi %arg5, %arg3 : i32
-// CHECK-NEXT:  %7 = arith.cmpi slt, %6, %c0_i32 : i32
-// CHECK-NEXT:  %8 = arith.select %7, %c0_i32, %6 : i32
-// CHECK-NEXT:  %9 = arith.minsi %8, %c16_i32 : i32
-// CHECK-NEXT:  %10 = arith.minsi %9, %arg7 : i32
-// CHECK-NEXT:  %11 = arith.minsi %arg6, %c16_i32 : i32
-// CHECK-NEXT:  %12 = emitasc.init_struct !ascendc.fixpipe_params_v220("nSize" = %10 : i32, "mSize" = %11 : i32, "srcStride" = %c16_i32 : i32, "dstStride" = %arg5 : i32)
-// CHECK-NEXT:  %13 = ascendc.construct !ascendc.co2_layout(%c1_i32) constexpr static : i32
-// CHECK-NEXT:  %14 = ascendc.construct !ascendc.fixpipe_config(%13) constexpr static : !ascendc.co2_layout
-// CHECK-NEXT:  ascendc.fixpipe %5, %0, %12, %14 {direction = #ascendc.copy_direction<co1, gm>} : !ascendc.global_tensor<?x?xf32>, !ascendc.local_tensor<16x16xf32>, !ascendc.fixpipe_params_v220, !ascendc.fixpipe_config
-// CHECK-NEXT:  return
+// CHECK-LABEL: func.func @lower_store_fixpipe_real_shape(
+// CHECK: %[[NONNEG_N:.*]] = arith.cmpi sge, %arg3, %c0_i32
+// CHECK: %[[SAFE_N:.*]] = arith.select %[[NONNEG_N]], %arg3, %arg5
+// CHECK: %[[LEFT_N:.*]] = arith.subi %arg5, %[[SAFE_N]]
+// CHECK: %[[TILE_N:.*]] = arith.minsi %[[LEFT_N]], %c16_i32
+// CHECK: %[[REAL_N:.*]] = arith.minsi %[[TILE_N]], %arg7
+// CHECK: %[[N:.*]] = arith.maxsi %[[REAL_N]], %c0_i32
+// CHECK: %[[NONNEG_M:.*]] = arith.cmpi sge, %arg2, %c0_i32
+// CHECK: %[[SAFE_M:.*]] = arith.select %[[NONNEG_M]], %arg2, %arg4
+// CHECK: %[[LEFT_M:.*]] = arith.subi %arg4, %[[SAFE_M]]
+// CHECK: %[[TILE_M:.*]] = arith.minsi %[[LEFT_M]], %c16_i32
+// CHECK: %[[REAL_M:.*]] = arith.minsi %[[TILE_M]], %arg6
+// CHECK: %[[M:.*]] = arith.maxsi %[[REAL_M]], %c0_i32
+// CHECK: %[[HAS_M:.*]] = arith.cmpi sgt, %[[M]], %c0_i32
+// CHECK: %[[HAS_N:.*]] = arith.cmpi sgt, %[[N]], %c0_i32
+// CHECK: %[[ACTIVE:.*]] = arith.andi %[[HAS_M]], %[[HAS_N]]
+// CHECK-NOT: ascendc.global_tensor.subindex
+// CHECK: scf.if %[[ACTIVE]] {
+// CHECK: %[[ROW:.*]] = arith.muli %arg2, %arg5
+// CHECK: %[[OFFSET:.*]] = arith.addi %arg3, %[[ROW]]
+// CHECK: %[[GM:.*]] = ascendc.global_tensor.subindex {{.*}}[%[[OFFSET]]]
+// CHECK: emitasc.init_struct !ascendc.fixpipe_params_v220("nSize" = %[[N]] : i32, "mSize" = %[[M]] : i32, "srcStride" = %c16_i32 : i32, "dstStride" = %arg5 : i32)
+// CHECK: ascendc.fixpipe %[[GM]], {{.*}} {direction = #ascendc.copy_direction<co1, gm>}
+// CHECK-NEXT: }
 func.func @lower_store_fixpipe_real_shape(%arg0: memref<*xf32, 22>, %arg1: tensor<16x16xf32, #asctile.local<L0C>>, %arg2: i32, %arg3: i32, %arg4: i32, %arg5: i32, %arg6: i32, %arg7: i32) {
   %0 = asctile.tensor %arg0(%arg4, %arg5) : memref<*xf32, 22>, tensor<?x?xf32, #asctile.global>
   asctile.store_fixpipe %arg1, %0 [%arg2, %arg3], (%arg6, %arg7) : tensor<16x16xf32, #asctile.local<L0C>>, tensor<?x?xf32, #asctile.global>
@@ -398,13 +371,14 @@ func.func @lower_store_fixpipe_real_shape(%arg0: memref<*xf32, 22>, %arg1: tenso
 // CHECK-NEXT:  %6 = arith.muli %5, %c4_i32 : i32
 // CHECK-NEXT:  %7 = arith.subi %c8_i32, %5 : i32
 // CHECK-NEXT:  %8 = arith.subi %arg3, %5 : i32
-// CHECK-NEXT:  %9 = arith.maxsi %arg2, %c0_i32 : i32
-// CHECK-NEXT:  %10 = arith.minsi %arg4, %9 : i32
-// CHECK-NEXT:  %11 = arith.muli %7, %c4_i32 : i32
-// CHECK-NEXT:  %12 = arith.divsi %11, %c32_i32 : i32
-// CHECK-NEXT:  %13 = arith.muli %8, %c4_i32 : i32
-// CHECK-NEXT:  %14 = ascendc.construct !ascendc.data_copy_ext_params(%10, %6, %12, %13, %c0_i32) [ui16, ui32, ui32, ui32, ui32] : i32, i32, i32, i32, i32
-// CHECK-NEXT:  ascendc.data_copy_pad_l2_ext %2, %0, %14 {direction = #ascendc.copy_direction<veccalc, gm>} : !ascendc.global_tensor<?x?xf32>, !ascendc.local_tensor<2x8xf32>, !ascendc.data_copy_ext_params
+// CHECK-NEXT:  %9 = arith.minsi %arg2, %c2_i32 : i32
+// CHECK-NEXT:  %10 = arith.minsi %9, %arg4 : i32
+// CHECK-NEXT:  %11 = arith.maxsi %10, %c0_i32 : i32
+// CHECK-NEXT:  %12 = arith.muli %7, %c4_i32 : i32
+// CHECK-NEXT:  %13 = arith.divsi %12, %c32_i32 : i32
+// CHECK-NEXT:  %14 = arith.muli %8, %c4_i32 : i32
+// CHECK-NEXT:  %15 = ascendc.construct !ascendc.data_copy_ext_params(%11, %6, %13, %14, %c0_i32) [ui16, ui32, ui32, ui32, ui32] : i32, i32, i32, i32, i32
+// CHECK-NEXT:  ascendc.data_copy_pad_l2_ext %2, %0, %15 {direction = #ascendc.copy_direction<veccalc, gm>} : !ascendc.global_tensor<?x?xf32>, !ascendc.local_tensor<2x8xf32>, !ascendc.data_copy_ext_params
 // CHECK-NEXT:  return
 // CHECK-NEXT:}
 func.func @lower_store_real_shape(%arg0: memref<*xf32, 22>, %arg1: tensor<2x8xf32, #asctile.local<UB>>, %arg2: i32, %arg3: i32, %arg4: i32, %arg5: i32) {
@@ -448,55 +422,41 @@ func.func @lower_load_gm_l1_fp32(%arg0: memref<*xf32, 22>) -> tensor<16x64xf32, 
   return %1 : tensor<16x64xf32, #asctile.local<L1>>
 }
 
-// CHECK-LABEL: func.func @lower_load_gm_l1_fp16_dynamic(%arg0: memref<*xf16, 22>, %arg1: i32, %arg2: i32, %arg3: i32, %arg4: i32, %arg5: i32, %arg6: i32) -> tensor<16x64xf16, #asctile.local<L1>> {
-// CHECK:       %0 = asctile.tensor %arg0(%arg1, %arg2) : memref<*xf16, 22>, tensor<?x?xf16, #asctile.global>
-// CHECK-NEXT:  %1 = builtin.unrealized_conversion_cast %0 : tensor<?x?xf16, #asctile.global> to !ascendc.global_tensor<?x?xf16>
-// CHECK-NEXT:  %2 = arith.muli %arg3, %arg2 : i32
-// CHECK-NEXT:  %3 = arith.addi %arg4, %2 : i32
-// CHECK-NEXT:  %4 = ascendc.global_tensor.subindex %1[%3] : !ascendc.global_tensor<?x?xf16>, i32, !ascendc.global_tensor<?x?xf16>
-// CHECK-NEXT:  %5 = ascendc.local_tensor_auto a1() : <16x64xf16>
-// CHECK-NEXT:  %6 = builtin.unrealized_conversion_cast %5 : !ascendc.local_tensor<16x64xf16> to tensor<16x64xf16, #asctile.local<L1>>
-// CHECK-NEXT:  %7 = arith.minsi %arg2, %c64_i32 : i32
-// CHECK-NEXT:  %8 = arith.minsi %arg1, %c16_i32 : i32
-// CHECK-NEXT:  %9 = arith.subi %arg1, %arg3 : i32
-// CHECK-NEXT:  %10 = arith.maxsi %9, %c0_i32 : i32
-// CHECK-NEXT:  %11 = arith.subi %arg2, %arg4 : i32
-// CHECK-NEXT:  %12 = arith.maxsi %11, %c0_i32 : i32
-// CHECK-NEXT:  %13 = arith.minsi %8, %10 : i32
-// CHECK-NEXT:  %14 = arith.minsi %7, %12 : i32
-// CHECK-NEXT:  %15 = arith.cmpi sgt, %arg2, %c65535_i32 : i32
-// CHECK-NEXT:    scf.if %15 {
-// CHECK-NEXT:    %20 = arith.subi %arg1, %arg3 : i32
-// CHECK-NEXT:    %21 = arith.maxsi %20, %c0_i32 : i32
-// CHECK-NEXT:    %22 = arith.minsi %13, %21 : i32
-// CHECK-NEXT:      scf.for %arg7 = %c0_i32 to %22 step %c1_i32  : i32 {
-// CHECK-NEXT:      %23 = arith.muli %arg7, %arg2 : i32
-// CHECK-NEXT:      %24 = ascendc.global_tensor.subindex %4[%23] : !ascendc.global_tensor<?x?xf16>, i32, !ascendc.global_tensor<?x?xf16>
-// CHECK-NEXT:      %25 = arith.muli %arg7, %c16_i32 : i32
-// CHECK-NEXT:      %26 = ascendc.local_tensor.subindex %5[%25] : !ascendc.local_tensor<16x64xf16>, i32, !ascendc.local_tensor<16x64xf16>
-// CHECK-NEXT:      %27 = ascendc.construct !ascendc.nd2nz_params(%c1_i32, %c1_i32, %14, %c0_i32, %14, %c16_i32, %c1_i32, %c0_i32) [ui16, ui16, ui32, ui64, ui32, ui16, ui16, ui64] : i32, i32, i32, i32, i32, i32, i32, i32
-// CHECK-NEXT:    ascendc.data_copy_l2 %26, %24, %27 {direction = #ascendc.copy_direction<gm, a1>} : !ascendc.local_tensor<16x64xf16>, !ascendc.global_tensor<?x?xf16>, !ascendc.nd2nz_params
-// CHECK-NEXT:  }
-// CHECK-NEXT:    } else {
-// CHECK-NEXT:    %20 = ascendc.construct !ascendc.nd2nz_params(%c1_i32, %13, %14, %c0_i32, %arg2, %c16_i32, %c1_i32, %c0_i32) [ui16, ui16, ui32, ui64, ui32, ui16, ui16, ui64] : i32, i32, i32, i32, i32, i32, i32, i32
-// CHECK-NEXT:  ascendc.data_copy_l2 %5, %4, %20 {direction = #ascendc.copy_direction<gm, a1>} : !ascendc.local_tensor<16x64xf16>, !ascendc.global_tensor<?x?xf16>, !ascendc.nd2nz_params
-// CHECK-NEXT:  }
-// CHECK-NEXT:  %16 = arith.muli %13, %c128_i32 : i32
-// CHECK-NEXT:  %17 = arith.subi %c2048_i32, %16 : i32
-// CHECK-NEXT:  %18 = arith.divsi %17, %c32_i32 : i32
-// CHECK-NEXT:  %19 = arith.cmpi sgt, %18, %c0_i32 : i32
-// CHECK-NEXT:    scf.if %19 {
-// CHECK-NEXT:    %20 = arith.muli %13, %c16_i32 : i32
-// CHECK-NEXT:    %21 = arith.subi %c16_i32, %13 : i32
-// CHECK-NEXT:    %22 = ascendc.local_tensor.subindex %5[%20] : !ascendc.local_tensor<16x64xf16>, i32, !ascendc.local_tensor<16x64xf16>
-// CHECK-NEXT:    %23 = ascendc.construct !ascendc.init_const_value_params(%c4_i32, %21, %13, %c0_i32) [ui16, ui16, ui16, f16] : i32, i32, i32, i32
-// CHECK-NEXT:  ascendc.fill %22, %23 : !ascendc.local_tensor<16x64xf16>, !ascendc.init_const_value_params
-// CHECK-NEXT:  }
-// CHECK-NEXT:  return %6 : tensor<16x64xf16, #asctile.local<L1>>
-// CHECK-NEXT:}
-// RESULT-LABEL: func.func @lower_load_gm_l1_fp16_dynamic(
-// RESULT:      %[[RES:[0-9]+]] = builtin.unrealized_conversion_cast %5 : !ascendc.local_tensor<16x64xf16> to tensor<16x64xf16, #asctile.local<L1>>
-// RESULT:      return %[[RES]] : tensor<16x64xf16, #asctile.local<L1>>
+// CHECK-LABEL: func.func @lower_load_gm_l1_fp16_dynamic(
+// CHECK: %[[NONNEG_M:.*]] = arith.cmpi sge, %arg3, %c0_i32
+// CHECK: %[[SAFE_M:.*]] = arith.select %[[NONNEG_M]], %arg3, %arg1
+// CHECK: %[[LEFT_M:.*]] = arith.subi %arg1, %[[SAFE_M]]
+// CHECK: %[[TILE_M:.*]] = arith.minsi %[[LEFT_M]], %c16_i32
+// CHECK: %[[M:.*]] = arith.maxsi %[[TILE_M]], %c0_i32
+// CHECK: %[[NONNEG_N:.*]] = arith.cmpi sge, %arg4, %c0_i32
+// CHECK: %[[SAFE_N:.*]] = arith.select %[[NONNEG_N]], %arg4, %arg2
+// CHECK: %[[LEFT_N:.*]] = arith.subi %arg2, %[[SAFE_N]]
+// CHECK: %[[TILE_N:.*]] = arith.minsi %[[LEFT_N]], %c64_i32
+// CHECK: %[[N:.*]] = arith.maxsi %[[TILE_N]], %c0_i32
+// CHECK: %[[L1:.*]] = ascendc.local_tensor_auto a1() : <16x64xf16>
+// CHECK: %[[HAS_M:.*]] = arith.cmpi sgt, %[[M]], %c0_i32
+// CHECK: %[[HAS_N:.*]] = arith.cmpi sgt, %[[N]], %c0_i32
+// CHECK: %[[ACTIVE:.*]] = arith.andi %[[HAS_M]], %[[HAS_N]]
+// CHECK-NOT: ascendc.global_tensor.subindex
+// CHECK: scf.if %[[ACTIVE]] {
+// CHECK: %[[ROW:.*]] = arith.muli %arg3, %arg2
+// CHECK: %[[OFFSET:.*]] = arith.addi %arg4, %[[ROW]]
+// CHECK: %[[GM:.*]] = ascendc.global_tensor.subindex {{.*}}[%[[OFFSET]]]
+// CHECK: %[[WIDE:.*]] = arith.cmpi sgt, %arg2, %c65535_i32
+// CHECK: scf.if %[[WIDE]] {
+// CHECK: scf.for %[[I:.*]] = %c0_i32 to %[[M]] step %c1_i32
+// CHECK: %[[SRC_OFFSET:.*]] = arith.muli %[[I]], %arg2
+// CHECK: %[[SRC_ROW:.*]] = ascendc.global_tensor.subindex %[[GM]][%[[SRC_OFFSET]]]
+// CHECK: %[[DST_OFFSET:.*]] = arith.muli %[[I]], %c16_i32
+// CHECK: %[[DST_ROW:.*]] = ascendc.local_tensor.subindex %[[L1]][%[[DST_OFFSET]]]
+// CHECK: %[[SINGLE:.*]] = ascendc.construct !ascendc.nd2nz_params(%c1_i32, %c1_i32, %[[N]], %c0_i32, %[[N]], %c16_i32, %c1_i32, %c0_i32)
+// CHECK: ascendc.data_copy_l2 %[[DST_ROW]], %[[SRC_ROW]], %[[SINGLE]]
+// CHECK: } else {
+// CHECK: %[[BULK:.*]] = ascendc.construct !ascendc.nd2nz_params(%c1_i32, %[[M]], %[[N]], %c0_i32, %arg2, %c16_i32, %c1_i32, %c0_i32)
+// CHECK: ascendc.data_copy_l2 %[[L1]], %[[GM]], %[[BULK]] {direction = #ascendc.copy_direction<gm, a1>}
+// CHECK: arith.ceildivsi {{.*}}, %c16_i32
+// CHECK: ascendc.fill
+// CHECK: ascendc.fill
 func.func @lower_load_gm_l1_fp16_dynamic(%arg0: memref<*xf16, 22>, %arg1: i32, %arg2: i32, %arg3: i32, %arg4: i32, %arg5: i32, %arg6: i32) -> tensor<16x64xf16, #asctile.local<L1>> {
   %cst = arith.constant 0.000000e+00 : f16
   %0 = asctile.tensor %arg0(%arg1, %arg2) : memref<*xf16, 22>, tensor<?x?xf16, #asctile.global>
@@ -504,55 +464,27 @@ func.func @lower_load_gm_l1_fp16_dynamic(%arg0: memref<*xf16, 22>, %arg1: i32, %
   return %1 : tensor<16x64xf16, #asctile.local<L1>>
 }
 
-// CHECK-LABEL: func.func @lower_load_gm_l1_fp32_dynamic(%arg0: memref<*xf32, 22>, %arg1: i32, %arg2: i32, %arg3: i32, %arg4: i32, %arg5: i32, %arg6: i32) -> tensor<56x64xf32, #asctile.local<L1>> {
-// CHECK:       %0 = asctile.tensor %arg0(%arg1, %arg2) : memref<*xf32, 22>, tensor<?x?xf32, #asctile.global>
-// CHECK-NEXT:  %1 = builtin.unrealized_conversion_cast %0 : tensor<?x?xf32, #asctile.global> to !ascendc.global_tensor<?x?xf32>
-// CHECK-NEXT:  %2 = arith.muli %arg3, %arg2 : i32
-// CHECK-NEXT:  %3 = arith.addi %arg4, %2 : i32
-// CHECK-NEXT:  %4 = ascendc.global_tensor.subindex %1[%3] : !ascendc.global_tensor<?x?xf32>, i32, !ascendc.global_tensor<?x?xf32>
-// CHECK-NEXT:  %5 = ascendc.local_tensor_auto a1() : <56x64xf32>
-// CHECK-NEXT:  %6 = builtin.unrealized_conversion_cast %5 : !ascendc.local_tensor<56x64xf32> to tensor<56x64xf32, #asctile.local<L1>>
-// CHECK-NEXT:  %7 = arith.minsi %arg2, %c64_i32 : i32
-// CHECK-NEXT:  %8 = arith.minsi %arg1, %c56_i32 : i32
-// CHECK-NEXT:  %9 = arith.subi %arg1, %arg3 : i32
-// CHECK-NEXT:  %10 = arith.maxsi %9, %c0_i32 : i32
-// CHECK-NEXT:  %11 = arith.subi %arg2, %arg4 : i32
-// CHECK-NEXT:  %12 = arith.maxsi %11, %c0_i32 : i32
-// CHECK-NEXT:  %13 = arith.minsi %8, %10 : i32
-// CHECK-NEXT:  %14 = arith.minsi %7, %12 : i32
-// CHECK-NEXT:  %15 = arith.cmpi sgt, %arg2, %c65535_i32 : i32
-// CHECK-NEXT:    scf.if %15 {
-// CHECK-NEXT:    %20 = arith.subi %arg1, %arg3 : i32
-// CHECK-NEXT:    %21 = arith.maxsi %20, %c0_i32 : i32
-// CHECK-NEXT:    %22 = arith.minsi %13, %21 : i32
-// CHECK-NEXT:      scf.for %arg7 = %c0_i32 to %22 step %c1_i32  : i32 {
-// CHECK-NEXT:      %23 = arith.muli %arg7, %arg2 : i32
-// CHECK-NEXT:      %24 = ascendc.global_tensor.subindex %4[%23] : !ascendc.global_tensor<?x?xf32>, i32, !ascendc.global_tensor<?x?xf32>
-// CHECK-NEXT:      %25 = arith.muli %arg7, %c16_i32 : i32
-// CHECK-NEXT:      %26 = ascendc.local_tensor.subindex %5[%25] : !ascendc.local_tensor<56x64xf32>, i32, !ascendc.local_tensor<56x64xf32>
-// CHECK-NEXT:      %27 = ascendc.construct !ascendc.nd2nz_params(%c1_i32, %c1_i32, %14, %c0_i32, %14, %c56_i32, %c1_i32, %c0_i32) [ui16, ui16, ui32, ui64, ui32, ui16, ui16, ui64] : i32, i32, i32, i32, i32, i32, i32, i32
-// CHECK-NEXT:    ascendc.data_copy_l2 %26, %24, %27 {direction = #ascendc.copy_direction<gm, a1>} : !ascendc.local_tensor<56x64xf32>, !ascendc.global_tensor<?x?xf32>, !ascendc.nd2nz_params
-// CHECK-NEXT:  }
-// CHECK-NEXT:    } else {
-// CHECK-NEXT:    %20 = ascendc.construct !ascendc.nd2nz_params(%c1_i32, %13, %14, %c0_i32, %arg2, %c64_i32, %c1_i32, %c0_i32) [ui16, ui16, ui32, ui64, ui32, ui16, ui16, ui64] : i32, i32, i32, i32, i32, i32, i32, i32
-// CHECK-NEXT:  ascendc.data_copy_l2 %5, %4, %20 {direction = #ascendc.copy_direction<gm, a1>} : !ascendc.local_tensor<56x64xf32>, !ascendc.global_tensor<?x?xf32>, !ascendc.nd2nz_params
-// CHECK-NEXT:  }
-// CHECK-NEXT:  %16 = arith.muli %13, %c256_i32 : i32
-// CHECK-NEXT:  %17 = arith.subi %c14336_i32, %16 : i32
-// CHECK-NEXT:  %18 = arith.divsi %17, %c32_i32 : i32
-// CHECK-NEXT:  %19 = arith.cmpi sgt, %18, %c0_i32 : i32
-// CHECK-NEXT:    scf.if %19 {
-// CHECK-NEXT:    %20 = arith.muli %13, %c8_i32 : i32
-// CHECK-NEXT:    %21 = arith.subi %c64_i32, %13 : i32
-// CHECK-NEXT:    %22 = ascendc.local_tensor.subindex %5[%20] : !ascendc.local_tensor<56x64xf32>, i32, !ascendc.local_tensor<56x64xf32>
-// CHECK-NEXT:    %23 = ascendc.construct !ascendc.init_const_value_params(%c8_i32, %21, %13, %c0_i32) [ui16, ui16, ui16, f32] : i32, i32, i32, i32
-// CHECK-NEXT:  ascendc.fill %22, %23 : !ascendc.local_tensor<56x64xf32>, !ascendc.init_const_value_params
-// CHECK-NEXT:  }
-// CHECK-NEXT:  return %6 : tensor<56x64xf32, #asctile.local<L1>>
-// CHECK-NEXT:}
-// RESULT-LABEL: func.func @lower_load_gm_l1_fp32_dynamic(
-// RESULT:      %[[RES:[0-9]+]] = builtin.unrealized_conversion_cast %5 : !ascendc.local_tensor<56x64xf32> to tensor<56x64xf32, #asctile.local<L1>>
-// RESULT:      return %[[RES]] : tensor<56x64xf32, #asctile.local<L1>>
+// CHECK-LABEL: func.func @lower_load_gm_l1_fp32_dynamic(
+// CHECK: %[[M:.*]] = arith.maxsi {{.*}}, %c0_i32
+// CHECK: %[[N:.*]] = arith.maxsi {{.*}}, %c0_i32
+// CHECK: %[[L1:.*]] = ascendc.local_tensor_auto a1() : <56x64xf32>
+// CHECK: scf.if
+// CHECK: %[[GM:.*]] = ascendc.global_tensor.subindex
+// CHECK: %[[WIDE:.*]] = arith.cmpi sgt, %arg2, %c65535_i32
+// CHECK: scf.if %[[WIDE]] {
+// CHECK: scf.for %[[I:.*]] = %c0_i32 to %[[M]] step %c1_i32
+// CHECK: %[[SRC_OFFSET:.*]] = arith.muli %[[I]], %arg2
+// CHECK: %[[SRC_ROW:.*]] = ascendc.global_tensor.subindex %[[GM]][%[[SRC_OFFSET]]]
+// CHECK: %[[DST_OFFSET:.*]] = arith.muli %[[I]], %c8_i32
+// CHECK: %[[DST_ROW:.*]] = ascendc.local_tensor.subindex %[[L1]][%[[DST_OFFSET]]]
+// CHECK: %[[SINGLE:.*]] = ascendc.construct !ascendc.nd2nz_params(%c1_i32, %c1_i32, %[[N]], %c0_i32, %[[N]], %c64_i32, %c1_i32, %c0_i32)
+// CHECK: ascendc.data_copy_l2 %[[DST_ROW]], %[[SRC_ROW]], %[[SINGLE]]
+// CHECK: } else {
+// CHECK: %[[BULK:.*]] = ascendc.construct !ascendc.nd2nz_params(%c1_i32, %[[M]], %[[N]], %c0_i32, %arg2, %c64_i32, %c1_i32, %c0_i32)
+// CHECK: ascendc.data_copy_l2 %[[L1]], %[[GM]], %[[BULK]] {direction = #ascendc.copy_direction<gm, a1>}
+// CHECK: arith.ceildivsi {{.*}}, %c8_i32
+// CHECK: ascendc.fill
+// CHECK: ascendc.fill
 func.func @lower_load_gm_l1_fp32_dynamic(%arg0: memref<*xf32, 22>, %arg1: i32, %arg2: i32, %arg3: i32, %arg4: i32, %arg5: i32, %arg6: i32) -> tensor<56x64xf32, #asctile.local<L1>> {
   %cst = arith.constant 0.000000e+00 : f32
   %0 = asctile.tensor %arg0(%arg1, %arg2) : memref<*xf32, 22>, tensor<?x?xf32, #asctile.global>
@@ -560,54 +492,18 @@ func.func @lower_load_gm_l1_fp32_dynamic(%arg0: memref<*xf32, 22>, %arg1: i32, %
   return %1 : tensor<56x64xf32, #asctile.local<L1>>
 }
 
-// CHECK-LABEL: func.func @lower_load_gm_l1_fp16_transpose(%arg0: memref<*xf32, 22>, %arg1: i32, %arg2: i32, %arg3: i32, %arg4: i32, %arg5: i32, %arg6: i32) -> tensor<16x64xf32, #asctile.local<L1>> {
-// CHECK:       %0 = asctile.tensor %arg0(%arg1, %arg2) : memref<*xf32, 22>, tensor<?x?xf32, #asctile.global>
-// CHECK-NEXT:  %1 = builtin.unrealized_conversion_cast %0 : tensor<?x?xf32, #asctile.global> to !ascendc.global_tensor<?x?xf32>
-// CHECK-NEXT:  %2 = arith.muli %arg3, %arg2 : i32
-// CHECK-NEXT:  %3 = arith.addi %arg4, %2 : i32
-// CHECK-NEXT:  %4 = ascendc.global_tensor.subindex %1[%3] : !ascendc.global_tensor<?x?xf32>, i32, !ascendc.global_tensor<?x?xf32>
-// CHECK-NEXT:  %5 = ascendc.local_tensor_auto a1() : <16x64xf32>
-// CHECK-NEXT:  %6 = builtin.unrealized_conversion_cast %5 : !ascendc.local_tensor<16x64xf32> to tensor<16x64xf32, #asctile.local<L1>>
-// CHECK-NEXT:  %7 = arith.minsi %arg2, %c64_i32 : i32
-// CHECK-NEXT:  %8 = arith.minsi %arg1, %c16_i32 : i32
-// CHECK-NEXT:  %9 = arith.subi %arg1, %arg3 : i32
-// CHECK-NEXT:  %10 = arith.maxsi %9, %c0_i32 : i32
-// CHECK-NEXT:  %11 = arith.subi %arg2, %arg4 : i32
-// CHECK-NEXT:  %12 = arith.maxsi %11, %c0_i32 : i32
-// CHECK-NEXT:  %13 = arith.minsi %8, %10 : i32
-// CHECK-NEXT:  %14 = arith.minsi %7, %12 : i32
-// CHECK-NEXT:  %15 = arith.cmpi sgt, %arg2, %c65535_i32 : i32
-// CHECK-NEXT:    scf.if %15 {
-// CHECK-NEXT:    %19 = arith.subi %arg1, %arg3 : i32
-// CHECK-NEXT:    %20 = arith.maxsi %19, %c0_i32 : i32
-// CHECK-NEXT:    %21 = arith.minsi %13, %20 : i32
-// CHECK-NEXT:      scf.for %arg7 = %c0_i32 to %21 step %c1_i32  : i32 {
-// CHECK-NEXT:      %22 = arith.muli %arg7, %arg2 : i32
-// CHECK-NEXT:      %23 = ascendc.global_tensor.subindex %4[%22] : !ascendc.global_tensor<?x?xf32>, i32, !ascendc.global_tensor<?x?xf32>
-// CHECK-NEXT:      %24 = arith.muli %arg7, %c16_i32 : i32
-// CHECK-NEXT:      %25 = ascendc.local_tensor.subindex %5[%24] : !ascendc.local_tensor<16x64xf32>, i32, !ascendc.local_tensor<16x64xf32>
-// CHECK-NEXT:      %26 = ascendc.construct !ascendc.nd2nz_params(%c1_i32, %c1_i32, %14, %c0_i32, %14, %c16_i32, %c1_i32, %c0_i32) [ui16, ui16, ui32, ui64, ui32, ui16, ui16, ui64] : i32, i32, i32, i32, i32, i32, i32, i32
-// CHECK-NEXT:    ascendc.data_copy_l2 %25, %23, %26 {direction = #ascendc.copy_direction<gm, a1>} : !ascendc.local_tensor<16x64xf32>, !ascendc.global_tensor<?x?xf32>, !ascendc.nd2nz_params
-// CHECK-NEXT:  }
-// CHECK-NEXT:    } else {
-// CHECK-NEXT:    %19 = ascendc.construct !ascendc.nd2nz_params(%c1_i32, %13, %14, %c0_i32, %arg2, %c16_i32, %c1_i32, %c0_i32) [ui16, ui16, ui32, ui64, ui32, ui16, ui16, ui64] : i32, i32, i32, i32, i32, i32, i32, i32
-// CHECK-NEXT:  ascendc.data_copy_l2 %5, %4, %19 {direction = #ascendc.copy_direction<gm, a1>} : !ascendc.local_tensor<16x64xf32>, !ascendc.global_tensor<?x?xf32>, !ascendc.nd2nz_params
-// CHECK-NEXT:  }
-// CHECK-NEXT:  %16 = arith.ceildivsi %14, %c8_i32 : i32
-// CHECK-NEXT:  %17 = arith.subi %c8_i32, %16 : i32
-// CHECK-NEXT:  %18 = arith.cmpi sgt, %17, %c0_i32 : i32
-// CHECK-NEXT:    scf.if %18 {
-// CHECK-NEXT:    %19 = arith.muli %16, %c128_i32 : i32
-// CHECK-NEXT:    %20 = arith.muli %17, %c16_i32 : i32
-// CHECK-NEXT:    %21 = ascendc.local_tensor.subindex %5[%19] : !ascendc.local_tensor<16x64xf32>, i32, !ascendc.local_tensor<16x64xf32>
-// CHECK-NEXT:    %22 = ascendc.construct !ascendc.init_const_value_params(%c1_i32, %20, %c0_i32, %c0_i32) [ui16, ui16, ui16, f32] : i32, i32, i32, i32
-// CHECK-NEXT:  ascendc.fill %21, %22 : !ascendc.local_tensor<16x64xf32>, !ascendc.init_const_value_params
-// CHECK-NEXT:  }
-// CHECK-NEXT:  return %6 : tensor<16x64xf32, #asctile.local<L1>>
-// CHECK-NEXT:}
-// RESULT-LABEL: func.func @lower_load_gm_l1_fp16_transpose(
-// RESULT:      %[[RES:[0-9]+]] = builtin.unrealized_conversion_cast %5 : !ascendc.local_tensor<16x64xf32> to tensor<16x64xf32, #asctile.local<L1>>
-// RESULT:      return %[[RES]] : tensor<16x64xf32, #asctile.local<L1>>
+// CHECK-LABEL: func.func @lower_load_gm_l1_fp16_transpose(
+// CHECK: arith.minsi {{.*}}, %c16_i32
+// CHECK: %[[M:.*]] = arith.maxsi {{.*}}, %c0_i32
+// CHECK: arith.minsi {{.*}}, %c64_i32
+// CHECK: %[[N:.*]] = arith.maxsi {{.*}}, %c0_i32
+// CHECK: scf.if
+// CHECK: ascendc.construct !ascendc.nd2nz_params(%c1_i32, %[[M]], %[[N]], %c0_i32, %arg2, %c16_i32, %c1_i32, %c0_i32)
+// CHECK: ascendc.data_copy_l2 {{.*}} {direction = #ascendc.copy_direction<gm, a1>}
+// CHECK: arith.select {{.*}}, %[[N]], %c0_i32
+// CHECK: arith.subi %c16_i32, %[[M]]
+// CHECK: ascendc.fill
+// CHECK: ascendc.fill
 func.func @lower_load_gm_l1_fp16_transpose(%arg0: memref<*xf32, 22>, %arg1: i32, %arg2: i32, %arg3: i32, %arg4: i32, %arg5: i32, %arg6: i32) -> tensor<16x64xf32, #asctile.local<L1>> {
   %cst = arith.constant 0.000000e+00 : f32
   %0 = asctile.tensor %arg0(%arg1, %arg2) : memref<*xf32, 22>, tensor<?x?xf32, #asctile.global>
@@ -615,54 +511,18 @@ func.func @lower_load_gm_l1_fp16_transpose(%arg0: memref<*xf32, 22>, %arg1: i32,
   return %1 : tensor<16x64xf32, #asctile.local<L1>>
 }
 
-// CHECK-LABEL: func.func @lower_load_gm_l1_fp32_transpose(%arg0: memref<*xf32, 22>, %arg1: i32, %arg2: i32, %arg3: i32, %arg4: i32, %arg5: i32, %arg6: i32) -> tensor<50x64xf32, #asctile.local<L1>> {
-// CHECK:       %0 = asctile.tensor %arg0(%arg1, %arg2) : memref<*xf32, 22>, tensor<?x?xf32, #asctile.global>
-// CHECK-NEXT:  %1 = builtin.unrealized_conversion_cast %0 : tensor<?x?xf32, #asctile.global> to !ascendc.global_tensor<?x?xf32>
-// CHECK-NEXT:  %2 = arith.muli %arg3, %arg2 : i32
-// CHECK-NEXT:  %3 = arith.addi %arg4, %2 : i32
-// CHECK-NEXT:  %4 = ascendc.global_tensor.subindex %1[%3] : !ascendc.global_tensor<?x?xf32>, i32, !ascendc.global_tensor<?x?xf32>
-// CHECK-NEXT:  %5 = ascendc.local_tensor_auto a1() : <50x64xf32>
-// CHECK-NEXT:  %6 = builtin.unrealized_conversion_cast %5 : !ascendc.local_tensor<50x64xf32> to tensor<50x64xf32, #asctile.local<L1>>
-// CHECK-NEXT:  %7 = arith.minsi %arg2, %c64_i32 : i32
-// CHECK-NEXT:  %8 = arith.minsi %arg1, %c50_i32 : i32
-// CHECK-NEXT:  %9 = arith.subi %arg1, %arg3 : i32
-// CHECK-NEXT:  %10 = arith.maxsi %9, %c0_i32 : i32
-// CHECK-NEXT:  %11 = arith.subi %arg2, %arg4 : i32
-// CHECK-NEXT:  %12 = arith.maxsi %11, %c0_i32 : i32
-// CHECK-NEXT:  %13 = arith.minsi %8, %10 : i32
-// CHECK-NEXT:  %14 = arith.minsi %7, %12 : i32
-// CHECK-NEXT:  %15 = arith.cmpi sgt, %arg2, %c65535_i32 : i32
-// CHECK-NEXT:    scf.if %15 {
-// CHECK-NEXT:    %19 = arith.subi %arg1, %arg3 : i32
-// CHECK-NEXT:    %20 = arith.maxsi %19, %c0_i32 : i32
-// CHECK-NEXT:    %21 = arith.minsi %13, %20 : i32
-// CHECK-NEXT:      scf.for %arg7 = %c0_i32 to %21 step %c1_i32  : i32 {
-// CHECK-NEXT:      %22 = arith.muli %arg7, %arg2 : i32
-// CHECK-NEXT:      %23 = ascendc.global_tensor.subindex %4[%22] : !ascendc.global_tensor<?x?xf32>, i32, !ascendc.global_tensor<?x?xf32>
-// CHECK-NEXT:      %24 = arith.muli %arg7, %c16_i32 : i32
-// CHECK-NEXT:      %25 = ascendc.local_tensor.subindex %5[%24] : !ascendc.local_tensor<50x64xf32>, i32, !ascendc.local_tensor<50x64xf32>
-// CHECK-NEXT:      %26 = ascendc.construct !ascendc.nd2nz_params(%c1_i32, %c1_i32, %14, %c0_i32, %14, %c50_i32, %c1_i32, %c0_i32) [ui16, ui16, ui32, ui64, ui32, ui16, ui16, ui64] : i32, i32, i32, i32, i32, i32, i32, i32
-// CHECK-NEXT:    ascendc.data_copy_l2 %25, %23, %26 {direction = #ascendc.copy_direction<gm, a1>} : !ascendc.local_tensor<50x64xf32>, !ascendc.global_tensor<?x?xf32>, !ascendc.nd2nz_params
-// CHECK-NEXT:  }
-// CHECK-NEXT:    } else {
-// CHECK-NEXT:    %19 = ascendc.construct !ascendc.nd2nz_params(%c1_i32, %13, %14, %c0_i32, %arg2, %c64_i32, %c1_i32, %c0_i32) [ui16, ui16, ui32, ui64, ui32, ui16, ui16, ui64] : i32, i32, i32, i32, i32, i32, i32, i32
-// CHECK-NEXT:  ascendc.data_copy_l2 %5, %4, %19 {direction = #ascendc.copy_direction<gm, a1>} : !ascendc.local_tensor<50x64xf32>, !ascendc.global_tensor<?x?xf32>, !ascendc.nd2nz_params
-// CHECK-NEXT:  }
-// CHECK-NEXT:  %16 = arith.ceildivsi %14, %c8_i32 : i32
-// CHECK-NEXT:  %17 = arith.subi %c8_i32, %16 : i32
-// CHECK-NEXT:  %18 = arith.cmpi sgt, %17, %c0_i32 : i32
-// CHECK-NEXT:    scf.if %18 {
-// CHECK-NEXT:    %19 = arith.muli %16, %c512_i32 : i32
-// CHECK-NEXT:    %20 = arith.muli %17, %c64_i32 : i32
-// CHECK-NEXT:    %21 = ascendc.local_tensor.subindex %5[%19] : !ascendc.local_tensor<50x64xf32>, i32, !ascendc.local_tensor<50x64xf32>
-// CHECK-NEXT:    %22 = ascendc.construct !ascendc.init_const_value_params(%c1_i32, %20, %c0_i32, %c0_i32) [ui16, ui16, ui16, f32] : i32, i32, i32, i32
-// CHECK-NEXT:  ascendc.fill %21, %22 : !ascendc.local_tensor<50x64xf32>, !ascendc.init_const_value_params
-// CHECK-NEXT:  }
-// CHECK-NEXT:  return %6 : tensor<50x64xf32, #asctile.local<L1>>
-// CHECK-NEXT:}
-// RESULT-LABEL: func.func @lower_load_gm_l1_fp32_transpose(
-// RESULT:      %[[RES:[0-9]+]] = builtin.unrealized_conversion_cast %5 : !ascendc.local_tensor<50x64xf32> to tensor<50x64xf32, #asctile.local<L1>>
-// RESULT:      return %[[RES]] : tensor<50x64xf32, #asctile.local<L1>>
+// CHECK-LABEL: func.func @lower_load_gm_l1_fp32_transpose(
+// CHECK: arith.minsi {{.*}}, %c50_i32
+// CHECK: %[[M:.*]] = arith.maxsi {{.*}}, %c0_i32
+// CHECK: arith.minsi {{.*}}, %c64_i32
+// CHECK: %[[N:.*]] = arith.maxsi {{.*}}, %c0_i32
+// CHECK: scf.if
+// CHECK: ascendc.construct !ascendc.nd2nz_params(%c1_i32, %[[M]], %[[N]], %c0_i32, %arg2, %c64_i32, %c1_i32, %c0_i32)
+// CHECK: ascendc.data_copy_l2 {{.*}} {direction = #ascendc.copy_direction<gm, a1>}
+// CHECK: arith.select {{.*}}, %[[N]], %c0_i32
+// CHECK: arith.subi %c64_i32, %[[M]]
+// CHECK: ascendc.fill
+// CHECK: ascendc.fill
 func.func @lower_load_gm_l1_fp32_transpose(%arg0: memref<*xf32, 22>, %arg1: i32, %arg2: i32, %arg3: i32, %arg4: i32, %arg5: i32, %arg6: i32) -> tensor<50x64xf32, #asctile.local<L1>> {
   %cst = arith.constant 0.000000e+00 : f32
   %0 = asctile.tensor %arg0(%arg1, %arg2) : memref<*xf32, 22>, tensor<?x?xf32, #asctile.global>
@@ -1015,34 +875,43 @@ func.func @lower_copy_fixpipe_full_vec1(%arg0: tensor<32x64xf32, #asctile.local<
 // CHECK-NEXT:  %6 = ascendc.global_tensor.subindex %1[%5] : !ascendc.global_tensor<128x16x32xf32>, i32, !ascendc.global_tensor<128x16x32xf32>
 // CHECK-NEXT:  %7 = ascendc.local_tensor_auto veccalc() : <32x16x128xf32>
 // CHECK-NEXT:  %8 = builtin.unrealized_conversion_cast %7 : !ascendc.local_tensor<32x16x128xf32> to tensor<32x16x128xf32, #asctile.local<UB>>
-// CHECK-NEXT:  %9 = arith.subi %c128_i32, %arg1 : i32
-// CHECK-NEXT:  %10 = arith.maxsi %9, %c0_i32 : i32
-// CHECK-NEXT:  %11 = arith.minsi %arg4, %10 : i32
-// CHECK-NEXT:  %12 = arith.subi %c16_i32, %arg2 : i32
-// CHECK-NEXT:  %13 = arith.maxsi %12, %c0_i32 : i32
-// CHECK-NEXT:  %14 = arith.minsi %arg4, %13 : i32
-// CHECK-NEXT:  %15 = arith.subi %c32_i32, %arg4 : i32
-// CHECK-NEXT:  %16 = arith.maxsi %15, %c0_i32 : i32
-// CHECK-NEXT:  %17 = arith.minsi %arg4, %16 : i32
-// CHECK-NEXT:  %18 = arith.subi %c128_i32, %11 : i32
-// CHECK-NEXT:  %19 = arith.cmpi sgt, %18, %c0_i32 : i32
-// CHECK-NEXT:  %20 = arith.subi %c16_i32, %14 : i32
-// CHECK-NEXT:  %21 = arith.cmpi sgt, %20, %c0_i32 : i32
-// CHECK-NEXT:  %22 = arith.ori %19, %21 : i1
-// CHECK-NEXT:  %23 = arith.subi %c32_i32, %17 : i32
-// CHECK-NEXT:  %24 = arith.cmpi sgt, %23, %c0_i32 : i32
-// CHECK-NEXT:    scf.if %22 {
+// CHECK-NEXT:  %[[C0_GE:.*]] = arith.cmpi sge, %arg1, %c0_i32 : i32
+// CHECK-NEXT:  %[[C0_OFF:.*]] = arith.select %[[C0_GE]], %arg1, %c128_i32 : i32
+// CHECK-NEXT:  %[[C0_REM:.*]] = arith.subi %c128_i32, %[[C0_OFF]] : i32
+// CHECK-NEXT:  %[[C0_TILE:.*]] = arith.minsi %[[C0_REM]], %c128_i32 : i32
+// CHECK-NEXT:  %[[C0_REAL:.*]] = arith.minsi %[[C0_TILE]], %arg4 : i32
+// CHECK-NEXT:  %[[C0:.*]] = arith.maxsi %[[C0_REAL]], %c0_i32 : i32
+// CHECK-NEXT:  %[[C1_GE:.*]] = arith.cmpi sge, %arg2, %c0_i32 : i32
+// CHECK-NEXT:  %[[C1_OFF:.*]] = arith.select %[[C1_GE]], %arg2, %c16_i32 : i32
+// CHECK-NEXT:  %[[C1_REM:.*]] = arith.subi %c16_i32, %[[C1_OFF]] : i32
+// CHECK-NEXT:  %[[C1_TILE:.*]] = arith.minsi %[[C1_REM]], %c16_i32 : i32
+// CHECK-NEXT:  %[[C1_REAL:.*]] = arith.minsi %[[C1_TILE]], %arg4 : i32
+// CHECK-NEXT:  %[[C1:.*]] = arith.maxsi %[[C1_REAL]], %c0_i32 : i32
+// CHECK-NEXT:  %[[C2_GE:.*]] = arith.cmpi sge, %arg4, %c0_i32 : i32
+// CHECK-NEXT:  %[[C2_OFF:.*]] = arith.select %[[C2_GE]], %arg4, %c32_i32 : i32
+// CHECK-NEXT:  %[[C2_REM:.*]] = arith.subi %c32_i32, %[[C2_OFF]] : i32
+// CHECK-NEXT:  %[[C2_TILE:.*]] = arith.minsi %[[C2_REM]], %c32_i32 : i32
+// CHECK-NEXT:  %[[C2_REAL:.*]] = arith.minsi %[[C2_TILE]], %arg4 : i32
+// CHECK-NEXT:  %[[C2:.*]] = arith.maxsi %[[C2_REAL]], %c0_i32 : i32
+// CHECK-NEXT:  %[[PAD0:.*]] = arith.subi %c128_i32, %[[C0]] : i32
+// CHECK-NEXT:  %[[NEED0:.*]] = arith.cmpi sgt, %[[PAD0]], %c0_i32 : i32
+// CHECK-NEXT:  %[[PAD1:.*]] = arith.subi %c16_i32, %[[C1]] : i32
+// CHECK-NEXT:  %[[NEED1:.*]] = arith.cmpi sgt, %[[PAD1]], %c0_i32 : i32
+// CHECK-NEXT:  %[[FULL:.*]] = arith.ori %[[NEED0]], %[[NEED1]] : i1
+// CHECK-NEXT:  %[[PAD2:.*]] = arith.subi %c32_i32, %[[C2]] : i32
+// CHECK-NEXT:  %[[LAST:.*]] = arith.cmpi sgt, %[[PAD2]], %c0_i32 : i32
+// CHECK-NEXT:    scf.if %[[FULL]] {
 // CHECK-NEXT:  ascendc.duplicate_l2 %7, %arg3, %c0_i32 : !ascendc.local_tensor<32x16x128xf32>, f32, i32
 // CHECK-NEXT:    } else {
-// CHECK-NEXT:      scf.if %24 {
-// CHECK-NEXT:      %26 = arith.muli %17, %c2048_i32 : i32
-// CHECK-NEXT:      %27 = ascendc.local_tensor.subindex %7[%26] : !ascendc.local_tensor<32x16x128xf32>, i32, !ascendc.local_tensor<32x16x128xf32>
-// CHECK-NEXT:      %28 = arith.muli %23, %c2048_i32 : i32
-// CHECK-NEXT:    ascendc.duplicate_l2 %27, %arg3, %28 {asc.cal_count_set} : !ascendc.local_tensor<32x16x128xf32>, f32, i32
+// CHECK-NEXT:      scf.if %[[LAST]] {
+// CHECK-NEXT:      %[[OFF2:.*]] = arith.muli %[[C2]], %c2048_i32 : i32
+// CHECK-NEXT:      %[[SUB2:.*]] = ascendc.local_tensor.subindex %7[%[[OFF2]]] : !ascendc.local_tensor<32x16x128xf32>, i32, !ascendc.local_tensor<32x16x128xf32>
+// CHECK-NEXT:      %[[CNT2:.*]] = arith.muli %[[PAD2]], %c2048_i32 : i32
+// CHECK-NEXT:    ascendc.duplicate_l2 %[[SUB2]], %arg3, %[[CNT2]] {asc.cal_count_set} : !ascendc.local_tensor<32x16x128xf32>, f32, i32
 // CHECK-NEXT:  }
 // CHECK-NEXT:  }
-// CHECK-NEXT:  %25 = ascendc.nd_dma_params 3, %arg3 : f32, %11, %14, %17, %c512_i32, %c32_i32, %c1_i32, [1 : i32, 128 : i32, 2048 : i32], [0 : i32, 0 : i32, 0 : i32], [0 : i32, 0 : i32, 0 : i32], : <f32, 3>
-// CHECK-NEXT:  ascendc.data_copy_nd_dma %7, %6, %25 {dims = 3 : i32, direction = #ascendc.copy_direction<gm, veccalc>} : !ascendc.local_tensor<32x16x128xf32>, !ascendc.global_tensor<128x16x32xf32>, !ascendc.nd_dma_params<f32, 3>
+// CHECK-NEXT:  %[[DMA:.*]] = ascendc.nd_dma_params 3, %arg3 : f32, %[[C0]], %[[C1]], %[[C2]], %c512_i32, %c32_i32, %c1_i32, [1 : i32, 128 : i32, 2048 : i32], [0 : i32, 0 : i32, 0 : i32], [0 : i32, 0 : i32, 0 : i32], : <f32, 3>
+// CHECK-NEXT:  ascendc.data_copy_nd_dma %7, %6, %[[DMA]] {dims = 3 : i32, direction = #ascendc.copy_direction<gm, veccalc>} : !ascendc.local_tensor<32x16x128xf32>, !ascendc.global_tensor<128x16x32xf32>, !ascendc.nd_dma_params<f32, 3>
 // CHECK-NEXT:  return %8 : tensor<32x16x128xf32, #asctile.local<UB>>
 // CHECK-NEXT:}
 // RESULT-LABEL: func.func @load_ub_transpose_3d(
@@ -1101,59 +970,22 @@ func.func @lower_set_value_scalar(%arg0: memref<*xf32, 22>, %arg1: f32, %arg2: i
   return
 }
 
-// CHECK-LABEL: func.func @lower_load_gm_l1_transpose_a_l1(%arg0: memref<*xf16, 22>, %arg1: i32, %arg2: i32, %arg3: i32, %arg4: i32) -> tensor<64x16xf16, #asctile.local<L1>> {
-// CHECK:       %0 = asctile.tensor %arg0(%arg1, %arg2) : memref<*xf16, 22>, tensor<?x?xf16, #asctile.global>
-// CHECK-NEXT:  %1 = builtin.unrealized_conversion_cast %0 : tensor<?x?xf16, #asctile.global> to !ascendc.global_tensor<?x?xf16>
-// CHECK-NEXT:  %2 = arith.muli %arg3, %arg2 : i32
-// CHECK-NEXT:  %3 = arith.addi %arg4, %2 : i32
-// CHECK-NEXT:  %4 = ascendc.global_tensor.subindex %1[%3] : !ascendc.global_tensor<?x?xf16>, i32, !ascendc.global_tensor<?x?xf16>
-// CHECK-NEXT:  %5 = ascendc.local_tensor_auto a1() : <64x16xf16>
-// CHECK-NEXT:  %6 = builtin.unrealized_conversion_cast %5 : !ascendc.local_tensor<64x16xf16> to tensor<64x16xf16, #asctile.local<L1>>
-// CHECK-NEXT:  %7 = arith.minsi %arg2, %c64_i32 : i32
-// CHECK-NEXT:  %8 = arith.minsi %arg1, %c16_i32 : i32
-// CHECK-NEXT:  %9 = arith.subi %arg1, %arg3 : i32
-// CHECK-NEXT:  %10 = arith.maxsi %9, %c0_i32 : i32
-// CHECK-NEXT:  %11 = arith.subi %arg2, %arg4 : i32
-// CHECK-NEXT:  %12 = arith.maxsi %11, %c0_i32 : i32
-// CHECK-NEXT:  %13 = arith.minsi %8, %10 : i32
-// CHECK-NEXT:  %14 = arith.minsi %7, %12 : i32
-// CHECK-NEXT:  %15 = arith.cmpi sgt, %arg2, %c65535_i32 : i32
-// CHECK-NEXT:    scf.if %15 {
-// CHECK-NEXT:    %20 = arith.subi %arg1, %arg3 : i32
-// CHECK-NEXT:    %21 = arith.maxsi %20, %c0_i32 : i32
-// CHECK-NEXT:    %22 = arith.minsi %13, %21 : i32
-// CHECK-NEXT:      scf.for %arg5 = %c0_i32 to %22 step %c1_i32  : i32 {
-// CHECK-NEXT:      %23 = arith.muli %arg5, %arg2 : i32
-// CHECK-NEXT:      %24 = ascendc.global_tensor.subindex %4[%23] : !ascendc.global_tensor<?x?xf16>, i32, !ascendc.global_tensor<?x?xf16>
-// CHECK-NEXT:      %25 = arith.muli %arg5, %c16_i32 : i32
-// CHECK-NEXT:      %26 = ascendc.local_tensor.subindex %5[%25] : !ascendc.local_tensor<64x16xf16>, i32, !ascendc.local_tensor<64x16xf16>
-// CHECK-NEXT:      %27 = ascendc.construct !ascendc.nd2nz_params(%c1_i32, %c1_i32, %14, %c0_i32, %14, %c64_i32, %c1_i32, %c0_i32) [ui16, ui16, ui32, ui64, ui32, ui16, ui16, ui64] : i32, i32, i32, i32, i32, i32, i32, i32
-// CHECK-NEXT:    ascendc.data_copy_l2 %26, %24, %27 {direction = #ascendc.copy_direction<gm, a1>} : !ascendc.local_tensor<64x16xf16>, !ascendc.global_tensor<?x?xf16>, !ascendc.nd2nz_params
-// CHECK-NEXT:  }
-// CHECK-NEXT:    } else {
-// CHECK-NEXT:    %20 = ascendc.construct !ascendc.nd2nz_params(%c1_i32, %13, %14, %c0_i32, %arg2, %c64_i32, %c1_i32, %c0_i32) [ui16, ui16, ui32, ui64, ui32, ui16, ui16, ui64] : i32, i32, i32, i32, i32, i32, i32, i32
-// CHECK-NEXT:  ascendc.data_copy_l2 %5, %4, %20 {direction = #ascendc.copy_direction<gm, a1>} : !ascendc.local_tensor<64x16xf16>, !ascendc.global_tensor<?x?xf16>, !ascendc.nd2nz_params
-// CHECK-NEXT:  }
-// CHECK-NEXT:  %16 = arith.muli %13, %c128_i32 : i32
-// CHECK-NEXT:  %17 = arith.subi %c2048_i32, %16 : i32
-// CHECK-NEXT:  %18 = arith.divsi %17, %c32_i32 : i32
-// CHECK-NEXT:  %19 = arith.cmpi sgt, %18, %c0_i32 : i32
-// CHECK-NEXT:    scf.if %19 {
-// CHECK-NEXT:    %20 = arith.muli %13, %c16_i32 : i32
-// CHECK-NEXT:    %21 = arith.subi %c16_i32, %13 : i32
-// CHECK-NEXT:    %22 = ascendc.local_tensor.subindex %5[%20] : !ascendc.local_tensor<64x16xf16>, i32, !ascendc.local_tensor<64x16xf16>
-// CHECK-NEXT:    %23 = ascendc.construct !ascendc.init_const_value_params(%c4_i32, %21, %13, %c0_i32) [ui16, ui16, ui16, f16] : i32, i32, i32, i32
-// CHECK-NEXT:  ascendc.fill %22, %23 : !ascendc.local_tensor<64x16xf16>, !ascendc.init_const_value_params
-// CHECK-NEXT:  }
-// CHECK-NEXT:  return %6 : tensor<64x16xf16, #asctile.local<L1>>
-// CHECK-NEXT:}
-// RESULT-LABEL: func.func @lower_load_gm_l1_transpose_a_l1(
-// RESULT:      %[[RES:[0-9]+]] = builtin.unrealized_conversion_cast %5 : !ascendc.local_tensor<64x16xf16> to tensor<64x16xf16, #asctile.local<L1>>
-// RESULT:      return %[[RES]] : tensor<64x16xf16, #asctile.local<L1>>
+// CHECK-LABEL: func.func @lower_load_gm_l1_transpose_a_l1(
+// CHECK: arith.minsi {{.*}}, %c16_i32
+// CHECK: %[[M:.*]] = arith.maxsi {{.*}}, %c0_i32
+// CHECK: arith.minsi {{.*}}, %c64_i32
+// CHECK: %[[N:.*]] = arith.maxsi {{.*}}, %c0_i32
+// CHECK: scf.if
+// CHECK: ascendc.construct !ascendc.dn2nz_params(%c1_i32, %[[N]], %[[M]], %c0_i32, %arg2, %c64_i32, %c1_i32, %c0_i32)
+// CHECK: ascendc.data_copy_l2 {{.*}} {direction = #ascendc.copy_direction<gm, a1>}
+// CHECK: arith.select {{.*}}, %[[M]], %c0_i32
+// CHECK: arith.subi %c64_i32, %[[N]]
+// CHECK: ascendc.fill
+// CHECK: ascendc.fill
 func.func @lower_load_gm_l1_transpose_a_l1(%arg0: memref<*xf16, 22>, %arg1: i32, %arg2: i32, %arg3: i32, %arg4: i32) -> tensor<64x16xf16, #asctile.local<L1>> {
   %cst = arith.constant 0.000000e+00 : f16
   %0 = asctile.tensor %arg0(%arg1, %arg2) : memref<*xf16, 22>, tensor<?x?xf16, #asctile.global>
-  %1 = asctile.load %0[%arg3, %arg4], %cst {asctile.transpose_a_l1} : tensor<?x?xf16, #asctile.global>, tensor<64x16xf16, #asctile.local<L1>>
+  %1 = asctile.load %0[%arg3, %arg4], %cst {asctile.is_matrix_a, asctile.transpose_a_l1} : tensor<?x?xf16, #asctile.global>, tensor<64x16xf16, #asctile.local<L1>>
   return %1 : tensor<64x16xf16, #asctile.local<L1>>
 }
 
@@ -1295,56 +1127,19 @@ func.func @lower_copy_ub_l1_unaligned_height_fp16(%arg0: tensor<4x32xf16, #ascti
   return %0 : tensor<4x32xf16, #asctile.local<L1>>
 }
 
-// CHECK-LABEL: func.func @lower_load_gm_l1_b_unaligned_k_f32(%arg0: memref<*xf32, 22>, %arg1: i32, %arg2: i32, %arg3: i32, %arg4: i32, %arg5: i32, %arg6: i32) -> tensor<56x64xf32, #asctile.local<L1>> {
-// CHECK:       %0 = asctile.tensor %arg0(%arg1, %arg2) : memref<*xf32, 22>, tensor<?x?xf32, #asctile.global>
-// CHECK-NEXT:  %1 = builtin.unrealized_conversion_cast %0 : tensor<?x?xf32, #asctile.global> to !ascendc.global_tensor<?x?xf32>
-// CHECK-NEXT:  %2 = arith.muli %arg3, %arg2 : i32
-// CHECK-NEXT:  %3 = arith.addi %arg4, %2 : i32
-// CHECK-NEXT:  %4 = ascendc.global_tensor.subindex %1[%3] : !ascendc.global_tensor<?x?xf32>, i32, !ascendc.global_tensor<?x?xf32>
-// CHECK-NEXT:  %5 = ascendc.local_tensor_auto a1() : <56x64xf32>
-// CHECK-NEXT:  %6 = builtin.unrealized_conversion_cast %5 : !ascendc.local_tensor<56x64xf32> to tensor<56x64xf32, #asctile.local<L1>>
-// CHECK-NEXT:  %7 = arith.minsi %arg2, %c64_i32 : i32
-// CHECK-NEXT:  %8 = arith.minsi %arg1, %c56_i32 : i32
-// CHECK-NEXT:  %9 = arith.subi %arg1, %arg3 : i32
-// CHECK-NEXT:  %10 = arith.maxsi %9, %c0_i32 : i32
-// CHECK-NEXT:  %11 = arith.subi %arg2, %arg4 : i32
-// CHECK-NEXT:  %12 = arith.maxsi %11, %c0_i32 : i32
-// CHECK-NEXT:  %13 = arith.minsi %8, %10 : i32
-// CHECK-NEXT:  %14 = arith.minsi %7, %12 : i32
-// CHECK-NEXT:  %15 = arith.cmpi sgt, %arg2, %c65535_i32 : i32
-// CHECK-NEXT:    scf.if %15 {
-// CHECK-NEXT:    %20 = arith.subi %arg1, %arg3 : i32
-// CHECK-NEXT:    %21 = arith.maxsi %20, %c0_i32 : i32
-// CHECK-NEXT:    %22 = arith.minsi %13, %21 : i32
-// CHECK-NEXT:      scf.for %arg7 = %c0_i32 to %22 step %c1_i32  : i32 {
-// CHECK-NEXT:      %23 = arith.muli %arg7, %arg2 : i32
-// CHECK-NEXT:      %24 = ascendc.global_tensor.subindex %4[%23] : !ascendc.global_tensor<?x?xf32>, i32, !ascendc.global_tensor<?x?xf32>
-// CHECK-NEXT:      %25 = arith.muli %arg7, %c16_i32 : i32
-// CHECK-NEXT:      %26 = ascendc.local_tensor.subindex %5[%25] : !ascendc.local_tensor<56x64xf32>, i32, !ascendc.local_tensor<56x64xf32>
-// CHECK-NEXT:      %27 = ascendc.construct !ascendc.nd2nz_params(%c1_i32, %c1_i32, %14, %c0_i32, %14, %c56_i32, %c1_i32, %c0_i32) [ui16, ui16, ui32, ui64, ui32, ui16, ui16, ui64] : i32, i32, i32, i32, i32, i32, i32, i32
-// CHECK-NEXT:    ascendc.data_copy_l2 %26, %24, %27 {direction = #ascendc.copy_direction<gm, a1>} : !ascendc.local_tensor<56x64xf32>, !ascendc.global_tensor<?x?xf32>, !ascendc.nd2nz_params
-// CHECK-NEXT:  }
-// CHECK-NEXT:    } else {
-// CHECK-NEXT:    %20 = ascendc.construct !ascendc.nd2nz_params(%c1_i32, %13, %14, %c0_i32, %arg2, %c64_i32, %c1_i32, %c0_i32) [ui16, ui16, ui32, ui64, ui32, ui16, ui16, ui64] : i32, i32, i32, i32, i32, i32, i32, i32
-// CHECK-NEXT:  ascendc.data_copy_l2 %5, %4, %20 {direction = #ascendc.copy_direction<gm, a1>} : !ascendc.local_tensor<56x64xf32>, !ascendc.global_tensor<?x?xf32>, !ascendc.nd2nz_params
-// CHECK-NEXT:  }
-// CHECK-NEXT:  %16 = arith.muli %13, %c256_i32 : i32
-// CHECK-NEXT:  %17 = arith.subi %c14336_i32, %16 : i32
-// CHECK-NEXT:  %18 = arith.divsi %17, %c32_i32 : i32
-// CHECK-NEXT:  %19 = arith.cmpi sgt, %18, %c0_i32 : i32
-// CHECK-NEXT:    scf.if %19 {
-// CHECK-NEXT:    %20 = arith.muli %13, %c8_i32 : i32
-// CHECK-NEXT:    %21 = arith.subi %c64_i32, %13 : i32
-// CHECK-NEXT:    %22 = ascendc.local_tensor.subindex %5[%20] : !ascendc.local_tensor<56x64xf32>, i32, !ascendc.local_tensor<56x64xf32>
-// CHECK-NEXT:    %23 = ascendc.construct !ascendc.init_const_value_params(%c8_i32, %21, %13, %c0_i32) [ui16, ui16, ui16, f32] : i32, i32, i32, i32
-// CHECK-NEXT:  ascendc.fill %22, %23 : !ascendc.local_tensor<56x64xf32>, !ascendc.init_const_value_params
-// CHECK-NEXT:  }
-// CHECK-NEXT:  return %6 : tensor<56x64xf32, #asctile.local<L1>>
-// CHECK-NEXT:  }
-// RESULT-LABEL: func.func @lower_load_gm_l1_b_unaligned_k_f32(
-// RESULT:      %[[RES:[0-9]+]] = builtin.unrealized_conversion_cast %5 : !ascendc.local_tensor<56x64xf32> to tensor<56x64xf32, #asctile.local<L1>>
-// RESULT:      return %[[RES]] : tensor<56x64xf32, #asctile.local<L1>>
-
+// CHECK-LABEL: func.func @lower_load_gm_l1_b_unaligned_k_f32(
+// CHECK: arith.minsi {{.*}}, %c56_i32
+// CHECK: %[[M:.*]] = arith.maxsi {{.*}}, %c0_i32
+// CHECK: %[[N:.*]] = arith.maxsi {{.*}}, %c0_i32
+// CHECK: ascendc.construct !ascendc.nd2nz_params(%c1_i32, %[[M]], %[[N]], %c0_i32, %arg2, %c64_i32, %c1_i32, %c0_i32)
+// CHECK: ascendc.data_copy_l2 {{.*}} {direction = #ascendc.copy_direction<gm, a1>}
+// CHECK: %[[COPIED:.*]] = arith.select {{.*}}, %[[N]], %c0_i32
+// CHECK: %[[BLOCKS:.*]] = arith.ceildivsi %[[COPIED]], %c8_i32
+// CHECK: %[[TAIL:.*]] = arith.subi %c64_i32, %[[M]]
+// CHECK: ascendc.construct !ascendc.init_const_value_params(%[[BLOCKS]], %[[TAIL]], %[[M]], %c0_i32)
+// CHECK: ascendc.fill
+// CHECK: arith.subi %c8_i32, %[[BLOCKS]]
+// CHECK: ascendc.fill
 func.func @lower_load_gm_l1_b_unaligned_k_f32(%arg0: memref<*xf32, 22>, %arg1: i32, %arg2: i32, %arg3: i32, %arg4: i32, %arg5: i32, %arg6: i32) -> tensor<56x64xf32, #asctile.local<L1>> {
   %cst = arith.constant 0.000000e+00 : f32
   %0 = asctile.tensor %arg0(%arg1, %arg2) : memref<*xf32, 22>, tensor<?x?xf32, #asctile.global>
@@ -1510,6 +1305,239 @@ func.func @lower_copy_scale_l1(%arg0: memref<*xi8, 22>, %arg1: i32, %arg2: i32) 
   %0 = asctile.tensor %arg0() : memref<*xi8, 22>, tensor<5x7x16x2xi8, #asctile.global>
   %1 = asctile.load %0[%c0_i32, %c0_i32, %c0_i32, %c0_i32], %c0_i8 {asctile.load_scale} : tensor<5x7x16x2xi8, #asctile.global>, tensor<5x7x16x2xi8, #asctile.local<L1>>
   return %1: tensor<5x7x16x2xi8, #asctile.local<L1>>
+}
+
+// CHECK-LABEL: func.func @lower_load_gm_l1_real_shape_dynamic(
+// CHECK: %[[NONNEG_M:.*]] = arith.cmpi sge, %arg3, %c0_i32
+// CHECK: %[[SAFE_M:.*]] = arith.select %[[NONNEG_M]], %arg3, %arg1
+// CHECK: %[[LEFT_M:.*]] = arith.subi %arg1, %[[SAFE_M]]
+// CHECK: %[[TILE_M:.*]] = arith.minsi %[[LEFT_M]], %c32_i32
+// CHECK: %[[REAL_M:.*]] = arith.minsi %[[TILE_M]], %arg5
+// CHECK: %[[M:.*]] = arith.maxsi %[[REAL_M]], %c0_i32
+// CHECK: %[[NONNEG_N:.*]] = arith.cmpi sge, %arg4, %c0_i32
+// CHECK: %[[SAFE_N:.*]] = arith.select %[[NONNEG_N]], %arg4, %arg2
+// CHECK: %[[LEFT_N:.*]] = arith.subi %arg2, %[[SAFE_N]]
+// CHECK: %[[TILE_N:.*]] = arith.minsi %[[LEFT_N]], %c64_i32
+// CHECK: %[[REAL_N:.*]] = arith.minsi %[[TILE_N]], %arg6
+// CHECK: %[[N:.*]] = arith.maxsi %[[REAL_N]], %c0_i32
+// CHECK: %[[L1:.*]] = ascendc.local_tensor_auto a1() : <32x64xbf16>
+// CHECK: %[[HAS_M:.*]] = arith.cmpi sgt, %[[M]], %c0_i32
+// CHECK: %[[HAS_N:.*]] = arith.cmpi sgt, %[[N]], %c0_i32
+// CHECK: %[[ACTIVE:.*]] = arith.andi %[[HAS_M]], %[[HAS_N]]
+// CHECK-NOT: ascendc.global_tensor.subindex
+// CHECK: scf.if %[[ACTIVE]] {
+// CHECK: %[[ROW:.*]] = arith.muli %arg3, %arg2
+// CHECK: %[[OFFSET:.*]] = arith.addi %arg4, %[[ROW]]
+// CHECK: %[[GM:.*]] = ascendc.global_tensor.subindex {{.*}}[%[[OFFSET]]]
+// CHECK: %[[BULK:.*]] = ascendc.construct !ascendc.nd2nz_params(%c1_i32, %[[M]], %[[N]], %c0_i32, %arg2, %c32_i32, %c1_i32, %c0_i32)
+// CHECK: ascendc.data_copy_l2 %[[L1]], %[[GM]], %[[BULK]]
+// CHECK: %[[COPIED:.*]] = arith.select %[[ACTIVE]], %[[N]], %c0_i32
+// CHECK: %[[BLOCKS:.*]] = arith.ceildivsi %[[COPIED]], %c16_i32
+// CHECK: %[[ROWS:.*]] = arith.subi %c32_i32, %[[M]]
+// CHECK: %[[TAIL:.*]] = arith.cmpi sgt, %[[ROWS]], %c0_i32
+// CHECK: %[[PAD_ROWS:.*]] = arith.andi %[[ACTIVE]], %[[TAIL]]
+// CHECK: scf.if %[[PAD_ROWS]] {
+// CHECK: %[[ROW_OFFSET:.*]] = arith.muli %[[M]], %c16_i32
+// CHECK: %[[R:.*]] = ascendc.local_tensor.subindex %[[L1]][%[[ROW_OFFSET]]]
+// CHECK: %[[RP:.*]] = ascendc.construct !ascendc.init_const_value_params(%[[BLOCKS]], %[[ROWS]], %[[M]], %c0_i32) [ui16, ui16, ui16, bf16]
+// CHECK: ascendc.fill %[[R]], %[[RP]]
+// CHECK: %[[COLS:.*]] = arith.subi %c4_i32, %[[BLOCKS]]
+// CHECK: %[[PAD_COLS:.*]] = arith.cmpi sgt, %[[COLS]], %c0_i32
+// CHECK: scf.if %[[PAD_COLS]] {
+// CHECK: %[[COL_OFFSET:.*]] = arith.muli %[[BLOCKS]], %c512_i32
+// CHECK: %[[COUNT:.*]] = arith.muli %[[COLS]], %c32_i32
+// CHECK: %[[C:.*]] = ascendc.local_tensor.subindex %[[L1]][%[[COL_OFFSET]]]
+// CHECK: %[[CP:.*]] = ascendc.construct !ascendc.init_const_value_params(%c1_i32, %[[COUNT]], %c0_i32, %c0_i32) [ui16, ui16, ui16, bf16]
+// CHECK: ascendc.fill %[[C]], %[[CP]]
+// CHECK-NOT: ascendc.fill
+// CHECK: return
+func.func @lower_load_gm_l1_real_shape_dynamic(%arg0: memref<*xbf16, 22>, %arg1: i32, %arg2: i32, %arg3: i32, %arg4: i32, %arg5: i32, %arg6: i32) -> tensor<32x64xbf16, #asctile.local<L1>> {
+  %cst = arith.constant 0.000000e+00 : bf16
+  %0 = asctile.tensor %arg0(%arg1, %arg2) : memref<*xbf16, 22>, tensor<?x?xbf16, #asctile.global>
+  %1 = asctile.load %0[%arg3, %arg4], %cst, (%arg5, %arg6) : tensor<?x?xbf16, #asctile.global>, tensor<32x64xbf16, #asctile.local<L1>>
+  return %1 : tensor<32x64xbf16, #asctile.local<L1>>
+}
+
+// The row count is dynamic. The column offset clips 48 requested columns to 32.
+// CHECK-LABEL: func.func @lower_load_gm_l1_real_shape_nonzero_pad(
+// CHECK: %[[PAD:.*]] = arith.constant 1.000000e+00 : f16
+// CHECK: %[[LIMIT:.*]] = arith.minsi %arg1, %c32_i32
+// CHECK: %[[OUTER:.*]] = arith.maxsi %[[LIMIT]], %c0_i32
+// CHECK: scf.if
+// CHECK: ascendc.global_tensor.subindex {{.*}}[%c16_i32]
+// CHECK: ascendc.construct !ascendc.nd2nz_params(%c1_i32, %[[OUTER]], %c32_i32, %c0_i32, %c48_i32, %c32_i32, %c1_i32, %c0_i32)
+// CHECK: ascendc.data_copy_l2 {{.*}} {direction = #ascendc.copy_direction<gm, a1>}
+// CHECK: ascendc.construct !ascendc.init_const_value_params({{.*}}, %[[OUTER]], %[[PAD]]) [ui16, ui16, ui16, f16]
+// CHECK: ascendc.fill
+// CHECK: ascendc.construct !ascendc.init_const_value_params(%c1_i32, {{.*}}, %c0_i32, %[[PAD]]) [ui16, ui16, ui16, f16]
+// CHECK: ascendc.fill
+func.func @lower_load_gm_l1_real_shape_nonzero_pad(%ptr: memref<*xf16, 22>, %rows: i32) -> tensor<32x64xf16, #asctile.local<L1>> {
+  %zero = arith.constant 0 : i32
+  %offset = arith.constant 16 : i32
+  %cols = arith.constant 48 : i32
+  %pad = arith.constant 1.0 : f16
+  %gm = asctile.tensor %ptr() : memref<*xf16, 22>, tensor<48x48xf16, #asctile.global>
+  %tile = asctile.load %gm[%zero, %offset], %pad, (%rows, %cols) : tensor<48x48xf16, #asctile.global>, tensor<32x64xf16, #asctile.local<L1>>
+  return %tile : tensor<32x64xf16, #asctile.local<L1>>
+}
+
+// 8-bit L1 fills widen to ui16 and replicate the byte into both lanes of each 16-bit word.
+// CHECK-LABEL: func.func @lower_load_gm_l1_real_shape_i8_nonzero_pad(
+// CHECK: %[[PACKED:.*]] = arith.constant 771 : i32
+// CHECK: %[[ROW_SUB:.*]] = ascendc.local_tensor.subindex %{{.*}}[%{{.*}}] : !ascendc.local_tensor<32x64xi8>, i32, !ascendc.local_tensor<32x64xi8>
+// CHECK: %[[ROW_U16:.*]] = ascendc.reinterpret_cast %[[ROW_SUB]] : !ascendc.local_tensor<32x64xi8> to !ascendc.local_tensor<32x64xui16>
+// CHECK: %[[ROW_P:.*]] = ascendc.construct !ascendc.init_const_value_params({{.*}}, %[[PACKED]]) [ui16, ui16, ui16, ui16]
+// CHECK: ascendc.fill %[[ROW_U16]], %[[ROW_P]]
+// CHECK: %[[COL_SUB:.*]] = ascendc.local_tensor.subindex %{{.*}}[%{{.*}}] : !ascendc.local_tensor<32x64xi8>, i32, !ascendc.local_tensor<32x64xi8>
+// CHECK: %[[COL_U16:.*]] = ascendc.reinterpret_cast %[[COL_SUB]] : !ascendc.local_tensor<32x64xi8> to !ascendc.local_tensor<32x64xui16>
+// CHECK: %[[COL_P:.*]] = ascendc.construct !ascendc.init_const_value_params(%c1_i32, {{.*}}, %c0_i32, %[[PACKED]]) [ui16, ui16, ui16, ui16]
+// CHECK: ascendc.fill %[[COL_U16]], %[[COL_P]]
+func.func @lower_load_gm_l1_real_shape_i8_nonzero_pad(%ptr: memref<*xi8, 22>, %rows: i32) -> tensor<32x64xi8, #asctile.local<L1>> {
+  %zero = arith.constant 0 : i32
+  %cols = arith.constant 32 : i32
+  %pad = arith.constant 3 : i8
+  %gm = asctile.tensor %ptr() : memref<*xi8, 22>, tensor<48x64xi8, #asctile.global>
+  %tile = asctile.load %gm[%zero, %zero], %pad, (%rows, %cols) : tensor<48x64xi8, #asctile.global>, tensor<32x64xi8, #asctile.local<L1>>
+  return %tile : tensor<32x64xi8, #asctile.local<L1>>
+}
+
+// Dn2Nz takes the aligned inner extent from GM rows and allows dynamic columns.
+// CHECK-LABEL: func.func @lower_load_gm_l1_transpose_a_nonzero_pad(
+// CHECK: %[[PAD:.*]] = arith.constant -1.000000e+00 : f32
+// CHECK: %[[LIMIT:.*]] = arith.minsi %arg1, %c32_i32
+// CHECK: %[[OUTER:.*]] = arith.maxsi %[[LIMIT]], %c0_i32
+// CHECK: scf.if
+// CHECK: ascendc.construct !ascendc.dn2nz_params(%c1_i32, %[[OUTER]], %c24_i32, %c0_i32, %c48_i32, %c32_i32, %c1_i32, %c0_i32)
+// CHECK: ascendc.data_copy_l2 {{.*}} {direction = #ascendc.copy_direction<gm, a1>}
+// CHECK: ascendc.construct !ascendc.init_const_value_params({{.*}}, %[[OUTER]], %[[PAD]]) [ui16, ui16, ui16, f32]
+// CHECK: ascendc.fill
+// CHECK: ascendc.construct !ascendc.init_const_value_params(%c1_i32, {{.*}}, %c0_i32, %[[PAD]]) [ui16, ui16, ui16, f32]
+// CHECK: ascendc.fill
+func.func @lower_load_gm_l1_transpose_a_nonzero_pad(%ptr: memref<*xf32, 22>, %cols: i32) -> tensor<32x64xf32, #asctile.local<L1>> {
+  %zero = arith.constant 0 : i32
+  %rows = arith.constant 24 : i32
+  %pad = arith.constant -1.0 : f32
+  %gm = asctile.tensor %ptr() : memref<*xf32, 22>, tensor<64x48xf32, #asctile.global>
+  %tile = asctile.load %gm[%zero, %zero], %pad, (%rows, %cols) {asctile.is_matrix_a, asctile.transpose_a_l1} : tensor<64x48xf32, #asctile.global>, tensor<32x64xf32, #asctile.local<L1>>
+  return %tile : tensor<32x64xf32, #asctile.local<L1>>
+}
+
+// An empty GM tail fills the entire tile and performs no data transfer.
+// CHECK-LABEL: func.func @lower_load_gm_l1_empty_tail(
+// CHECK: %[[PAD:.*]] = arith.constant 1.000000e+00 : f16
+// CHECK-NOT: ascendc.data_copy_l2
+// CHECK: %[[L1:.*]] = ascendc.local_tensor_auto a1() : <16x32xf16>
+// CHECK: %[[INIT:.*]] = ascendc.construct !ascendc.init_const_value_params(%c1_i32, %c32_i32, %c0_i32, %[[PAD]]) [ui16, ui16, ui16, f16]
+// CHECK: ascendc.fill %[[L1]], %[[INIT]]
+// CHECK-NOT: ascendc.data_copy_l2
+// CHECK: return
+func.func @lower_load_gm_l1_empty_tail(%ptr: memref<*xf16, 22>) -> tensor<16x32xf16, #asctile.local<L1>> {
+  %zero = arith.constant 0 : i32
+  %rows = arith.constant 16 : i32
+  %cols = arith.constant 32 : i32
+  %pad = arith.constant 1.0 : f16
+  %gm = asctile.tensor %ptr() : memref<*xf16, 22>, tensor<16x32xf16, #asctile.global>
+  %tile = asctile.load %gm[%zero, %cols], %pad, (%rows, %cols) : tensor<16x32xf16, #asctile.global>, tensor<16x32xf16, #asctile.local<L1>>
+  return %tile : tensor<16x32xf16, #asctile.local<L1>>
+}
+
+// CHECK-LABEL: func.func @lower_store_fixpipe_empty_tail(
+// CHECK-NOT: ascendc.fixpipe
+// CHECK: return
+func.func @lower_store_fixpipe_empty_tail(%ptr: memref<*xf32, 22>, %acc: tensor<16x16xf32, #asctile.local<L0C>>) {
+  %zero = arith.constant 0 : i32
+  %size = arith.constant 16 : i32
+  %gm = asctile.tensor %ptr() : memref<*xf32, 22>, tensor<16x16xf32, #asctile.global>
+  asctile.store_fixpipe %acc, %gm [%size, %zero], (%size, %size) : tensor<16x16xf32, #asctile.local<L0C>>, tensor<16x16xf32, #asctile.global>
+  return
+}
+
+// B stays in GM order in L1. In f32 the 24 physical rows need 32 rows of storage,
+// even though the transposed logical shape has a C0-aligned width of 24.
+// CHECK-LABEL: func.func @lower_load_gm_l1_transpose_b_physical_shape(
+// CHECK: %[[PHYSICAL:.*]] = ascendc.local_tensor_auto a1() : <24x32xf32>
+// CHECK: %[[L1:.*]] = ascendc.reinterpret_cast %[[PHYSICAL]] : !ascendc.local_tensor<24x32xf32> to !ascendc.local_tensor<32x24xf32>
+// CHECK: ascendc.construct !ascendc.nd2nz_params(%c1_i32, %c24_i32, %c32_i32, %c0_i32, %c32_i32, %c32_i32, %c1_i32, %c0_i32)
+// CHECK: ascendc.data_copy_l2 %[[L1]], {{.*}} {direction = #ascendc.copy_direction<gm, a1>}
+// CHECK: ascendc.construct !ascendc.init_const_value_params(%c4_i32, %c8_i32, %c24_i32, %c0_i32)
+// CHECK: ascendc.fill
+func.func @lower_load_gm_l1_transpose_b_physical_shape(%ptr: memref<*xf32, 22>) -> tensor<32x24xf32, #asctile.local<L1>> {
+  %zero = arith.constant 0 : i32
+  %pad = arith.constant 0.0 : f32
+  %gm = asctile.tensor %ptr() : memref<*xf32, 22>, tensor<24x32xf32, #asctile.global>
+  %tile = asctile.load %gm[%zero, %zero], %pad {asctile.transpose_b_l1} : tensor<24x32xf32, #asctile.global>, tensor<32x24xf32, #asctile.local<L1>>
+  return %tile : tensor<32x24xf32, #asctile.local<L1>>
+}
+
+// CHECK-LABEL: func.func @lower_load_gm_l1_transpose_b_real_shape(
+// CHECK: %[[ROWS:.*]] = arith.minsi {{.*}}, %c64_i32
+// CHECK: arith.minsi %[[ROWS]], %arg5
+// CHECK: %[[M:.*]] = arith.maxsi {{.*}}, %c0_i32
+// CHECK: %[[COLS:.*]] = arith.minsi {{.*}}, %c32_i32
+// CHECK: arith.minsi %[[COLS]], %arg6
+// CHECK: %[[N:.*]] = arith.maxsi {{.*}}, %c0_i32
+// CHECK: scf.if
+// CHECK: ascendc.construct !ascendc.nd2nz_params(%c1_i32, %[[M]], %[[N]], %c0_i32, %arg2, %c64_i32, %c1_i32, %c0_i32)
+// CHECK: ascendc.data_copy_l2 {{.*}} {direction = #ascendc.copy_direction<gm, a1>}
+// CHECK: %[[COPIED:.*]] = arith.select {{.*}}, %[[N]], %c0_i32
+// CHECK: %[[BLOCKS:.*]] = arith.ceildivsi %[[COPIED]], %c16_i32
+// CHECK: %[[TAIL:.*]] = arith.subi %c64_i32, %[[M]]
+// CHECK: ascendc.construct !ascendc.init_const_value_params(%[[BLOCKS]], %[[TAIL]], %[[M]], %c0_i32)
+// CHECK: ascendc.fill
+// CHECK: arith.subi %c2_i32, %[[BLOCKS]]
+// CHECK: ascendc.fill
+func.func @lower_load_gm_l1_transpose_b_real_shape(%arg0: memref<*xbf16, 22>, %arg1: i32, %arg2: i32, %arg3: i32, %arg4: i32, %arg5: i32, %arg6: i32) -> tensor<32x64xbf16, #asctile.local<L1>> {
+  %cst = arith.constant 0.000000e+00 : bf16
+  %0 = asctile.tensor %arg0(%arg1, %arg2) : memref<*xbf16, 22>, tensor<?x?xbf16, #asctile.global>
+  %1 = asctile.load %0[%arg3, %arg4], %cst, (%arg5, %arg6) {asctile.transpose_b_l1} : tensor<?x?xbf16, #asctile.global>, tensor<32x64xbf16, #asctile.local<L1>>
+  return %1 : tensor<32x64xbf16, #asctile.local<L1>>
+}
+
+// CHECK-LABEL: func.func @lower_load_gm_l1_transpose_a_real_shape(
+// CHECK: %[[ROWS:.*]] = arith.minsi {{.*}}, %c64_i32
+// CHECK: arith.minsi %[[ROWS]], %arg5
+// CHECK: %[[M:.*]] = arith.maxsi {{.*}}, %c0_i32
+// CHECK: %[[COLS:.*]] = arith.minsi {{.*}}, %c32_i32
+// CHECK: arith.minsi %[[COLS]], %arg6
+// CHECK: %[[N:.*]] = arith.maxsi {{.*}}, %c0_i32
+// CHECK: scf.if
+// CHECK: ascendc.construct !ascendc.dn2nz_params(%c1_i32, %[[N]], %[[M]], %c0_i32, %arg2, %c32_i32, %c1_i32, %c0_i32)
+// CHECK: ascendc.data_copy_l2 {{.*}} {direction = #ascendc.copy_direction<gm, a1>}
+// CHECK: %[[COPIED:.*]] = arith.select {{.*}}, %[[M]], %c0_i32
+// CHECK: %[[BLOCKS:.*]] = arith.ceildivsi %[[COPIED]], %c16_i32
+// CHECK: %[[TAIL:.*]] = arith.subi %c32_i32, %[[N]]
+// CHECK: ascendc.construct !ascendc.init_const_value_params(%[[BLOCKS]], %[[TAIL]], %[[N]], %c0_i32)
+// CHECK: ascendc.fill
+// CHECK: arith.subi %c4_i32, %[[BLOCKS]]
+// CHECK: ascendc.fill
+func.func @lower_load_gm_l1_transpose_a_real_shape(%arg0: memref<*xbf16, 22>, %arg1: i32, %arg2: i32, %arg3: i32, %arg4: i32, %arg5: i32, %arg6: i32) -> tensor<32x64xbf16, #asctile.local<L1>> {
+  %cst = arith.constant 0.000000e+00 : bf16
+  %0 = asctile.tensor %arg0(%arg1, %arg2) : memref<*xbf16, 22>, tensor<?x?xbf16, #asctile.global>
+  %1 = asctile.load %0[%arg3, %arg4], %cst, (%arg5, %arg6) {asctile.is_matrix_a, asctile.transpose_a_l1} : tensor<?x?xbf16, #asctile.global>, tensor<32x64xbf16, #asctile.local<L1>>
+  return %1 : tensor<32x64xbf16, #asctile.local<L1>>
+}
+
+// CHECK-LABEL: func.func @lower_store_fixpipe_real_shape_clamped(
+// CHECK: %[[NONNEG_N:.*]] = arith.cmpi sge, %arg3, %c0_i32
+// CHECK: %[[SAFE_N:.*]] = arith.select %[[NONNEG_N]], %arg3, %c32_i32
+// CHECK: %[[LEFT_N:.*]] = arith.subi %c32_i32, %[[SAFE_N]]
+// CHECK: %[[TILE_N:.*]] = arith.minsi %[[LEFT_N]], %c16_i32
+// CHECK: %[[REAL_N:.*]] = arith.minsi %[[TILE_N]], %arg5
+// CHECK: %[[N:.*]] = arith.maxsi %[[REAL_N]], %c0_i32
+// CHECK: %[[NONNEG_M:.*]] = arith.cmpi sge, %arg2, %c0_i32
+// CHECK: %[[SAFE_M:.*]] = arith.select %[[NONNEG_M]], %arg2, %c32_i32
+// CHECK: %[[LEFT_M:.*]] = arith.subi %c32_i32, %[[SAFE_M]]
+// CHECK: %[[TILE_M:.*]] = arith.minsi %[[LEFT_M]], %c16_i32
+// CHECK: %[[REAL_M:.*]] = arith.minsi %[[TILE_M]], %arg4
+// CHECK: %[[M:.*]] = arith.maxsi %[[REAL_M]], %c0_i32
+// CHECK: scf.if
+// CHECK: emitasc.init_struct !ascendc.fixpipe_params_v220("nSize" = %[[N]] : i32, "mSize" = %[[M]] : i32, "srcStride" = %c16_i32 : i32, "dstStride" = %c32_i32 : i32)
+// CHECK: ascendc.fixpipe {{.*}} {direction = #ascendc.copy_direction<co1, gm>}
+// CHECK-NEXT: }
+func.func @lower_store_fixpipe_real_shape_clamped(%arg0: memref<*xf32, 22>, %arg1: tensor<16x16xf32, #asctile.local<L0C>>, %arg2: i32, %arg3: i32, %arg4: i32, %arg5: i32) {
+  %0 = asctile.tensor %arg0() : memref<*xf32, 22>, tensor<32x32xf32, #asctile.global>
+  asctile.store_fixpipe %arg1, %0 [%arg2, %arg3], (%arg4, %arg5) : tensor<16x16xf32, #asctile.local<L0C>>, tensor<32x32xf32, #asctile.global>
+  return
 }
 
 // -----

@@ -172,15 +172,30 @@ std::optional<ascendc::QuantMode> getQuantizeMode(
     return std::nullopt;
 }
 
+// Clamp the transfer extent along `dim` to both the remaining GM range and the local tile bound.
+// A tile starting at a negative offset is outside GM and transfers zero elements.
 Value calculateCopyCount(
-    ConvertRewriter& rewriter, Location& loc, ArrayRef<int64_t> ubShape, ValueRange gmShape, ValueRange offsets,
+    ConvertRewriter& rewriter, Location loc, int64_t tileSize, ValueRange gmShape, ValueRange offsets,
     ValueRange realShape, size_t dim)
 {
     ascir::ConstantOpBuilder consts(rewriter);
-    Value tailElementsCount = rewriter.create<arith::SubIOp>(loc, gmShape[dim], offsets[dim]);
-    tailElementsCount = rewriter.create<arith::MaxSIOp>(loc, tailElementsCount, consts.i32(0));
-    return rewriter.create<arith::MinSIOp>(
-        loc, realShape.empty() ? consts.i32(ubShape[dim]) : realShape[dim], tailElementsCount);
+    Value zero = consts.i32(0);
+    Value offset = rewriter.getRemappedValue(offsets[dim]);
+    Value nonNegative = rewriter.createOrFold<arith::CmpIOp>(loc, arith::CmpIPredicate::sge, offset, zero);
+    // Treat negative offsets as the end of the axis before subtracting, including INT_MIN.
+    Value safeOffset = rewriter.createOrFold<arith::SelectOp>(loc, nonNegative, offset, gmShape[dim]);
+    Value remaining = rewriter.createOrFold<arith::SubIOp>(loc, gmShape[dim], safeOffset);
+    Value extent = rewriter.createOrFold<arith::MinSIOp>(loc, remaining, consts.i32(tileSize));
+    if (!realShape.empty())
+        extent = rewriter.createOrFold<arith::MinSIOp>(loc, extent, rewriter.getRemappedValue(realShape[dim]));
+    return rewriter.createOrFold<arith::MaxSIOp>(loc, zero, extent);
+}
+
+Value calculateCopyCount(
+    ConvertRewriter& rewriter, Location loc, ArrayRef<int64_t> localShape, ValueRange gmShape, ValueRange offsets,
+    ValueRange realShape, size_t dim)
+{
+    return calculateCopyCount(rewriter, loc, localShape[dim], gmShape, offsets, realShape, dim);
 }
 
 void setCopyDirection(ascendc::DataCopyOp op, Value src, Value dst)
@@ -401,152 +416,188 @@ struct ConvertLoadToL1 : ConvertOp<asctile::LoadOp> {
         if (dstLoc != asctile::TensorLocation::L1 || op->hasAttr(asctile::attr::loadScale))
             return failure();
         auto loc = op.getLoc();
-        TensorInfo srcInfo = prepareTensorInfo(rewriter, loc, op.getBase(), op.getOffsets());
-        auto dst = createTensorOp(rewriter, loc, opType, locationToPosition(dstLoc)).getResult();
-        auto dstShape = dst.getType().getShape();
+        auto dstShape = opType.getShape();
         ascir::ConstantOpBuilder consts(rewriter);
         auto const0 = consts.i32(0);
         auto const1 = consts.i32(1);
         if (op->hasAttrOfType<UnitAttr>(asctile::attr::isBias)) {
             if (dstShape.size() != 1)
                 return op.emitError() << "L1 load must be 1D for bias";
+            TensorInfo srcInfo = prepareTensorInfo(rewriter, loc, op.getBase(), op.getOffsets());
+            auto dst = createTensorOp(rewriter, loc, opType).getResult();
             auto calCount = consts.i32(dstShape[0]);
             auto copyOp = rewriter.create<ascendc::DataCopyL2Op>(loc, dst, srcInfo.tensor, calCount);
             setCopyDirection(copyOp);
             rewriter.replaceOp(op, dst);
             return success();
         }
+        if (dstShape.size() != 2 || op.getBase().getType().getRank() != 2 || op.getOffsets().size() != 2)
+            return op.emitOpError("L1 matrix load requires a 2D tile, a 2D global tensor and two offsets");
         auto ui16Type = rewriter.getIntegerType(16, false);
         auto ui32Type = rewriter.getIntegerType(32, false);
         auto ui64Type = rewriter.getIntegerType(64, false);
         auto argTypes = rewriter.getTypeArrayAttr(
             TypeRange{ui16Type, ui16Type, ui32Type, ui64Type, ui32Type, ui16Type, ui16Type, ui64Type});
         bool isMatrixA = op->hasAttr(asctile::attr::isMatrixA);
-        bool isTransposeAL0 = op->hasAttrOfType<UnitAttr>(asctile::attr::transposeAL0);
         bool isTransposeAL1 = op->hasAttrOfType<UnitAttr>(asctile::attr::transposeAL1);
-        bool isTransposeBL0 = op->hasAttrOfType<UnitAttr>(asctile::attr::transposeBL0);
         bool isTransposeBL1 = op->hasAttrOfType<UnitAttr>(asctile::attr::transposeBL1);
         bool isL1Transpose = isTransposeAL1 || isTransposeBL1;
-        auto dstShapeCols = rewriter.create<arith::MinSIOp>(
-            loc, srcInfo.shape[1], consts.i32(isL1Transpose ? dstShape[0] : dstShape[1]));
-        auto dstShapeRows = rewriter.create<arith::MinSIOp>(
-            loc, srcInfo.shape[0], consts.i32(isL1Transpose ? dstShape[1] : dstShape[0]));
+        TensorInfo srcInfo = prepareTensorInfo(rewriter, loc, op.getBase());
         auto offsets = op.getOffsets();
-        assert(offsets.size() == 2);
-        Value availableRows = rewriter.create<arith::MaxSIOp>(
-            loc, const0, rewriter.create<arith::SubIOp>(loc, srcInfo.shape[0], offsets[0]));
-        Value availableCols = rewriter.create<arith::MaxSIOp>(
-            loc, const0, rewriter.create<arith::SubIOp>(loc, srcInfo.shape[1], offsets[1]));
-        Value nValue = rewriter.create<arith::MinSIOp>(loc, dstShapeRows, availableRows);
-        Value dValue = rewriter.create<arith::MinSIOp>(loc, dstShapeCols, availableCols);
-        if (isMatrixA && isTransposeAL1) {
-            auto dstType = dst.getType();
-            auto dstNzC0Stride = consts.i32(static_cast<int32_t>(llvm::alignTo(dstShape[0], ascendc::cubeBlockSize)));
-            auto dn2NzParams = rewriter.create<ascendc::ConstructOp>(
-                loc, rewriter.getType<ascendc::Dn2NzParamsType>(),
-                ValueRange{const1, dValue, nValue, const0, srcInfo.shape[1], dstNzC0Stride, const1, const0}, argTypes);
-            auto copyOp = rewriter.create<ascendc::DataCopyL2Op>(loc, dst, srcInfo.tensor, dn2NzParams);
-            setCopyDirection(copyOp);
-        } else {
-            constexpr int64_t maxSrcDValue = 65535;
-            auto dstRowStride = consts.i32(isTransposeBL1 ? dstShape[1] : dstShape[0]);
-            auto needsLoop = rewriter.create<arith::CmpIOp>(
-                loc, arith::CmpIPredicate::sgt, srcInfo.shape[1], consts.i32(maxSrcDValue));
-            auto ifOp = rewriter.create<scf::IfOp>(loc, needsLoop, /*withElseRegion=*/true);
-            {
-                ConvertRewriter::InsertionGuard guard(rewriter);
-                rewriter.setInsertionPointToStart(ifOp.thenBlock());
-                auto dstType = dst.getType();
-                auto srcRows = srcInfo.shape[0];
-                auto offsetRows = op.getOffsets().empty() ? const0 : op.getOffsets()[0];
-                auto availableRows = rewriter.create<arith::SubIOp>(loc, srcRows, offsetRows);
-                auto availableRowsPos = rewriter.create<arith::MaxSIOp>(loc, const0, availableRows);
-                auto actualNValue = rewriter.create<arith::MinSIOp>(loc, nValue, availableRowsPos);
-                auto forOp = rewriter.create<scf::ForOp>(loc, const0, actualNValue, const1);
-                rewriter.setInsertionPointToStart(forOp.getBody());
-                auto rowIdx = forOp.getInductionVar();
-                auto srcRowOffset = rewriter.create<arith::MulIOp>(loc, rowIdx, srcInfo.shape[1]);
-                auto srcTensorWithOffset =
-                    rewriter.create<ascendc::GlobalTensorSubIndexOp>(loc, srcInfo.type, srcInfo.tensor, srcRowOffset);
-                auto dstRowOffset = rewriter.create<arith::MulIOp>(loc, rowIdx, consts.i32(ascendc::cubeBlockSize));
-                auto dstTensorWithOffset =
-                    rewriter.create<ascendc::LocalTensorSubIndexOp>(loc, dstType, dst, dstRowOffset);
-                auto nd2NzParams = rewriter.create<ascendc::ConstructOp>(
-                    loc, rewriter.getType<ascendc::Nd2NzParamsType>(),
-                    ValueRange{const1, const1, dValue, const0, dValue, dstRowStride, const1, const0}, argTypes);
-                auto copyOp =
-                    rewriter.create<ascendc::DataCopyL2Op>(loc, dstTensorWithOffset, srcTensorWithOffset, nd2NzParams);
-                setCopyDirection(copyOp, srcInfo.tensor, dst);
-                rewriter.setInsertionPointAfter(forOp);
-            }
-            {
-                ConvertRewriter::InsertionGuard guard(rewriter);
-                rewriter.setInsertionPointToStart(ifOp.elseBlock());
-                auto dstNzC0Stride = dstShape[0] == 1 && isMatrixA ?
-                                         dstRowStride :
-                                         consts.i32(
-                                             static_cast<int64_t>(llvm::alignTo(
-                                                 isTransposeBL1 ? dstShape[1] : dstShape[0], ascendc::cubeBlockSize)));
-                auto nd2NzParams = rewriter.create<ascendc::ConstructOp>(
-                    loc, rewriter.getType<ascendc::Nd2NzParamsType>(),
-                    ValueRange{const1, nValue, dValue, const0, srcInfo.shape[1], dstNzC0Stride, const1, const0},
-                    argTypes);
-                auto copyOp = rewriter.create<ascendc::DataCopyL2Op>(loc, dst, srcInfo.tensor, nd2NzParams);
-                setCopyDirection(copyOp);
-            }
-        }
-        auto elemType = dst.getType().getElementType();
-        auto constArgTypes = rewriter.getTypeArrayAttr(TypeRange{ui16Type, ui16Type, ui16Type, elemType});
+        auto realShape = op.getRealShape();
+        Value nValue =
+            calculateCopyCount(rewriter, loc, dstShape[isL1Transpose ? 1 : 0], srcInfo.shape, offsets, realShape, 0);
+        Value dValue =
+            calculateCopyCount(rewriter, loc, dstShape[isL1Transpose ? 0 : 1], srcInfo.shape, offsets, realShape, 1);
+        auto elemType = opType.getElementType();
         auto elementSize = ascendc::getElementTypeSize(opType);
+        if (elementSize != 1 && elementSize != 2 && elementSize != 4)
+            return op.emitOpError("L1 matrix load only supports 8-bit, 16-bit and 32-bit element types");
+        // CANN C310 Fill only handles 16-bit and 32-bit types; widen 8-bit block fills to ui16.
+        Type fillElemType = elementSize == 1 ? ui16Type : elemType;
+        auto constArgTypes = rewriter.getTypeArrayAttr(TypeRange{ui16Type, ui16Type, ui16Type, fillElemType});
         int64_t cubeKBlockSize = ascendc::cubeKBlockBytes / elementSize;
         auto c0Size = consts.i32(cubeKBlockSize);
-        auto elemSizeVal = consts.i32(elementSize);
-        auto blockSizeVal = consts.i32(ascendc::cubeKBlockBytes);
-        if ((isMatrixA && (isTransposeAL0 || isTransposeAL1)) || (!isMatrixA && (!isTransposeBL0 && !isTransposeBL1))) {
-            auto totalBytes = consts.i32(dstShape[0] * dstShape[1] * elementSize);
-            auto validBytes = rewriter.create<arith::MulIOp>(
-                loc, nValue, consts.i32((isTransposeAL1 ? dstShape[0] : dstShape[1]) * elementSize));
-            auto padBytes = rewriter.create<arith::SubIOp>(loc, totalBytes, validBytes);
-            auto padBlocks = rewriter.create<arith::DivSIOp>(loc, padBytes, blockSizeVal);
-            auto needsRowPad = rewriter.create<arith::CmpIOp>(loc, arith::CmpIPredicate::sgt, padBlocks, const0);
-            auto rowPadIf = rewriter.create<scf::IfOp>(loc, needsRowPad);
-            {
-                ConvertRewriter::InsertionGuard guard(rewriter);
-                rewriter.setInsertionPointToStart(rowPadIf.thenBlock());
-                auto colBlocks = consts.i32((isTransposeAL1 ? dstShape[0] : dstShape[1]) / cubeKBlockSize);
-                auto rowOffset = rewriter.create<arith::MulIOp>(loc, nValue, c0Size);
-                auto blockNum = rewriter.create<arith::SubIOp>(
-                    loc,
-                    consts.i32(
-                        static_cast<int32_t>(
-                            llvm::alignTo(isTransposeAL1 ? dstShape[1] : dstShape[0], ascendc::cubeBlockSize))),
-                    nValue);
-                auto padTensor = rewriter.create<ascendc::LocalTensorSubIndexOp>(loc, dst.getType(), dst, rowOffset);
-                auto params = rewriter.create<ascendc::ConstructOp>(
-                    loc, rewriter.getType<ascendc::InitConstValueParamsType>(),
-                    ValueRange{colBlocks, blockNum, nValue, const0}, constArgTypes);
-                rewriter.create<ascendc::FillOp>(loc, padTensor, params.getResult());
+        bool isDn2Nz = isMatrixA && isTransposeAL1;
+        Value padVal = op.getPadValue() ? rewriter.getRemappedValue(op.getPadValue()) : Value();
+        bool isZeroPad = !padVal || matchPattern(padVal, m_AnyZeroFloat()) || matchPattern(padVal, m_Zero());
+        // ND/DN-to-NZ zeroes the unused lanes of a partial C0 block. Fill can only write whole blocks.
+        if (!realShape.empty() && !isZeroPad) {
+            APInt innerDim;
+            if (!matchPattern(isDn2Nz ? nValue : dValue, m_ConstantInt(&innerDim)) ||
+                innerDim.getSExtValue() % cubeKBlockSize != 0)
+                return op.emitError()
+                       << "non-zero pad_value for L1 load requires a statically known inner extent aligned to "
+                       << cubeKBlockSize << " elements after GM clipping";
+        }
+        Value fillVal = const0;
+        if (!realShape.empty() && !isZeroPad) {
+            if (elementSize == 1) {
+                Value byteVal = padVal;
+                if (!byteVal.getType().isSignlessInteger(8))
+                    byteVal = rewriter.createOrFold<arith::BitcastOp>(loc, rewriter.getI8Type(), byteVal);
+                Value lo = rewriter.createOrFold<arith::ExtUIOp>(loc, rewriter.getI32Type(), byteVal);
+                Value hi = rewriter.createOrFold<arith::ShLIOp>(loc, lo, consts.i32(8));
+                fillVal = rewriter.createOrFold<arith::OrIOp>(loc, lo, hi);
+            } else {
+                fillVal = padVal;
             }
+        }
+        int64_t nzRows = isTransposeBL1 ? dstShape[1] : dstShape[0];
+        int64_t nzCols = isTransposeBL1 ? dstShape[0] : dstShape[1];
+        int64_t nzTotalRows =
+            (nzRows == 1 && isMatrixA) ? 1 : static_cast<int64_t>(llvm::alignTo(nzRows, ascendc::cubeBlockSize));
+        int64_t nzTotalColBlocks = llvm::divideCeilSigned(nzCols, cubeKBlockSize);
+        Value nzValidRows = isDn2Nz ? dValue : nValue;
+        Value nzValidCols = isDn2Nz ? nValue : dValue;
+        // A transposed B remains in GM order in L1. Account for different row and C0 alignment.
+        auto dstType = cast<ascendc::LocalTensorType>(typeConverter->convertType(opType));
+        auto pos = locationToPosition(dstLoc);
+        TypedValue<ascendc::LocalTensorType> dst;
+        if (isTransposeBL1 && nzTotalRows * nzTotalColBlocks * ascendc::cubeKBlockBytes >
+                                  ascendc::getTypeSizeCubeBlockAlign(dstType, pos)) {
+            auto physical = createTensorOp(rewriter, loc, {nzRows, nzCols}, elemType, pos);
+            dst = rewriter.create<ascendc::LocalTensorReinterpretCastOp>(loc, dstType, physical).getResult();
         } else {
-            auto dValueC0 = rewriter.create<arith::CeilDivSIOp>(loc, dValue, c0Size);
-            auto totalWidthC0 =
-                consts.i32(llvm::divideCeilSigned(isTransposeBL1 ? dstShape[0] : dstShape[1], cubeKBlockSize));
-            auto padBlocks = rewriter.create<arith::SubIOp>(loc, totalWidthC0, dValueC0);
-            auto needsColPad = rewriter.create<arith::CmpIOp>(loc, arith::CmpIPredicate::sgt, padBlocks, const0);
-            auto colPadIf = rewriter.create<scf::IfOp>(loc, needsColPad);
-            {
-                ConvertRewriter::InsertionGuard guard(rewriter);
-                rewriter.setInsertionPointToStart(colPadIf.thenBlock());
-                auto rowStride = static_cast<int32_t>(
-                    llvm::alignTo(isTransposeBL1 ? dstShape[1] : dstShape[0], ascendc::cubeBlockSize));
-                auto colOffset = rewriter.create<arith::MulIOp>(loc, dValueC0, consts.i32(rowStride * cubeKBlockSize));
-                auto blockNum = rewriter.create<arith::MulIOp>(loc, padBlocks, consts.i32(rowStride));
-                auto padTensor = rewriter.create<ascendc::LocalTensorSubIndexOp>(loc, dst.getType(), dst, colOffset);
-                auto params = rewriter.create<ascendc::ConstructOp>(
-                    loc, rewriter.getType<ascendc::InitConstValueParamsType>(),
-                    ValueRange{const1, blockNum, const0, const0}, constArgTypes);
-                rewriter.create<ascendc::FillOp>(loc, padTensor, params.getResult());
+            dst = createTensorOp(rewriter, loc, opType).getResult();
+        }
+        Value hasRows = rewriter.create<arith::CmpIOp>(loc, arith::CmpIPredicate::sgt, nValue, const0);
+        Value hasCols = rewriter.create<arith::CmpIOp>(loc, arith::CmpIPredicate::sgt, dValue, const0);
+        Value hasCopy = rewriter.create<arith::AndIOp>(loc, hasRows, hasCols);
+        auto copyIf = rewriter.create<scf::IfOp>(loc, hasCopy);
+        {
+            ConvertRewriter::InsertionGuard guard(rewriter);
+            rewriter.setInsertionPointToStart(copyIf.thenBlock());
+            auto linearOffset = linearizeOffset(rewriter, loc, srcInfo.shape, offsets);
+            srcInfo.tensor =
+                rewriter.create<ascendc::GlobalTensorSubIndexOp>(loc, srcInfo.type, srcInfo.tensor, linearOffset);
+            auto dstNzC0Stride = consts.i32(static_cast<int32_t>(nzTotalRows));
+            if (isDn2Nz) {
+                auto dn2NzParams = rewriter.create<ascendc::ConstructOp>(
+                    loc, rewriter.getType<ascendc::Dn2NzParamsType>(),
+                    ValueRange{const1, dValue, nValue, const0, srcInfo.shape[1], dstNzC0Stride, const1, const0},
+                    argTypes);
+                auto copyOp = rewriter.create<ascendc::DataCopyL2Op>(loc, dst, srcInfo.tensor, dn2NzParams);
+                copyOp.setDirection(ascendc::TPosition::GM, pos);
+            } else {
+                constexpr int64_t maxSrcDValue = 65535;
+                auto needsLoop = rewriter.create<arith::CmpIOp>(
+                    loc, arith::CmpIPredicate::sgt, srcInfo.shape[1], consts.i32(maxSrcDValue));
+                auto ifOp = rewriter.create<scf::IfOp>(loc, needsLoop, /*withElseRegion=*/true);
+                {
+                    ConvertRewriter::InsertionGuard loopGuard(rewriter);
+                    rewriter.setInsertionPointToStart(ifOp.thenBlock());
+                    auto dstType = dst.getType();
+                    auto forOp = rewriter.create<scf::ForOp>(loc, const0, nValue, const1);
+                    rewriter.setInsertionPointToStart(forOp.getBody());
+                    auto rowIdx = forOp.getInductionVar();
+                    auto srcRowOffset = rewriter.create<arith::MulIOp>(loc, rowIdx, srcInfo.shape[1]);
+                    auto srcTensorWithOffset = rewriter.create<ascendc::GlobalTensorSubIndexOp>(
+                        loc, srcInfo.type, srcInfo.tensor, srcRowOffset);
+                    auto dstRowOffset = rewriter.create<arith::MulIOp>(loc, rowIdx, c0Size);
+                    auto dstTensorWithOffset =
+                        rewriter.create<ascendc::LocalTensorSubIndexOp>(loc, dstType, dst, dstRowOffset);
+                    auto nd2NzParams = rewriter.create<ascendc::ConstructOp>(
+                        loc, rewriter.getType<ascendc::Nd2NzParamsType>(),
+                        ValueRange{const1, const1, dValue, const0, dValue, dstNzC0Stride, const1, const0}, argTypes);
+                    auto copyOp = rewriter.create<ascendc::DataCopyL2Op>(
+                        loc, dstTensorWithOffset, srcTensorWithOffset, nd2NzParams);
+                    copyOp.setDirection(ascendc::TPosition::GM, pos);
+                }
+                {
+                    ConvertRewriter::InsertionGuard elseGuard(rewriter);
+                    rewriter.setInsertionPointToStart(ifOp.elseBlock());
+                    auto nd2NzParams = rewriter.create<ascendc::ConstructOp>(
+                        loc, rewriter.getType<ascendc::Nd2NzParamsType>(),
+                        ValueRange{const1, nValue, dValue, const0, srcInfo.shape[1], dstNzC0Stride, const1, const0},
+                        argTypes);
+                    auto copyOp = rewriter.create<ascendc::DataCopyL2Op>(loc, dst, srcInfo.tensor, nd2NzParams);
+                    copyOp.setDirection(ascendc::TPosition::GM, pos);
+                }
             }
+        }
+        // With no transfer, the column fill covers the entire tile.
+        Value copiedCols = rewriter.create<arith::SelectOp>(loc, hasCopy, nzValidCols, const0);
+        auto nzValidColBlocks = rewriter.create<arith::CeilDivSIOp>(loc, copiedCols, c0Size);
+        auto rowPadCount =
+            rewriter.create<arith::SubIOp>(loc, consts.i32(static_cast<int32_t>(nzTotalRows)), nzValidRows);
+        auto needsRowPad = rewriter.create<arith::CmpIOp>(loc, arith::CmpIPredicate::sgt, rowPadCount, const0);
+        auto emitL1Fill = [&](Value padTensor, Value repeatTimes, Value blockNum, Value dstGap) {
+            if (elementSize == 1) {
+                auto fillType = cast<ascendc::LocalTensorType>(padTensor.getType()).cloneWith(std::nullopt, ui16Type);
+                padTensor = rewriter.create<ascendc::LocalTensorReinterpretCastOp>(loc, fillType, padTensor);
+            }
+            Type actualFillType = cast<ascendc::LocalTensorType>(padTensor.getType()).getElementType();
+            assert(
+                (actualFillType.isBF16() || actualFillType.isF16() || actualFillType.isInteger(16) ||
+                 actualFillType.isF32() || actualFillType.isInteger(32)) &&
+                "C310 FillOp only supports bf16, f16, 16-bit integers, f32, and 32-bit integers");
+            auto params = rewriter.create<ascendc::ConstructOp>(
+                loc, rewriter.getType<ascendc::InitConstValueParamsType>(),
+                ValueRange{repeatTimes, blockNum, dstGap, fillVal}, constArgTypes);
+            rewriter.create<ascendc::FillOp>(loc, padTensor, params.getResult());
+        };
+        auto rowPadIf = rewriter.create<scf::IfOp>(loc, rewriter.create<arith::AndIOp>(loc, hasCopy, needsRowPad));
+        {
+            ConvertRewriter::InsertionGuard padGuard(rewriter);
+            rewriter.setInsertionPointToStart(rowPadIf.thenBlock());
+            auto rowOffset = rewriter.create<arith::MulIOp>(loc, nzValidRows, c0Size);
+            auto padTensor = rewriter.create<ascendc::LocalTensorSubIndexOp>(loc, dst.getType(), dst, rowOffset);
+            emitL1Fill(padTensor, nzValidColBlocks, rowPadCount, nzValidRows);
+        }
+        auto colPadBlocks =
+            rewriter.create<arith::SubIOp>(loc, consts.i32(static_cast<int32_t>(nzTotalColBlocks)), nzValidColBlocks);
+        auto needsColPad = rewriter.create<arith::CmpIOp>(loc, arith::CmpIPredicate::sgt, colPadBlocks, const0);
+        auto colPadIf = rewriter.create<scf::IfOp>(loc, needsColPad);
+        {
+            ConvertRewriter::InsertionGuard padGuard(rewriter);
+            rewriter.setInsertionPointToStart(colPadIf.thenBlock());
+            auto colOffset = rewriter.create<arith::MulIOp>(
+                loc, nzValidColBlocks, consts.i32(static_cast<int32_t>(nzTotalRows * cubeKBlockSize)));
+            auto blockNum =
+                rewriter.create<arith::MulIOp>(loc, colPadBlocks, consts.i32(static_cast<int32_t>(nzTotalRows)));
+            auto padTensor = rewriter.create<ascendc::LocalTensorSubIndexOp>(loc, dst.getType(), dst, colOffset);
+            emitL1Fill(padTensor, const1, blockNum, const0);
         }
         rewriter.replaceOp(op, dst);
         return success();
@@ -763,58 +814,59 @@ struct ConvertStoreFixpipe : ConvertOp<asctile::StoreFixpipeOp> {
         auto loc = op.getLoc();
         auto offsets = op.getOffsets();
         auto value = op.getValue();
-        TensorInfo dstInfo = prepareTensorInfo(rewriter, loc, op.getBase(), offsets);
+        TensorInfo dstInfo = prepareTensorInfo(rewriter, loc, op.getBase());
         Value src = rewriter.getRemappedValue(value);
         auto srcType = cast<ascendc::BaseTensorType>(src.getType());
         assert(value.getType().getLoc() == asctile::TensorLocation::L0C && "tensor must be located in L0C");
         ascir::ConstantOpBuilder consts(rewriter);
-        SmallVector<Value> srcShape = getStaticShape(rewriter, srcType);
+        auto srcShape = srcType.getShape();
         auto const0 = consts.i32(0);
         auto const1 = consts.i32(1);
-        Value srcLastDim = srcShape.back();
-        Value dstLastDim = dstInfo.shape.back();
-        Value tailElementsLastDim = rewriter.create<arith::SubIOp>(loc, dstLastDim, offsets.back());
-        auto tailNegCond = rewriter.create<arith::CmpIOp>(loc, arith::CmpIPredicate::slt, tailElementsLastDim, const0);
-        Value tailElements = rewriter.create<arith::SelectOp>(loc, tailNegCond, const0, tailElementsLastDim);
-        Value nSize = rewriter.create<arith::MinSIOp>(loc, srcLastDim, tailElements);
-        Value mSize = srcShape[0];
-        if (auto realShape = op.getRealShape(); !realShape.empty()) {
-            Value realCols = rewriter.getRemappedValue(realShape.back());
-            nSize = rewriter.create<arith::MinSIOp>(loc, nSize, realCols);
-            Value realRows = rewriter.getRemappedValue(realShape[0]);
-            mSize = rewriter.create<arith::MinSIOp>(loc, mSize, realRows);
-        } else {
-            Value tailRows = rewriter.create<arith::SubIOp>(loc, dstInfo.shape[0], offsets[0]);
-            Value availableRows = rewriter.create<arith::MaxSIOp>(loc, const0, tailRows);
-            mSize = rewriter.create<arith::MinSIOp>(loc, mSize, availableRows);
-        }
+        Value nSize = calculateCopyCount(rewriter, loc, srcShape, dstInfo.shape, offsets, op.getRealShape(), 1);
+        Value mSize = calculateCopyCount(rewriter, loc, srcShape, dstInfo.shape, offsets, op.getRealShape(), 0);
         auto srcStride = static_cast<int32_t>(llvm::alignTo<ascendc::cubeBlockSize>(srcType.getShape()[0]));
-        auto paramsBuilder = emitasc::InitStructBuilder(rewriter.getType<ascendc::FixpipeParamsV220Type>())
-                                 .addField("nSize", nSize)
-                                 .addField("mSize", mSize)
-                                 .addField("srcStride", consts.i32(srcStride))
-                                 .addField("dstStride", dstInfo.shape[1]);
-        if (op.getRelu())
-            paramsBuilder.addField("reluEn", const1);
+        std::optional<ascendc::QuantMode> quantModeEnum;
         if (op.getQuantize()) {
-            auto mode = getQuantizeMode(srcType, dstInfo.type, rewriter);
-            if (!mode) {
+            quantModeEnum = getQuantizeMode(srcType, dstInfo.type, rewriter);
+            if (!quantModeEnum) {
                 return op.emitError() << "Unsupported quant mode from " << srcType.getElementType() << " to "
                                       << dstInfo.type.getElementType();
             }
-            auto quantMode = rewriter.create<ascendc::ConstructOp>(
-                loc, rewriter.getType<ascendc::QuantModesType>(), ValueRange{consts.i32(static_cast<int32_t>(*mode))},
-                rewriter.getTypeArrayAttr(rewriter.getType<ascendc::QuantModesType>()), true, true);
-            paramsBuilder.addField("quantPre", quantMode);
         }
-        Value params = paramsBuilder.create(rewriter, loc);
-        Value layout = rewriter.create<ascendc::ConstructOp>(
-            loc, rewriter.getType<ascendc::CO2LayoutType>(),
-            ValueRange{consts.i32(static_cast<int32_t>(ascendc::CO2Layout::ROW_MAJOR))}, ArrayAttr{}, true, true);
-        auto fixPipeConfig = rewriter.create<ascendc::ConstructOp>(
-            loc, rewriter.getType<ascendc::FixpipeConfigType>(), ValueRange{layout}, ArrayAttr{}, true, true);
-        auto copyOp = rewriter.replaceOpWithNewOp<ascendc::FixpipeOp>(op, dstInfo.tensor, src, params, fixPipeConfig);
-        copyOp.setDirection(ascendc::TPosition::CO1, ascendc::TPosition::GM);
+        Value hasM = rewriter.create<arith::CmpIOp>(loc, arith::CmpIPredicate::sgt, mSize, const0);
+        Value hasN = rewriter.create<arith::CmpIOp>(loc, arith::CmpIPredicate::sgt, nSize, const0);
+        Value hasStore = rewriter.create<arith::AndIOp>(loc, hasM, hasN);
+        auto storeIf = rewriter.create<scf::IfOp>(loc, hasStore);
+        {
+            ConvertRewriter::InsertionGuard guard(rewriter);
+            rewriter.setInsertionPointToStart(storeIf.thenBlock());
+            auto linearOffset = linearizeOffset(rewriter, loc, dstInfo.shape, offsets);
+            dstInfo.tensor =
+                rewriter.create<ascendc::GlobalTensorSubIndexOp>(loc, dstInfo.type, dstInfo.tensor, linearOffset);
+            auto paramsBuilder = emitasc::InitStructBuilder(rewriter.getType<ascendc::FixpipeParamsV220Type>())
+                                     .addField("nSize", nSize)
+                                     .addField("mSize", mSize)
+                                     .addField("srcStride", consts.i32(srcStride))
+                                     .addField("dstStride", dstInfo.shape[1]);
+            if (op.getRelu())
+                paramsBuilder.addField("reluEn", const1);
+            if (quantModeEnum) {
+                auto quantMode = rewriter.create<ascendc::ConstructOp>(
+                    loc, rewriter.getType<ascendc::QuantModesType>(),
+                    ValueRange{consts.i32(static_cast<int32_t>(*quantModeEnum))},
+                    rewriter.getTypeArrayAttr(rewriter.getType<ascendc::QuantModesType>()), true, true);
+                paramsBuilder.addField("quantPre", quantMode);
+            }
+            Value params = paramsBuilder.create(rewriter, loc);
+            Value layout = rewriter.create<ascendc::ConstructOp>(
+                loc, rewriter.getType<ascendc::CO2LayoutType>(),
+                ValueRange{consts.i32(static_cast<int32_t>(ascendc::CO2Layout::ROW_MAJOR))}, ArrayAttr{}, true, true);
+            auto fixPipeConfig = rewriter.create<ascendc::ConstructOp>(
+                loc, rewriter.getType<ascendc::FixpipeConfigType>(), ValueRange{layout}, ArrayAttr{}, true, true);
+            auto copyOp = rewriter.create<ascendc::FixpipeOp>(loc, dstInfo.tensor, src, params, fixPipeConfig);
+            copyOp.setDirection(ascendc::TPosition::CO1, ascendc::TPosition::GM);
+        }
+        rewriter.eraseOp(op);
         return success();
     }
 };

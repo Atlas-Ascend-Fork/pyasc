@@ -210,7 +210,7 @@ def copy_in(src: GlobalTensor, offsets: Iterable[RuntimeInt], shape: Optional[It
     2. **Load a scalar**: When shape is not provided, load a single scalar value at the specified offsets.
 
     Args:
-        src: The source global tensor.
+        src: The source global tensor. Matrix loads into L1, L0A and L0B require a 2D global tensor.
         offsets: The offsets into the global tensor for each dimension.
         shape: The shape of the local tensor to load. If None, loads a scalar value.
             Must contain static values (e.g., ``ConstExpr`` or compile-time constants).
@@ -221,10 +221,16 @@ def copy_in(src: GlobalTensor, offsets: Iterable[RuntimeInt], shape: Optional[It
         real_shape: Explicitly specify how many elements to load from the global tensor.
             The local tensor will have the given ``shape``, but only ``real_shape`` elements are loaded;
             remaining elements are filled with ``pad_value``. Must match the rank of ``shape`` and each dimension must
-            not exceed the corresponding tensor dimension. Not supported for ``TensorLocation.L1``, ``L0A``, or ``L0B``.
+            not exceed the corresponding tensor dimension. Supported for ``UB`` (any rank) and 2D cube tiles in
+            ``TensorLocation.L1``, ``L0A``, or ``L0B`` (not supported for ``BT`` or 1D cube bias loads).
+            For cube loads the bounds are in GM order before any transpose. The runtime rectangle is clipped
+            to the static tile and the remaining GM extent. A negative or out-of-range offset gives an empty
+            rectangle. The GM row stride always comes from the global tensor.
             If ``pad_value`` is specified but ``real_shape`` is not, ``real_shape`` defaults to ``shape``.
         pad_value: The value to use for padding when ``real_shape`` is provided. If neither ``real_shape`` nor
-            ``pad_value`` is specified, no padding is applied (pad sections contain uninitialized data).
+            ``pad_value`` is specified, UB padding is unspecified. Cube loads use zero by default.
+            For nonzero cube padding the clipped inner extent must be statically known and 32-byte aligned
+            (GM rows for a transposed A loaded with DN-to-NZ, GM columns otherwise).
 
     Returns:
         LocalTensor: A local tensor loaded from the global tensor (when ``shape`` is provided)
@@ -233,7 +239,7 @@ def copy_in(src: GlobalTensor, offsets: Iterable[RuntimeInt], shape: Optional[It
     Raises:
         TypeError: If src is not a GlobalTensor or location is not a TensorLocation-like
         RuntimeError: If shape is invalid, data alignment check fails, offsets rank mismatch,
-            real_shape exceeds tensor shape, or ``real_shape`` is used with ``TensorLocation.L1``, ``L0A``, or ``L0B``
+            real_shape exceeds tensor shape, or ``real_shape`` is used with an unsupported location such as ``BT``
 
     Note:
         Only 1D and 2D tensors are fully supported and stable; higher-dimensional support is experimental.
@@ -248,6 +254,16 @@ def copy_in(src: GlobalTensor, offsets: Iterable[RuntimeInt], shape: Optional[It
 
             x_gm = asctile.global_tensor(x_ptr, [64, 128])
             result = asctile.copy_in(x_gm, [8, 16], [16, 32])
+
+        Load a cube tile from a partition ending at column ``stop`` (16 < stop <= 48).
+        A branch can select a known tile size such as ``[12, 32]``. For a runtime
+        partition boundary, keep the tile shape static and pass the valid width
+        separately. At ``stop = 35``, each row contributes 19 values and 13 zeros.
+        The distance between successive GM rows remains 48 elements. ::
+
+            x_gm = asctile.global_tensor(x_ptr, [48, 48])
+            tile = asctile.copy_in(x_gm, [0, 16], [16, 32], asctile.TensorLocation.L1,
+                                   real_shape=[16, stop - 16])
 
         Copy a scalar value: ::
 
@@ -311,12 +327,13 @@ def copy_out(src: Union[LocalTensor, RuntimeNumeric], dst: GlobalTensor, offsets
         src: The source value to store. Can be a local tensor, a scalar value, or a local tensor with one element.
             For 1D tensors, any shape is supported. For 2D+ tensors in ``UB``, the last dimension
             must be aligned to 32 bytes (e.g., 8 elements for float32, 16 elements for float16).
-        dst: The destination global tensor.
+        dst: The destination global tensor. Direct stores from L0C require a 2D tile and a 2D global tensor.
         offsets: The offsets into the global tensor for each dimension.
         real_shape: Explicitly specify how many elements to store to the global tensor.
             The local tensor has its full shape, but only ``real_shape`` elements are written to the global tensor.
             Must match the rank of the local tensor and each dimension must not exceed the corresponding tensor
-            dimension. Cannot be used for scalar stores.
+            dimension. Cannot be used for scalar stores. For L0C, stores are clipped to the remaining GM
+            extent. Empty rectangles and negative or out-of-range offsets leave the destination unchanged.
 
     Raises:
         TypeError: If src is not a LocalTensor or numeric, or dst is not a GlobalTensor

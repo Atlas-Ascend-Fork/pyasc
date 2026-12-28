@@ -245,9 +245,13 @@ LogicalResult LoadOp::verify()
     SmallVector<Value> realShape = getRealShape();
     if (realShape.empty())
         return success();
-    if (loc != TensorLocation::UB && loc != TensorLocation::Auto)
-        return emitOpError() << "only supports 'real_shape' with UB location, got " << stringifyTensorLocation(loc);
+    bool isCubeLoc = loc == TensorLocation::L1 || loc == TensorLocation::L0A || loc == TensorLocation::L0B;
+    if (loc != TensorLocation::UB && loc != TensorLocation::Auto && !isCubeLoc)
+        return emitOpError() << "only supports 'real_shape' with UB, L1, L0A, L0B, or Auto location, got "
+                             << stringifyTensorLocation(loc);
     auto tileShape = type.getShape();
+    if (isCubeLoc && (tileShape.size() != 2 || getOperation()->hasAttrOfType<UnitAttr>(asctile::attr::isBias)))
+        return emitOpError() << "only supports 2D 'real_shape' for cube location " << stringifyTensorLocation(loc);
     if (tileShape.size() != realShape.size())
         return emitOpError() << "real_shape must have same size as tensor shape";
 
@@ -261,6 +265,11 @@ LogicalResult LoadOp::verify()
             tmp.push_back(realShape[dim]);
         }
         tmp.swap(realShape);
+    } else if (
+        getOperation()->hasAttrOfType<UnitAttr>(asctile::attr::transposeAL1) ||
+        getOperation()->hasAttrOfType<UnitAttr>(asctile::attr::transposeBL1)) {
+        if (realShape.size() == 2)
+            std::swap(realShape[0], realShape[1]);
     }
     for (auto [realDimValue, tileDim] : llvm::zip_equal(realShape, tileShape)) {
         APInt realDim;
@@ -349,6 +358,8 @@ OpFoldResult ReshapeOp::fold(FoldAdaptor) { return foldCastLike(*this); }
 
 LogicalResult StoreFixpipeOp::verify()
 {
+    if (getValue().getType().getRank() != 2 || getBase().getType().getRank() != 2 || getOffsets().size() != 2)
+        return emitOpError("requires a 2D L0C tile, a 2D global tensor and two offsets");
     if (!getQuantize() && getElementTypeOrSelf(getBase()) != getElementTypeOrSelf(getValue())) {
         return emitOpError("failed to verify that all of {base, value} have same element type");
     }
