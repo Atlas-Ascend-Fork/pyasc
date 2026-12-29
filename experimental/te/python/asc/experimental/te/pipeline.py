@@ -81,7 +81,6 @@ def pipeline_store(dst, result, pages, groups, cube_lag, vector_lag):
 
 def validate_launch(plan, args, blocks):
     """Check the native pass's legal-lag bitset before launching, including on cache hits."""
-    import torch
     if blocks != 32 or len(args) != 8:
         raise ValueError("pipelined reductions require 32 groups and eight arguments")
     x, k, v, out, pages, groups, f, g = args
@@ -97,6 +96,7 @@ def validate_launch(plan, args, blocks):
         raise ValueError("broadcast widths and paired rows require complete pairs")
     left = (32, rows * 128, 128)
     right = (1 if shared else 32, pages * 128, 128)
+    import torch
     device = torch.npu.current_device()
     for t, shape in zip((x, k, v, out), (left, right, right, left)):
         if (t.dtype != torch.bfloat16 or tuple(t.shape) != shape or not t.is_contiguous() or t.device.type != "npu"
