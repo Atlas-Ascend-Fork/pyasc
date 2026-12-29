@@ -1,51 +1,54 @@
 # pyasc
 
+简体中文 | [English](./README_en.md)
+
 > [!IMPORTANT]
 > 本项目将移除在早期开发过程中外部引入添加的v9.0.0等v9.x版本tag，后续采用语义化版本从当前v1.x版本开始迭代
 
-## 🔥Latest News
+## 🔥 Latest News
 
 - [2025/11] pyasc项目首次上线。
 
-## 🚀概述
+## 🚀 概述
 
-pyasc是一种用于编写高效自定义算子的编程语言，原生支持python标准规范。基于pyasc编写的算子程序，通过编译器编译和运行时调度，运行在昇腾AI处理器上。  
+pyasc是一种用于编写高效自定义算子的编程语言，原生支持python标准规范。基于pyasc编写的算子程序，通过编译器编译和运行时调度，运行在昇腾AI处理器上。
 pyasc编程接口与Ascend C类库接口一一对应，旨在提供与Ascend C接口相同的编程能力，目前正逐步开放中。有关pyasc编程接口的支持范围和约束，请参考[Ascend C API](https://hiascend.com/document/redirect/CannCommunityAscendCApi)。对于编程所需的抽象硬件架构和编程模型的相关知识，请参考《[Ascend C算子开发](https://www.hiascend.com/document/redirect/CannCommunityOpdevAscendC)》。本项目支持的AI处理器包括：Atlas A3训练/推理产品、Atlas A2训练/推理产品。
 
-## 🔍目录结构
+## 🔍 目录结构
+
 关键目录如下：
+
 ```shell
 ├── bin                 # 工具文件
 ├── docs                # 说明文档
-│   ├── figures         # 文档图片
-│   └── python-api      # API接口文档
+│   ├── figures         # 文档图片
+│   └── python-api      # API接口文档
 ├── examples            # 供用户参考的算子开发样例
 ├── include             # 后端头文件和td文件
-│   └── ascir             ## ascir头文件和td文件
+│   └── ascir             ## ascir头文件和td文件
 ├── lib                 # 后端源文件
-│   ├── Dialect           ## mlir方言定义源文件
-│   ├── TableGen          ## tablegen扩展代码文件
-│   └── Target            ## mlir目标代码转换源文件
+│   ├── Dialect           ## mlir方言定义源文件
+│   ├── TableGen          ## tablegen扩展代码文件
+│   └── Target            ## mlir目标代码转换源文件
 ├── scripts             # 相关脚本目录
 ├── python              # python前端代码
-│   ├── asc               ## 用户可见的python包，对外发布的wheel包中以此目录为主，其他代码则按需打包
-│   ├── src               ## pybind相关代码，cpp格式
-│   ├── test              ## python格式的测试用例集
+│   ├── asc               ## 用户可见的python包，对外发布的wheel包中以此目录为主，其他代码则按需打包
+│   ├── src               ## pybind相关代码，cpp格式
+│   ├── test              ## python格式的测试用例集
 └── test                # 后端的测试用例集
-    ├── Dialect           ## mlir方言定义模块测试用例
-    ├── Target            ## mlir目标代码转换模块测试用例
-    └── tools             ## 后端工具相关测试用例
+    ├── Dialect           ## mlir方言定义模块测试用例
+    ├── Target            ## mlir目标代码转换模块测试用例
+    └── tools             ## 后端工具相关测试用例
 ```
 
-
-## ⚡️快速入门
+## ⚡️ 快速入门
 
 若您希望快速体验pyasc的使用过程，请访问如下文档获取简易教程。
 
 - [构建](https://gitcode.com/cann/pyasc/blob/master/docs/quick_start.md)：介绍搭建环境、编译执行、本地验证。
 - [样例执行](./examples/README.md)：介绍如何端到端执行样例代码。
 
-## 📖学习教程
+## 📖 学习教程
 
 若您希望深入体验项目或参与项目贡献，请访问如下文档获取详细教程。
 
@@ -98,12 +101,11 @@ pyasc所需的软硬件环境依赖如下：
   </tbody>
 </table>
 
-
 ## 👥 合作贡献者
 
 - 哈尔滨工业大学苏统华老师团队、王甜甜老师团队
 
-## 📝相关信息
+## 📝 相关信息
 
 - [贡献指南](https://gitcode.com/cann/pyasc/blob/master/CONTRIBUTING.md)
 - [安全声明](https://gitcode.com/cann/pyasc/blob/master/SECURITY.md)
