@@ -171,8 +171,10 @@ def mixed(x, scale, out, overlap):
     weights = te.make_tensor(te.make_mem_ptr(scale), whole)
     dst = te.make_tensor(te.make_mem_ptr(out), whole)
     src = te.make_tensor(te.make_local_mem_ptr(te.AddressSpace.l1, dtype=te.f32, offset=0), whole)
-    slot, w, tmp, z = [te.make_tensor(te.make_local_mem_ptr(te.AddressSpace.ub, dtype=te.f32, offset=i), half)
-                       for i in (0, 2048, 4096, 6144)]
+    slot, w, tmp, z = [
+        te.make_tensor(te.make_local_mem_ptr(te.AddressSpace.ub, dtype=te.f32, offset=i), half)
+        for i in (0, 2048, 4096, 6144)
+    ]
     with te.advanced.cube_vector_tile() as stage:
         with stage.cube():
             te.copy(te.CopyGM2L1(), src, gm)
@@ -186,8 +188,9 @@ def mixed(x, scale, out, overlap):
 
 
 def test_mixed_release_follows_the_actual_last_use():
+
     def order(mode, overlap):
-        return _ops(_lower(mixed, mode, noalias=True, types=("f32",)*3, overlap=overlap))
+        return _ops(_lower(mixed, mode, noalias=True, types=("f32", ) * 3, overlap=overlap))
 
     direct = order("auto", False)
     late = order("auto", True)
@@ -196,4 +199,4 @@ def test_mixed_release_follows_the_actual_last_use():
     assert direct.index(acquire) == direct.index("PyAscTeAdd") - 1
     assert direct.index(release) < direct.index("PyAscTeMul")
     assert late.index(release) > late.index("PyAscTeMul")
-    assert base[base.index(release)-1] == "copy"
+    assert base[base.index(release) - 1] == "copy"

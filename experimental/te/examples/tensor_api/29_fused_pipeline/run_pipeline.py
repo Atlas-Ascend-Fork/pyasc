@@ -30,7 +30,7 @@ def main():
         w, v = [torch.randn(32 if op != 2 else 1, n, 128, device="npu").bfloat16() for _ in range(2)]
         scores = x.float() @ w.float().transpose(-1, -2)
         if op != 2:
-            scores *= 128 ** -0.5
+            scores *= 128**-0.5
         if op == 0:
             h = scores.masked_fill(mask, -float("inf")).softmax(-1)
         else:
@@ -38,14 +38,13 @@ def main():
             if op == 1:
                 h.masked_fill_(mask, 0)
         ref = (h @ v.float()) / (n if op == 1 else 1)
-        modes = ("events", "events+sink") if not op else (
-            "events+reuse+pair", "events+reuse+pair+share_first+share_second")
+        modes = ("events", "events+sink") if not op else ("events+reuse+pair",
+                                                          "events+reuse+pair+share_first+share_second")
         f, g = ((2, 2), (3, 2), (3, 0))[op]
         prev = None
         for mode in modes:
             out = torch.full_like(x, float("nan"))
-            kernel[32, stream](x, w, v, out, pages, groups, f, g,
-                               te_ring_pages=3 if not op else 4, te_schedule=mode)
+            kernel[32, stream](x, w, v, out, pages, groups, f, g, te_ring_pages=3 if not op else 4, te_schedule=mode)
             error = ((out.float() - ref).norm() / ref.norm()).item()
             assert error < 0.008 and (prev is None or torch.equal(prev, out))
             prev = out

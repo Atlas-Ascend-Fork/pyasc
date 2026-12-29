@@ -136,14 +136,13 @@ def lower(expr, options=Options()):
     banks = min(2, budget // 33280)
     if banks < 1:
         raise ValueError("insufficient Vector storage")
-    sched = Schedule(expr, reduction, ring, (0, 0), 1, Read("query", 0, 1, 4),
-                     Read("key", 2, 2, 0), Read("value", 10, 2, 2), banks, output)
+    sched = Schedule(expr, reduction, ring, (0, 0), 1, Read("query", 0, 1, 4), Read("key", 2, 2, 0),
+                     Read("value", 10, 2, 2), banks, output)
     if options.sink_wait:
         sched = _sink(sched)
     if options.pair_rows:
         sched = _interleave(sched)
-    for name, enabled in (("query", options.reuse_query), ("key", options.share_key),
-                          ("value", options.share_value)):
+    for name, enabled in (("query", options.reuse_query), ("key", options.share_key), ("value", options.share_value)):
         if enabled:
             sched = _coalesce(sched, name)
     return sched

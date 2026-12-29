@@ -38,6 +38,7 @@ class _Index(str):
 
 
 class _Emitter:
+
     def __init__(self):
         self.lines = []
         self.indent = 0
@@ -66,7 +67,7 @@ class _Emitter:
 
     def sync(self, pipe, event, arrive, both=False, when=True):
         action = "arrive" if arrive else "wait"
-        for offset in ((0, 16) if both else (0,)):
+        for offset in ((0, 16) if both else (0, )):
             self.call("asc_sync_intra_" + action, "PIPE_" + pipe, event + offset, when=when)
 
 
@@ -101,7 +102,7 @@ def _step(w, stage, plan):
 
 
 def _fill(w, read, clock, stage):
-    gen, first, last = read.access(_Index(clock), *(_Index(stage+x) for x in "rbn"))
+    gen, first, last = read.access(_Index(clock), *(_Index(stage + x) for x in "rbn"))
     bank = read.operand + "_bank"
     slot = f"({read.base}+{read.width}*{bank})"
     w(f"int {bank} = {gen}&1;")
@@ -110,8 +111,8 @@ def _fill(w, read, clock, stage):
     if read.operand == "value":
         pages = "2" if read.lifetime == "pair" else "count"
         with w.block(f"for (int i=0; i<{pages}; ++i)"):
-            w.call("asc_copy_gm2l1_dn2nz", _l1(f"({slot}+i)*32768"), "v+(source+cb+i)*16384",
-                   256, "asc_load_l2_cache_mode::NORMAL_FIRST_VICTIM", 128, 128, 0, "false", when=first)
+            w.call("asc_copy_gm2l1_dn2nz", _l1(f"({slot}+i)*32768"), "v+(source+cb+i)*16384", 256,
+                   "asc_load_l2_cache_mode::NORMAL_FIRST_VICTIM", 128, 128, 0, "false", when=first)
     else:
         query = read.operand == "query"
         tensor = "qt" if query else "kt"
@@ -119,8 +120,8 @@ def _fill(w, read, clock, stage):
         w.call(tensor + ".SetGlobalBuffer", "q+(base+ar)*16384" if query else "k+(source+ab)*16384")
         for i in range(read.width):
             guard = "count==2" if i and read.lifetime != "pair" else first
-            w.call("DataCopy", f"{'l1a' if query else 'l1b'}[({slot}+{i})*16384]",
-                   f"{tensor}[{i*16384}]", "layout", when=guard)
+            w.call("DataCopy", f"{'l1a' if query else 'l1b'}[({slot}+{i})*16384]", f"{tensor}[{i*16384}]", "layout",
+                   when=guard)
     return slot, (read.event, bank, last)
 
 
@@ -132,8 +133,8 @@ def _release(w, event):
 
 def _write(w, bank, address, wait, when):
     w.sync("FIX", wait, False, True, when)
-    w.call("asc_copy_l0c2ub", _ub("float", address), f"(__cc__ float*)(uintptr_t)(({bank})*65536)",
-           128, 128, 128, 128, 0, "static_cast<asc_dual_dst_mode>(1)", "static_cast<asc_unit_flag_mode>(0)",
+    w.call("asc_copy_l0c2ub", _ub("float", address), f"(__cc__ float*)(uintptr_t)(({bank})*65536)", 128, 128, 128, 128,
+           0, "static_cast<asc_dual_dst_mode>(1)", "static_cast<asc_unit_flag_mode>(0)",
            "static_cast<asc_quant_mode>(0)", "static_cast<asc_relu_pre_mode>(0)", 0, 1, 0, 0)
 
 
@@ -188,10 +189,9 @@ def _product(w, plan, score):
                 address = f"{plan.scores.capacity * 32768}" + ("" if carried else "+h*32768")
                 _write(w, bank, address, 5, "cr" if carried else "u")
             else:
-                w.call("asc_copy_l0c2gm", "out+(base+cr)*16384", f"(__cc__ float*)(uintptr_t)(({bank})*65536)",
-                       128, 128, 128, 128, "asc_store_l2_cache_mode::NORMAL_FIRST_VICTIM",
-                       "asc_unit_flag_mode::DISABLE", "asc_quant_mode::F322BF16", "asc_relu_pre_mode::NONE",
-                       "false", "true", "false", "false")
+                w.call("asc_copy_l0c2gm", "out+(base+cr)*16384", f"(__cc__ float*)(uintptr_t)(({bank})*65536)", 128,
+                       128, 128, 128, "asc_store_l2_cache_mode::NORMAL_FIRST_VICTIM", "asc_unit_flag_mode::DISABLE",
+                       "asc_quant_mode::F322BF16", "asc_relu_pre_mode::NONE", "false", "true", "false", "false")
             w.event("Set", "FIX_M", bank)
             if plan.returns_to_vector:
                 w.sync("FIX", 2, True, True)
@@ -199,8 +199,8 @@ def _product(w, plan, score):
 
 
 def _cube(w, plan):
-    for name, mem, size in [("l1a", "A1", 229376), ("l1b", "B1", 229376),
-                             ("l0a", "A2", 32768), ("l0b", "B2", 32768), ("l0c", "CO1", 65536)]:
+    for name, mem, size in [("l1a", "A1", 229376), ("l1b", "B1", 229376), ("l0a", "A2", 32768), ("l0b", "B2", 32768),
+                            ("l0c", "CO1", 65536)]:
         dtype = "float" if name == "l0c" else "bf"
         w(f"LocalTensor<{dtype}> {name}(TPosition::{mem},0,{size});")
     w("LoadData2DParams ld{0,64,1,0,0,false,0};")

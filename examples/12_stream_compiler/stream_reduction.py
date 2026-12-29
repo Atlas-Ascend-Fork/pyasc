@@ -17,7 +17,7 @@ from asc.runtime import config
 
 
 def gqa(q, k, v):
-    scores = (q @ k.T) * (128 ** -0.5)
+    scores = (q @ k.T) * (128**-0.5)
     return scores.causal().softmax() @ v
 
 

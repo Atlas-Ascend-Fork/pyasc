@@ -444,8 +444,8 @@ void lowerStage(MixedTileOp stage)
             auto type = emitc::OpaqueType::get(builder.getContext(), "pipe_t");
             auto attr = emitc::OpaqueAttr::get(builder.getContext(), "pipe_t::PIPE_ALL");
             auto selector = ascir::createOp<emitc::ConstantOp>(builder, loc, type, attr);
-            ascir::createOp<emitasc::CallOpaqueOp>(builder, loc, TypeRange{}, "sync_pipe", ArrayAttr(),
-                                                 ValueRange{selector});
+            ascir::createOp<emitasc::CallOpaqueOp>(
+                builder, loc, TypeRange{}, "sync_pipe", ArrayAttr(), ValueRange{selector});
         }
     }
     terminate(builder, loc);
@@ -461,7 +461,8 @@ void lowerStage(MixedTileOp stage)
 struct TeLowerMixedPass : public mlir::te::impl::TeLowerMixedBase<TeLowerMixedPass> {
     void runOnOperation() override
     {
-        if (failed(lowerPipeline(getOperation(), target))) return signalPassFailure();
+        if (failed(lowerPipeline(getOperation(), target)))
+            return signalPassFailure();
         SmallVector<MixedTileOp> stages;
         getOperation().walk([&](MixedTileOp stage) { stages.push_back(stage); });
         bool invalid = false;

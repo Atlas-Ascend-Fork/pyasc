@@ -67,8 +67,7 @@ def tile_input(address, *, shared=False):
     """Read a BF16 window. A shared matrix is broadcast across all core groups."""
     if type(shared) is not bool:
         raise TypeError("shared must be a compile-time boolean")
-    return _node("tile_input", _trace()._val(address), dtype="bf16",
-                 shared=_trace()._parse_attr(str(shared).lower()))
+    return _node("tile_input", _trace()._val(address), dtype="bf16", shared=_trace()._parse_attr(str(shared).lower()))
 
 
 def pipeline_store(dst, result, pages, groups, cube_lag, vector_lag):
@@ -76,8 +75,8 @@ def pipeline_store(dst, result, pages, groups, cube_lag, vector_lag):
     t = _trace()
     if not isinstance(result, _Window):
         raise TypeError("expected a TE contraction")
-    t._create("te.pipeline_store", operands=[t._val(dst), result._plain()] +
-              [t._val(x) for x in (pages, groups, cube_lag, vector_lag)])
+    t._create("te.pipeline_store",
+              operands=[t._val(dst), result._plain()] + [t._val(x) for x in (pages, groups, cube_lag, vector_lag)])
 
 
 def validate_launch(plan, args, blocks):
@@ -100,8 +99,8 @@ def validate_launch(plan, args, blocks):
     right = (1 if shared else 32, pages * 128, 128)
     device = torch.npu.current_device()
     for t, shape in zip((x, k, v, out), (left, right, right, left)):
-        if (t.dtype != torch.bfloat16 or tuple(t.shape) != shape or not t.is_contiguous()
-                or t.device.type != "npu" or t.device.index != device or t.data_ptr() % 32):
+        if (t.dtype != torch.bfloat16 or tuple(t.shape) != shape or not t.is_contiguous() or t.device.type != "npu"
+                or t.device.index != device or t.data_ptr() % 32):
             raise ValueError(f"expected aligned contiguous BF16 NPU tensor {shape}")
     spans = sorted((t.data_ptr(), t.data_ptr() + t.numel() * 2) for t in (x, k, v, out))
     if any(a[1] > b[0] for a, b in zip(spans, spans[1:])):

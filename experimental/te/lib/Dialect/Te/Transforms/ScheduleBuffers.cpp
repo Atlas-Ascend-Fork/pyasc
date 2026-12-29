@@ -555,7 +555,7 @@ struct TeScheduleBuffersPass : te::impl::TeScheduleBuffersBase<TeScheduleBuffers
                 getOperation().emitError("use a disjoint pipelined region with directed synchronization");
                 return signalPassFailure();
             }
-            if (failed(schedulePipeline(getOperation(), {ringPages,sink,pair,reuse,shareFirst,shareSecond})))
+            if (failed(schedulePipeline(getOperation(), {ringPages, sink, pair, reuse, shareFirst, shareSecond})))
                 signalPassFailure();
             return;
         }

@@ -257,7 +257,8 @@ if TYPE_CHECKING:
 from .pipeline import pipeline_store, tile_input
 
 __all__ = [
-    "tile_input", "pipeline_store",
+    "tile_input",
+    "pipeline_store",
     # Logical modules
     "typing",
     "core",

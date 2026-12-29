@@ -26,31 +26,31 @@ class Expr:
     def __mul__(self, scale):
         if type(scale) not in (float, int) or not isfinite(scale) or abs(scale) > 1e6:
             raise ValueError("expected a bounded constant score scale")
-        return Expr("scale", (self,), float(scale))
+        return Expr("scale", (self, ), float(scale))
 
     def __bool__(self):
         raise TypeError("a tensor cannot be used for Python control flow")
 
     @property
     def T(self):
-        return Expr("transpose", (self,))
+        return Expr("transpose", (self, ))
 
     def broadcast(self):
         """Use a single matrix for all 32 core groups."""
-        return Expr("broadcast", (self,))
+        return Expr("broadcast", (self, ))
 
     def causal(self):
         """Exclude strictly future keys from the following reduction."""
-        return Expr("causal", (self,))
+        return Expr("causal", (self, ))
 
     def silu(self):
-        return Expr("silu", (self,))
+        return Expr("silu", (self, ))
 
     def softmax(self):
-        return Expr("softmax", (self,))
+        return Expr("softmax", (self, ))
 
     def divide_by_length(self):
-        return Expr("divide_by_length", (self,))
+        return Expr("divide_by_length", (self, ))
 
 
 def trace(fn: Callable) -> Expr:

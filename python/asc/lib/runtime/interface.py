@@ -275,7 +275,7 @@ def register_function(kernel_handle: support.Kernel, fn_name: str, mode: int) ->
     )
     function = ctypes.cast(name_ptr, ctypes.c_void_p)
     function._pyasc_registration = (kernel_handle.value, state.registrations.get(kernel_handle.value), state.device_id,
-                                    state.lib, state.soc_verison, os.getpid())
+                                    state.lib, state.soc_version, os.getpid())
     return function
 
 
@@ -286,7 +286,7 @@ def is_function_live(function: support.Function, binary: bytes) -> bool:
         return False
     key, token, device, library, soc, pid = registration
     return (token is not None and state.registrations.get(key) is token and state.kernels.get(key) is binary
-            and state.device_id == device and state.lib is library and state.soc_verison == soc and os.getpid() == pid)
+            and state.device_id == device and state.lib is library and state.soc_version == soc and os.getpid() == pid)
 
 
 def malloc(size: int, memory_type: support.MemoryType = support.MemoryType.RT_MEMORY_DEFAULT,

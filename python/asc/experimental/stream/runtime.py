@@ -23,18 +23,18 @@ def compile_kernel(fn, options=Options()):
 
     schedule = lower(trace(fn), options)
     devkit = Path(os.environ["ASC_DEVKIT_PATH"])
-    includes = ("-I", str(devkit / "include"), "-I", str(devkit),
-                "-I", str(Path(os.environ["ASCEND_HOME_PATH"]) / "include"))
-    compiler = Compiler(CompileOptions(kernel_type=KernelType.MIX_AIC_1_2, auto_sync=False,
-                                       bisheng_options=includes))
+    includes = ("-I", str(devkit / "include"), "-I", str(devkit), "-I",
+                str(Path(os.environ["ASCEND_HOME_PATH"]) / "include"))
+    compiler = Compiler(CompileOptions(kernel_type=KernelType.MIX_AIC_1_2, auto_sync=False, bisheng_options=includes))
     if not compiler.soc_version.value.startswith("Ascend950DT_95"):
         raise ValueError("this experimental backend requires Ascend 950DT")
     source = emit(schedule)
-    kernel = compiler.run_compilation(source, (ir.KernelArgument.Explicit,) * 8)
+    kernel = compiler.run_compilation(source, (ir.KernelArgument.Explicit, ) * 8)
     return Kernel(schedule, kernel)
 
 
 class Kernel:
+
     def __init__(self, schedule, binary):
         self.schedule = schedule
         self.compiled = binary

@@ -35,15 +35,15 @@ def ffn(x, up, down):
 
 
 class StreamTest(unittest.TestCase):
+
     def test_dataflow_not_function_name(self):
         expr = stream.trace(gqa)
         self.assertEqual(expr, stream.trace(lambda a, b, c: gqa(a, b, c)))
         sched = stream.lower(expr)
         other = stream.lower(stream.trace(lambda a, b, c: ((a @ b.T) * .25).causal().softmax() @ c))
         self.assertNotEqual(stream.emit(other), stream.emit(sched))
-        for fn in (lambda q, k, v: q @ k, lambda q, k, v: (q @ k.T).silu() @ v,
-                   lambda q, k, v: (q @ v.T).causal().softmax() @ k,
-                   lambda q, k, v: (q @ k.T).causal().softmax() @ v.broadcast()):
+        for fn in (lambda q, k, v: q @ k, lambda q, k, v: (q @ k.T).silu() @ v, lambda q, k, v:
+                   (q @ v.T).causal().softmax() @ k, lambda q, k, v: (q @ k.T).causal().softmax() @ v.broadcast()):
             with self.assertRaises(ValueError):
                 stream.lower(stream.trace(fn))
 
@@ -68,7 +68,7 @@ class StreamTest(unittest.TestCase):
                 owner, released = {}, -1
                 for t, count in enumerate(widths):
                     for i in range(count):
-                        if i == sched.wait_at[count-1]:
+                        if i == sched.wait_at[count - 1]:
                             released = max(released, t - ring.distance)
                         page = (t * 2 + i) % size
                         self.assertLessEqual(owner.get(page, -1), released)
@@ -83,16 +83,16 @@ class StreamTest(unittest.TestCase):
                 banks = {}
                 t = 0
                 for pair in range(0, rows, 2):
-                    end = pair+2 if op is attention else n
+                    end = pair + 2 if op is attention else n
                     for start in range(0, end, 2):
-                        for row in [pair, pair+1]:
-                            stop = row+1 if op is attention else n
+                        for row in [pair, pair + 1]:
+                            stop = row + 1 if op is attention else n
                             gen, first, last = read.access(t, row, start, stop)
                             bank = gen % 2
-                            required = {row} if read is sched.query else set(range(start, min(stop, start+2)))
+                            required = {row} if read is sched.query else set(range(start, min(stop, start + 2)))
                             if first:
                                 self.assertNotIn(bank, banks)
-                                banks[bank] = set(range(start, start+2)) if shared else required
+                                banks[bank] = set(range(start, start + 2)) if shared else required
                             self.assertTrue(required <= banks[bank])
                             if last:
                                 del banks[bank]

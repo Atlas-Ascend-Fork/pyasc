@@ -16,10 +16,10 @@ from asc.experimental import te
 from asc.runtime import config
 
 
-@asc.jit(npu_arch="dav-3510", kernel_type=config.KernelType.AIV_ONLY,
-         auto_sync=False, te_schedule="auto", te_noalias=True)
-def squared_difference(x: asc.GlobalAddress, y: asc.GlobalAddress, out: asc.GlobalAddress,
-                       rows: te.Constexpr, width: te.Constexpr):
+@asc.jit(npu_arch="dav-3510", kernel_type=config.KernelType.AIV_ONLY, auto_sync=False, te_schedule="auto",
+         te_noalias=True)
+def squared_difference(x: asc.GlobalAddress, y: asc.GlobalAddress, out: asc.GlobalAddress, rows: te.Constexpr,
+                       width: te.Constexpr):
     full = te.make_nd_ext_layout(rows, width)
     a = te.make_tensor(te.make_mem_ptr(x), full)
     b = te.make_tensor(te.make_mem_ptr(y), full)

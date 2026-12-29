@@ -31,9 +31,9 @@ def program(x, w, v, out, n, rows, f, g, normalize, shared, scale, divide, extra
 def lower(mode="events", ring=3, normalize=True, shared=False, scale=0.25, divide=False, dtype="bf16",
           extra_reader=False):
     opts = SimpleNamespace(te_schedule=mode, te_noalias=True, auto_sync=False, te_ring_pages=ring)
-    trace = trace_te_module(program, [dtype]*4 + ["i32"]*4,
-                            constexprs=dict(normalize=normalize, shared=shared, scale=scale,
-                                            divide=divide, extra_reader=extra_reader))
+    trace = trace_te_module(
+        program, [dtype] * 4 + ["i32"] * 4, constexprs=dict(normalize=normalize, shared=shared, scale=scale,
+                                                            divide=divide, extra_reader=extra_reader))
     try:
         trace.finalize()
         module = trace.module
@@ -46,8 +46,8 @@ def lower(mode="events", ring=3, normalize=True, shared=False, scale=0.25, divid
 
 
 @pytest.mark.parametrize("ring", [3, 4])
-@pytest.mark.parametrize("online,shared,divide", [(True, False, False), (False, False, True),
-                                                    (False, True, False), (False, False, False)])
+@pytest.mark.parametrize("online,shared,divide", [(True, False, False), (False, False, True), (False, True, False),
+                                                  (False, False, False)])
 def test_native_progress(ring, online, shared, divide):
     plan, ir, text = lower("events+sink", ring, online, shared, divide=divide)
     assert ir.count("te.tile_contract") == 2 and "te.pipeline_store" in ir
@@ -55,16 +55,16 @@ def test_native_progress(ring, online, shared, divide):
     assert "ascendc.if_aic" in text and "ascendc.if_aiv" in text
     assert text.count("scf.for") >= 4 and text.count("pytile::product") == 2
     assert "asc_sync_intra_wait" in text and "asc_sync_intra_arrive" in text
-    assert plan["wait"] == [0, int(ring == 3)] and plan["ub"] <= 248*1024
+    assert plan["wait"] == [0, int(ring == 3)] and plan["ub"] <= 248 * 1024
     for f in range(4):
         for g in range(4):
             s = ring // 2
             ok = f < s + 2
             if online or divide:
-                ok = ok and g < 3 and f <= g+s and g <= f+1
+                ok = ok and g < 3 and f <= g + s and g <= f + 1
             else:
                 ok = ok and g == 0
-            assert bool(plan["legal"] & (1 << (4*f+g))) == ok
+            assert bool(plan["legal"] & (1 << (4 * f + g))) == ok
 
 
 def test_ownership_and_scale():
@@ -73,12 +73,12 @@ def test_ownership_and_scale():
     assert ir == ir2 and a["wait"] == [0, 0] and b["wait"] == [0, 1]
     assert early != late and b["life"] == [1, 0, 0]
     assert lower(scale=0.125)[2] != early
-    for tag, life in [("", [1, 0, 0]), ("+share_first", [1, 2, 0]),
-                      ("+share_second", [1, 0, 2]), ("+share_first+share_second", [1, 2, 2])]:
-        p, _, _ = lower("events+reuse+pair"+tag, 4, False, True)
+    for tag, life in [("", [1, 0, 0]), ("+share_first", [1, 2, 0]), ("+share_second", [1, 0, 2]),
+                      ("+share_first+share_second", [1, 2, 2])]:
+        p, _, _ = lower("events+reuse+pair" + tag, 4, False, True)
         assert p["life"] == life and p["o"] == 0
     with pytest.raises(ValueError, match="illegal issue"):
-        validate_launch(a, (None,)*4 + (22, 5, 2, 0), 32)
+        validate_launch(a, (None, ) * 4 + (22, 5, 2, 0), 32)
 
 
 @pytest.mark.parametrize("kwargs", [

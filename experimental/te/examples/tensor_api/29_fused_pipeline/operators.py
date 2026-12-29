@@ -9,29 +9,28 @@
 import asc
 from asc.experimental import te
 
-options = dict(auto_sync=False, npu_arch="dav-3510", te_noalias=True,
-               te_schedule="auto", te_ring_pages=3)
+options = dict(auto_sync=False, npu_arch="dav-3510", te_noalias=True, te_schedule="auto", te_ring_pages=3)
 
 
 @asc.jit(**options)
-def gqa(q: asc.GlobalAddress, k: asc.GlobalAddress, v: asc.GlobalAddress, out: asc.GlobalAddress,
-        pages: int, groups: int, f: int, g: int):
-    scores = (te.tile_input(q) @ te.tile_input(k).T) * (128 ** -0.5)
+def gqa(q: asc.GlobalAddress, k: asc.GlobalAddress, v: asc.GlobalAddress, out: asc.GlobalAddress, pages: int,
+        groups: int, f: int, g: int):
+    scores = (te.tile_input(q) @ te.tile_input(k).T) * (128**-0.5)
     y = scores.causal().softmax() @ te.tile_input(v)
     te.pipeline_store(out, y, pages, groups, f, g)
 
 
 @asc.jit(**options)
-def attention(q: asc.GlobalAddress, k: asc.GlobalAddress, v: asc.GlobalAddress, out: asc.GlobalAddress,
-              pages: int, groups: int, f: int, g: int):
-    scores = (te.tile_input(q) @ te.tile_input(k).T) * (128 ** -0.5)
+def attention(q: asc.GlobalAddress, k: asc.GlobalAddress, v: asc.GlobalAddress, out: asc.GlobalAddress, pages: int,
+              groups: int, f: int, g: int):
+    scores = (te.tile_input(q) @ te.tile_input(k).T) * (128**-0.5)
     y = scores.causal().silu() @ te.tile_input(v)
     te.pipeline_store(out, y.divide_by_length(), pages, groups, f, g)
 
 
 @asc.jit(**options)
-def ffn(x: asc.GlobalAddress, up: asc.GlobalAddress, down: asc.GlobalAddress, out: asc.GlobalAddress,
-        pages: int, groups: int, f: int, g: int):
+def ffn(x: asc.GlobalAddress, up: asc.GlobalAddress, down: asc.GlobalAddress, out: asc.GlobalAddress, pages: int,
+        groups: int, f: int, g: int):
     hidden = (te.tile_input(x) @ te.tile_input(up, shared=True).T).silu()
     y = hidden @ te.tile_input(down, shared=True)
     te.pipeline_store(out, y, pages, groups, f, g)
