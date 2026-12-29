@@ -461,8 +461,10 @@ void lowerStage(MixedTileOp stage)
 struct TeLowerMixedPass : public mlir::te::impl::TeLowerMixedBase<TeLowerMixedPass> {
     void runOnOperation() override
     {
-        if (failed(lowerPipeline(getOperation(), target)))
-            return signalPassFailure();
+        if (failed(lowerPipeline(getOperation(), target))) {
+            signalPassFailure();
+            return;
+        }
         SmallVector<MixedTileOp> stages;
         getOperation().walk([&](MixedTileOp stage) { stages.push_back(stage); });
         bool invalid = false;

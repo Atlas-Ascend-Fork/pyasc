@@ -15,8 +15,8 @@
 #include "mlir/Dialect/EmitC/IR/EmitC.h"
 #include "mlir/Dialect/Func/IR/FuncOps.h"
 #include "mlir/Dialect/SCF/IR/SCF.h"
-#include "llvm/Support/raw_ostream.h"
 #include "llvm/Support/Format.h"
+#include "llvm/Support/raw_ostream.h"
 
 #include <array>
 #include <cmath>
@@ -165,7 +165,7 @@ LogicalResult infer(PipelineStoreOp root, PipelineOptions opt, Plan& p)
     }
     if (auto scale = r.getDefiningOp<TileScaleOp>()) {
         p.scale = scale.getScale().convertToFloat();
-        if (!window(r, false) || !std::isfinite(p.scale) || std::abs(p.scale) > 1.e6f)
+        if (!window(r, false) || !std::isfinite(p.scale) || std::abs(p.scale) > 1.e6F)
             return root.emitError("invalid score scale or window");
         r = scale.getInput();
     }

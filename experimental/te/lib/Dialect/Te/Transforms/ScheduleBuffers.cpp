@@ -48,7 +48,7 @@ constexpr int64_t limit = std::numeric_limits<int32_t>::max();
 struct Access {
     AddressSpace space;
     bool write;
-    Value root{};
+    Value root;
     int64_t begin = 0;
     int64_t end = limit;
 
@@ -158,7 +158,7 @@ LogicalResult classify(Action& action, bool noalias)
     auto record = [&](Value v, bool write) { action.accesses.push_back(footprint(v, write, noalias)); };
     if (auto copy = dyn_cast<CopyOp>(op)) {
         auto atom = cast<CopyAtomType>(copy.getAtom().getType());
-        auto* route = lookupCopyRoute(atom.getArch().getValue(), atom.getTrait().getKind().getValue());
+        const auto* route = lookupCopyRoute(atom.getArch().getValue(), atom.getTrait().getKind().getValue());
         if (!route || !copy.getQuant().empty())
             return op->emitError("automatic scheduling requires an ordinary whole-tensor copy");
         switch (atom.getArch().getValue()) {
@@ -365,8 +365,8 @@ LogicalResult synchronize(ArrayRef<Action> actions, bool sink)
     llvm::stable_sort(edges, [](const Edge& a, const Edge& b) { return a.producer < b.producer; });
     unsigned busy[Count][Count][8] = {};
     for (auto e : edges) {
-        auto& a = actions[e.producer];
-        auto& b = actions[e.consumer];
+        const auto& a = actions[e.producer];
+        const auto& b = actions[e.consumer];
         // Eager waits target the consumer's pipe even when issued earlier.
         Pipe to = e.to;
         unsigned id = 0;
@@ -548,12 +548,14 @@ struct TeScheduleBuffersPass : te::impl::TeScheduleBuffersBase<TeScheduleBuffers
     {
         if (target != "3510" || (serial && (sink || reuse || handoff || prefetch || pair))) {
             getOperation().emitError("expected target=3510 and either serial or event scheduling");
-            return signalPassFailure();
+            signalPassFailure();
+            return;
         }
         if (ringPages) {
             if (!noalias || serial || handoff || prefetch) {
                 getOperation().emitError("use a disjoint pipelined region with directed synchronization");
-                return signalPassFailure();
+                signalPassFailure();
+                return;
             }
             if (failed(schedulePipeline(getOperation(), {ringPages, sink, pair, reuse, shareFirst, shareSecond})))
                 signalPassFailure();
@@ -561,7 +563,8 @@ struct TeScheduleBuffersPass : te::impl::TeScheduleBuffersBase<TeScheduleBuffers
         }
         if (shareFirst || shareSecond) {
             getOperation().emitError("RHS sharing requires a pipelined reduction");
-            return signalPassFailure();
+            signalPassFailure();
+            return;
         }
         if (pair && noalias)
             getOperation().walk([](scf::ForOp loop) { pairJobs(loop); });
@@ -573,8 +576,10 @@ struct TeScheduleBuffersPass : te::impl::TeScheduleBuffersBase<TeScheduleBuffers
         });
         getOperation().walk([&](MixedTileOp stage) { mixed.push_back(stage); });
         for (auto* block : blocks)
-            if (failed(schedule(block)))
-                return signalPassFailure();
+            if (failed(schedule(block))) {
+                signalPassFailure();
+                return;
+            }
         if (handoff && noalias && mixed.size() == 1)
             mixed.front()->setAttr("te.infer_handoff", UnitAttr::get(&getContext()));
     }
