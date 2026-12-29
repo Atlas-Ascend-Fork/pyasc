@@ -72,19 +72,11 @@ fi
 
 source /usr/local/Ascend/cann/bin/setenv.bash
 export ASCEND_HOME_PATH=/usr/local/Ascend/cann
-export LD_LIBRARY_PATH="${ASCEND_HOME_PATH}/tools/simulator/Ascend910B1/lib:${LD_LIBRARY_PATH:-}"
 echo "Build ${REPOSITORY_NAME}."
-# 跑仿真用例，非NPU用例
-LOG_DO bash test/run_presmoke_model_test.sh
-ret=$?
-if [[ ${ret} -eq 0 ]]; then
-    echo "Build ${REPOSITORY_NAME} run_presmoke_model_test success"
-else
-    echo "Build ${REPOSITORY_NAME} run_presmoke_model_test failed"
-    exit 1
-fi
 
-# 除了类似pre_commit检查外，还有其它用例
+# 编译阶段的静态检查（clang-tidy 增量检查）。
+# 仿真用例 test/run_presmoke_model_test.sh 已移至 PreSmoke 阶段执行，
+# 避免 compile 任务承担功能验证职责。
 LOG_DO bash scripts/static_check.sh
 ret=$?
 if [[ ${ret} -ne 0 ]]; then
