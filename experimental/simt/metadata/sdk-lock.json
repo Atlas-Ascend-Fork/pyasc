@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "sdk_name": "CANN",
+  "sdk_version": "9.2.0",
+  "sdk_build": "20261009_000323778",
+  "target": {
+    "target_family": "C310",
+    "product": "Ascend950PR_950z",
+    "device_arch": "dav-c310-vec",
+    "device_triple": "hiipu64-hisilicon-cce",
+    "predefined_macros": {
+      "__NPU_ARCH__": 3510
+    }
+  },
+  "compiler_version": {
+    "name": "bisheng/clang",
+    "version": "15.0.5",
+    "build_id": "5c68a1cb1231",
+    "build_timestamp": "2026-10-07T16:24:37+08:00"
+  },
+  "declaration_snapshot_sha256": "34de2349d395cca6348a42d1a7064d156af6409aa5c7647077874ed8f7b5e850",
+  "extractor": {
+    "version": "bounded-declaration-review-v1",
+    "schema_version": 1
+  },
+  "scope": "SIMT bounded declaration review baseline for CANN Toolkit 9.3.0 (asc-devkit 9.2.0); not a runtime target gate",
+  "toolkit_version": "9.3.0"
+}

@@ -1,0 +1,135 @@
+{
+  "schema_version": 1,
+  "module": "cpp/kernel_simt_common_intf",
+  "header": "cpp/kernel_simt_common_intf.h",
+  "apis": {
+    "getWarpSize": {
+      "common": {
+        "cpp_name": "GetWarpSize",
+        "call": "AscendC::Simt::GetWarpSize",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [],
+        "params": [],
+        "arg_dtypes": [],
+        "return_type": "int32_t",
+        "dst_dtype": "int32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "getThreadNum": {
+      "common": {
+        "arch": "",
+        "arg_dtypes": [],
+        "arg_template_vars": [],
+        "call": "AscendC::Simt::GetThreadNum",
+        "cpp_name": "GetThreadNum",
+        "dst_dtype": "uint32",
+        "member_kind": "",
+        "owner": "",
+        "params": [],
+        "return_type": "uint32_t",
+        "rounding": "",
+        "saturate": false,
+        "template_params": [
+          {
+            "default": "0",
+            "kind": "non_type",
+            "name": "dim",
+            "raw": "int32_t dim = 0",
+            "type": "int32_t"
+          }
+        ],
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "getThreadIdx": {
+      "common": {
+        "arch": "",
+        "arg_dtypes": [],
+        "arg_template_vars": [],
+        "call": "AscendC::Simt::GetThreadIdx",
+        "cpp_name": "GetThreadIdx",
+        "dst_dtype": "uint32",
+        "member_kind": "",
+        "owner": "",
+        "params": [],
+        "return_type": "uint32_t",
+        "rounding": "",
+        "saturate": false,
+        "template_params": [
+          {
+            "default": "0",
+            "kind": "non_type",
+            "name": "dim",
+            "raw": "int32_t dim = 0",
+            "type": "int32_t"
+          }
+        ],
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "getBlockIdx": {
+      "common": {
+        "arch": "",
+        "arg_dtypes": [],
+        "arg_template_vars": [],
+        "call": "AscendC::Simt::GetBlockIdx",
+        "cpp_name": "GetBlockIdx",
+        "dst_dtype": "uint32",
+        "member_kind": "",
+        "owner": "",
+        "params": [],
+        "return_type": "uint32_t",
+        "rounding": "",
+        "saturate": false,
+        "template_params": [],
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "getBlockNum": {
+      "common": {
+        "arch": "",
+        "arg_dtypes": [],
+        "arg_template_vars": [],
+        "call": "AscendC::Simt::GetBlockNum",
+        "cpp_name": "GetBlockNum",
+        "dst_dtype": "uint32",
+        "member_kind": "",
+        "owner": "",
+        "params": [],
+        "return_type": "uint32_t",
+        "rounding": "",
+        "saturate": false,
+        "template_params": [],
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    }
+  },
+  "entry_order": [
+    "getWarpSize",
+    "getThreadNum",
+    "getThreadIdx",
+    "getBlockIdx",
+    "getBlockNum"
+  ]
+}

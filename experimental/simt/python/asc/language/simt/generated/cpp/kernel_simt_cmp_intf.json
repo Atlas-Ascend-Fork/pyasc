@@ -1,0 +1,138 @@
+{
+  "schema_version": 1,
+  "module": "cpp/kernel_simt_cmp_intf",
+  "header": "cpp/kernel_simt_cmp_intf.h",
+  "apis": {
+    "isFinite": {
+      "common": {
+        "cpp_name": "IsFinite",
+        "call": "AscendC::Simt::IsFinite",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "params": [
+          "T x"
+        ],
+        "arg_dtypes": [
+          "unknown"
+        ],
+        "dst_dtype": "bool",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "template_params": [],
+          "arg_template_vars": [
+            ""
+          ],
+          "return_type": "bool"
+        },
+        {
+          "template_params": [
+            {
+              "kind": "type",
+              "name": "T",
+              "raw": "typename T"
+            }
+          ],
+          "arg_template_vars": [
+            "T"
+          ],
+          "return_type": "template <typename T>  inline bool"
+        }
+      ]
+    },
+    "isNan": {
+      "common": {
+        "cpp_name": "IsNan",
+        "call": "AscendC::Simt::IsNan",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "params": [
+          "T x"
+        ],
+        "arg_dtypes": [
+          "unknown"
+        ],
+        "dst_dtype": "bool",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "template_params": [],
+          "arg_template_vars": [
+            ""
+          ],
+          "return_type": "bool"
+        },
+        {
+          "template_params": [
+            {
+              "kind": "type",
+              "name": "T",
+              "raw": "typename T"
+            }
+          ],
+          "arg_template_vars": [
+            "T"
+          ],
+          "return_type": "template <typename T>  inline bool"
+        }
+      ]
+    },
+    "isInf": {
+      "common": {
+        "cpp_name": "IsInf",
+        "call": "AscendC::Simt::IsInf",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "params": [
+          "T x"
+        ],
+        "arg_dtypes": [
+          "unknown"
+        ],
+        "dst_dtype": "bool",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "template_params": [],
+          "arg_template_vars": [
+            ""
+          ],
+          "return_type": "bool"
+        },
+        {
+          "template_params": [
+            {
+              "kind": "type",
+              "name": "T",
+              "raw": "typename T"
+            }
+          ],
+          "arg_template_vars": [
+            "T"
+          ],
+          "return_type": "template <typename T>  inline bool"
+        }
+      ]
+    }
+  },
+  "entry_order": [
+    "isFinite",
+    "isNan",
+    "isInf",
+    "isFinite",
+    "isNan",
+    "isInf"
+  ]
+}

@@ -1,0 +1,189 @@
+{
+  "schema_version": 1,
+  "source": {
+    "sdk_name": "CANN",
+    "sdk_version": "9.2.0",
+    "headers": [
+      {
+        "header": "aarch64-linux/asc/include/simt_api/cooperative_groups.h",
+        "header_sha256": "ddf394b7adeb45e9f6ac4a88b2332c0b95ed01752e90c3e2c4feec59b0ecbbe3"
+      },
+      {
+        "header": "aarch64-linux/asc/include/simt_api/device_functions.h",
+        "header_sha256": "4445cca7750229e3d83414a1c4705cf82ddfe55f83b72275d2d7cbdf5de510df"
+      }
+    ],
+    "toolkit_version": "9.3.0"
+  },
+  "scope": "Reviewed public SIMT declarations absent from the historical SIMT registry; supplemental rebuild input only.",
+  "entries": [
+    {
+      "call": "meta_group_rank",
+      "header": "cooperative_groups.h",
+      "impl_header": "cooperative_groups.h",
+      "member_kind": "member",
+      "name": "meta_group_rank",
+      "owner": "_static_parent_thread_block_tile_base",
+      "params": [],
+      "return_type": "unsigned int",
+      "signature": "__SIMT_DEVICE_FUNCTIONS_DECL__ inline unsigned int meta_group_rank() const",
+      "template_params": []
+    },
+    {
+      "call": "meta_group_size",
+      "header": "cooperative_groups.h",
+      "impl_header": "cooperative_groups.h",
+      "member_kind": "member",
+      "name": "meta_group_size",
+      "owner": "_static_parent_thread_block_tile_base",
+      "params": [],
+      "return_type": "unsigned int",
+      "signature": "__SIMT_DEVICE_FUNCTIONS_DECL__ inline unsigned int meta_group_size() const",
+      "template_params": []
+    },
+    {
+      "call": "meta_group_size",
+      "header": "cooperative_groups.h",
+      "impl_header": "cooperative_groups.h",
+      "member_kind": "member",
+      "name": "meta_group_size",
+      "owner": "coalesced_group",
+      "params": [],
+      "return_type": "unsigned int",
+      "signature": "__SIMT_DEVICE_FUNCTIONS_DECL__ inline unsigned int meta_group_size() const",
+      "template_params": []
+    },
+    {
+      "call": "meta_group_rank",
+      "header": "cooperative_groups.h",
+      "impl_header": "cooperative_groups.h",
+      "member_kind": "member",
+      "name": "meta_group_rank",
+      "owner": "coalesced_group",
+      "params": [],
+      "return_type": "unsigned int",
+      "signature": "__SIMT_DEVICE_FUNCTIONS_DECL__ inline unsigned int meta_group_rank() const",
+      "template_params": []
+    },
+    {
+      "call": "meta_group_rank",
+      "header": "cooperative_groups.h",
+      "impl_header": "cooperative_groups.h",
+      "member_kind": "member",
+      "name": "meta_group_rank",
+      "owner": "thread_block_tile_impl",
+      "params": [],
+      "return_type": "unsigned int",
+      "signature": "__SIMT_DEVICE_FUNCTIONS_DECL__ inline unsigned int meta_group_rank() const",
+      "template_params": []
+    },
+    {
+      "call": "meta_group_size",
+      "header": "cooperative_groups.h",
+      "impl_header": "cooperative_groups.h",
+      "member_kind": "member",
+      "name": "meta_group_size",
+      "owner": "thread_block_tile_impl",
+      "params": [],
+      "return_type": "unsigned int",
+      "signature": "__SIMT_DEVICE_FUNCTIONS_DECL__ inline unsigned int meta_group_size() const",
+      "template_params": []
+    },
+    {
+      "call": "sync",
+      "header": "cooperative_groups.h",
+      "impl_header": "cooperative_groups.h",
+      "member_kind": "member",
+      "name": "sync",
+      "owner": "single_warp_thread_block_tile_base",
+      "params": [],
+      "return_type": "void",
+      "signature": "__SIMT_DEVICE_FUNCTIONS_DECL__ inline void sync() const",
+      "template_params": []
+    },
+    {
+      "call": "asc_nop",
+      "header": "device_functions.h",
+      "impl_header": "device_functions_impl.h",
+      "member_kind": "",
+      "name": "asc_nop",
+      "owner": "",
+      "params": [],
+      "return_type": "void",
+      "signature": "__SIMT_DEVICE_FUNCTIONS_DECL__ inline void asc_nop();",
+      "template_params": []
+    },
+    {
+      "call": "num_threads",
+      "header": "cooperative_groups.h",
+      "impl_header": "cooperative_groups.h",
+      "member_kind": "member",
+      "name": "num_threads",
+      "owner": "coalesced_group",
+      "params": [],
+      "return_type": "unsigned int",
+      "signature": "__SIMT_DEVICE_FUNCTIONS_DECL__ inline unsigned int num_threads() const",
+      "template_params": []
+    },
+    {
+      "call": "size",
+      "header": "cooperative_groups.h",
+      "impl_header": "cooperative_groups.h",
+      "member_kind": "member",
+      "name": "size",
+      "owner": "coalesced_group",
+      "params": [],
+      "return_type": "unsigned int",
+      "signature": "__SIMT_DEVICE_FUNCTIONS_DECL__ inline unsigned int size() const",
+      "template_params": []
+    },
+    {
+      "call": "thread_rank",
+      "header": "cooperative_groups.h",
+      "impl_header": "cooperative_groups.h",
+      "member_kind": "member",
+      "name": "thread_rank",
+      "owner": "coalesced_group",
+      "params": [],
+      "return_type": "unsigned int",
+      "signature": "__SIMT_DEVICE_FUNCTIONS_DECL__ inline unsigned int thread_rank() const",
+      "template_params": []
+    },
+    {
+      "call": "thread_rank",
+      "header": "cooperative_groups.h",
+      "impl_header": "cooperative_groups.h",
+      "member_kind": "member",
+      "name": "thread_rank",
+      "owner": "single_warp_thread_block_tile_base",
+      "params": [],
+      "return_type": "unsigned int",
+      "signature": "__SIMT_DEVICE_FUNCTIONS_DECL__ static inline unsigned int thread_rank()",
+      "template_params": []
+    },
+    {
+      "call": "num_threads",
+      "header": "cooperative_groups.h",
+      "impl_header": "cooperative_groups.h",
+      "member_kind": "member",
+      "name": "num_threads",
+      "owner": "single_warp_thread_block_tile_base",
+      "params": [],
+      "return_type": "unsigned int",
+      "signature": "__SIMT_DEVICE_FUNCTIONS_DECL__ static constexpr inline unsigned int num_threads()",
+      "template_params": []
+    },
+    {
+      "call": "size",
+      "header": "cooperative_groups.h",
+      "impl_header": "cooperative_groups.h",
+      "member_kind": "member",
+      "name": "size",
+      "owner": "single_warp_thread_block_tile_base",
+      "params": [],
+      "return_type": "unsigned int",
+      "signature": "__SIMT_DEVICE_FUNCTIONS_DECL__ static constexpr inline unsigned int size()",
+      "template_params": []
+    }
+  ]
+}

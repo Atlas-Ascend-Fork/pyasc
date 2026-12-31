@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "module": "cpp/kernel_simt_utils",
+  "header": "cpp/kernel_simt_utils.h",
+  "apis": {
+    "vF_CALL": {
+      "common": {
+        "cpp_name": "VF_CALL",
+        "call": "AscendC::Simt::VF_CALL",
+        "arch": "函数体内 async_invoke 条件：__NPU_ARCH__ == 5102，或 SPLIT_CORE_VEC，或 ASCENDC_CPU_DEBUG",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [
+          {
+            "kind": "non_type",
+            "type": "auto",
+            "name": "funcPtr",
+            "raw": "auto funcPtr"
+          },
+          {
+            "kind": "type_pack",
+            "name": "Args",
+            "raw": "typename... Args"
+          }
+        ],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "params": [
+          "Dim3 threadNums",
+          "Args &&...args"
+        ],
+        "arg_dtypes": [
+          "unknown",
+          "unknown"
+        ],
+        "return_type": "template <auto funcPtr, typename... Args> __aicore__ inline void",
+        "dst_dtype": "",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    }
+  },
+  "entry_order": [
+    "vF_CALL"
+  ]
+}

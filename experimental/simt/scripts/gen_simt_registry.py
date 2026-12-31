@@ -157,6 +157,7 @@ def _parse_template_params(signature: str) -> List[Dict[str, str]]:
                 "kind": "type",
                 "name": type_match.group(1),
                 "raw": raw,
+                **({"default": default} if default else {}),
             })
             continue
 
@@ -306,17 +307,28 @@ def _preceding_template_clause(text: str, position: int) -> str:
     return ""
 
 
-def parse_simt_headers(simt_dir: Path) -> List[Dict[str, str]]:
+def parse_simt_headers(simt_dir: Path, *, allow_empty_headers: bool = False) -> List[Dict[str, str]]:
+    if type(allow_empty_headers) is not bool:
+        raise TypeError("allow_empty_headers must be bool")
+    if not simt_dir.exists():
+        raise FileNotFoundError(f"Missing SIMT header directory: {simt_dir}")
+    if not simt_dir.is_dir():
+        raise NotADirectoryError(f"SIMT header path is not a directory: {simt_dir}")
     entries: List[Dict[str, str]] = []
     files: List[Path] = []
-    for dirpath, _, filenames in os.walk(simt_dir):
-        for filename in filenames:
+    for dirpath, dirnames, filenames in os.walk(simt_dir):
+        dirnames.sort()
+        for filename in sorted(filenames):
             if not filename.endswith((".h", ".hpp")):
                 continue
             rel = os.path.relpath(os.path.join(dirpath, filename), simt_dir).replace("\\", "/")
             if rel.startswith("cpp/dav_c310/") or filename in _SKIP_FILES:
                 continue
             files.append(Path(dirpath) / filename)
+
+    files.sort(key=lambda path: path.relative_to(simt_dir).as_posix())
+    if not files and not allow_empty_headers:
+        raise ValueError(f"No eligible SIMT headers found: {simt_dir}")
 
     for path in files:
         rel = os.path.relpath(path, simt_dir).replace("\\", "/")
@@ -378,6 +390,25 @@ def parse_simt_headers(simt_dir: Path) -> List[Dict[str, str]]:
     return entries
 
 
+def _xlsx_declaration_body(signature: str) -> str:
+    """Remove only a balanced leading template and recognized modifier tokens."""
+    text = signature.strip()
+    match = re.match(r"template\s*<", text)
+    if match is not None:
+        depth = 1
+        for index in range(match.end(), len(text)):
+            depth += (text[index] == "<") - (text[index] == ">")
+            if depth == 0:
+                text = text[index + 1:].lstrip()
+                break
+        else:
+            raise ValueError("Unterminated XLSX template declaration")
+    modifier = re.compile(r"^(?:__SIMT_DEVICE_FUNCTIONS_DECL__|inline|static|constexpr)\b\s*")
+    while (match := modifier.match(text)) is not None:
+        text = text[match.end():]
+    return text
+
+
 def parse_xlsx_registry(xlsx_path: Path) -> List[Dict[str, str]]:
     import openpyxl
 
@@ -396,11 +427,10 @@ def parse_xlsx_registry(xlsx_path: Path) -> List[Dict[str, str]]:
         note = str(row[3]).strip() if len(row) > 3 and row[3] else ""
         if not api:
             continue
-        match = _GENERIC_SIGNATURE_PATTERN.search(api)
+        match = _GENERIC_SIGNATURE_PATTERN.search(_xlsx_declaration_body(api))
         if match is None:
             continue
         return_type = " ".join(match.group(1).split())
-        return_type = (return_type.replace("static", "").replace("__SIMT_DEVICE_FUNCTIONS_DECL__", "").strip())
         name = match.group(2)
         params = _split_params(match.group(3))
         namespace = _namespace_for(current_header)
@@ -413,6 +443,7 @@ def parse_xlsx_registry(xlsx_path: Path) -> List[Dict[str, str]]:
             "return_type": return_type,
             "params": params,
             "signature": " ".join(api.split()),
+            "raw_signature": str(row[2]),
             "template_params": _parse_template_params(api),
             "arch": note,
         })
@@ -428,8 +459,9 @@ def _entry_key(entry: Dict[str, str]) -> tuple:
     )
 
 
-def write_registry(simt_dir: Path, xlsx_path: Optional[Path], output: Path) -> None:
-    entries = parse_simt_headers(simt_dir)
+def write_registry(simt_dir: Path, xlsx_path: Optional[Path], output: Path, *,
+                   allow_empty_headers: bool = False) -> None:
+    entries = parse_simt_headers(simt_dir, allow_empty_headers=allow_empty_headers)
     if xlsx_path is not None:
         table_entries = parse_xlsx_registry(xlsx_path)
         seen = {_entry_key(entry) for entry in entries}
@@ -439,6 +471,9 @@ def write_registry(simt_dir: Path, xlsx_path: Optional[Path], output: Path) -> N
                 continue
             entries.append(entry)
             seen.add(key)
+    if not entries and not allow_empty_headers:
+        raise ValueError("No SIMT declarations found; empty audit input requires allow_empty_headers=True")
+    entries.sort(key=lambda entry: (_entry_key(entry), json.dumps(entry, sort_keys=True, ensure_ascii=False)))
     output.parent.mkdir(parents=True, exist_ok=True)
     payload = {
         "source": "header-snapshot:simt_api",
@@ -473,8 +508,10 @@ def main() -> None:
         type=Path,
         default=Path(__file__).resolve().parents[1] / "metadata/simt_api_registry.generated.json",
     )
+    parser.add_argument("--allow-empty-headers", action="store_true",
+                        help="Explicitly allow an empty declaration-discovery audit input")
     args = parser.parse_args()
-    write_registry(args.simt_api_dir, args.xlsx, args.output)
+    write_registry(args.simt_api_dir, args.xlsx, args.output, allow_empty_headers=args.allow_empty_headers)
 
 
 if __name__ == "__main__":

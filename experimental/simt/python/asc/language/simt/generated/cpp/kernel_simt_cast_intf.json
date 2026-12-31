@@ -1,0 +1,293 @@
+{
+  "schema_version": 1,
+  "module": "cpp/kernel_simt_cast_intf",
+  "header": "cpp/kernel_simt_cast_intf.h",
+  "apis": {
+    "cast": {
+      "common": {
+        "cpp_name": "Cast",
+        "call": "AscendC::Simt::Cast",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "params": [
+          "U x"
+        ],
+        "arg_dtypes": [
+          "unknown"
+        ],
+        "dst_dtype": "",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "template_params": [],
+          "arg_template_vars": [
+            ""
+          ],
+          "return_type": "T"
+        },
+        {
+          "template_params": [],
+          "arg_template_vars": [
+            ""
+          ],
+          "return_type": "T"
+        },
+        {
+          "template_params": [
+            {
+              "kind": "type",
+              "name": "T",
+              "raw": "typename T"
+            },
+            {
+              "kind": "type",
+              "name": "U",
+              "raw": "typename U"
+            },
+            {
+              "kind": "non_type",
+              "type": "RoundMode",
+              "name": "roundMode",
+              "raw": "RoundMode roundMode"
+            },
+            {
+              "kind": "non_type",
+              "type": "SatMode",
+              "name": "satMode",
+              "raw": "SatMode satMode = SatMode::NO_SAT",
+              "default": "SatMode::NO_SAT"
+            }
+          ],
+          "arg_template_vars": [
+            "U"
+          ],
+          "return_type": "template <typename T, typename U, RoundMode roundMode, SatMode satMode = SatMode::NO_SAT>  inline T"
+        }
+      ]
+    },
+    "round": {
+      "common": {
+        "cpp_name": "Round",
+        "call": "AscendC::Simt::Round",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "params": [
+          "T x"
+        ],
+        "arg_dtypes": [
+          "unknown"
+        ],
+        "dst_dtype": "",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "template_params": [],
+          "arg_template_vars": [
+            ""
+          ],
+          "return_type": "T"
+        },
+        {
+          "template_params": [
+            {
+              "kind": "type",
+              "name": "T",
+              "raw": "typename T"
+            }
+          ],
+          "arg_template_vars": [
+            "T"
+          ],
+          "return_type": "template <typename T>  inline T"
+        }
+      ]
+    },
+    "rint": {
+      "common": {
+        "cpp_name": "Rint",
+        "call": "AscendC::Simt::Rint",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "params": [
+          "T x"
+        ],
+        "arg_dtypes": [
+          "unknown"
+        ],
+        "dst_dtype": "",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "template_params": [],
+          "arg_template_vars": [
+            ""
+          ],
+          "return_type": "T"
+        },
+        {
+          "template_params": [
+            {
+              "kind": "type",
+              "name": "T",
+              "raw": "typename T"
+            }
+          ],
+          "arg_template_vars": [
+            "T"
+          ],
+          "return_type": "template <typename T>  inline T"
+        }
+      ]
+    },
+    "floor": {
+      "common": {
+        "cpp_name": "Floor",
+        "call": "AscendC::Simt::Floor",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "params": [
+          "T x"
+        ],
+        "arg_dtypes": [
+          "unknown"
+        ],
+        "dst_dtype": "",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "template_params": [],
+          "arg_template_vars": [
+            ""
+          ],
+          "return_type": "T"
+        },
+        {
+          "template_params": [
+            {
+              "kind": "type",
+              "name": "T",
+              "raw": "typename T"
+            }
+          ],
+          "arg_template_vars": [
+            "T"
+          ],
+          "return_type": "template <typename T>  inline T"
+        }
+      ]
+    },
+    "ceil": {
+      "common": {
+        "cpp_name": "Ceil",
+        "call": "AscendC::Simt::Ceil",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "params": [
+          "T x"
+        ],
+        "arg_dtypes": [
+          "unknown"
+        ],
+        "dst_dtype": "",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "template_params": [],
+          "arg_template_vars": [
+            ""
+          ],
+          "return_type": "T"
+        },
+        {
+          "template_params": [
+            {
+              "kind": "type",
+              "name": "T",
+              "raw": "typename T"
+            }
+          ],
+          "arg_template_vars": [
+            "T"
+          ],
+          "return_type": "template <typename T>  inline T"
+        }
+      ]
+    },
+    "trunc": {
+      "common": {
+        "cpp_name": "Trunc",
+        "call": "AscendC::Simt::Trunc",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "params": [
+          "T x"
+        ],
+        "arg_dtypes": [
+          "unknown"
+        ],
+        "dst_dtype": "",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "template_params": [],
+          "arg_template_vars": [
+            ""
+          ],
+          "return_type": "T"
+        },
+        {
+          "template_params": [
+            {
+              "kind": "type",
+              "name": "T",
+              "raw": "typename T"
+            }
+          ],
+          "arg_template_vars": [
+            "T"
+          ],
+          "return_type": "template <typename T>  inline T"
+        }
+      ]
+    }
+  },
+  "entry_order": [
+    "cast",
+    "cast",
+    "round",
+    "rint",
+    "floor",
+    "ceil",
+    "trunc",
+    "cast",
+    "round",
+    "rint",
+    "floor",
+    "ceil",
+    "trunc"
+  ]
+}

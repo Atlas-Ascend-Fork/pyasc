@@ -1,0 +1,481 @@
+{
+  "schema_version": 1,
+  "module": "cooperative_groups",
+  "header": "cooperative_groups.h",
+  "apis": {
+    "sync": {
+      "common": {
+        "cpp_name": "sync",
+        "call": "sync",
+        "template_params": [],
+        "arg_template_vars": [],
+        "params": [],
+        "arg_dtypes": [],
+        "return_type": "void",
+        "dst_dtype": "",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "arch": "thread_block 类型静态成员函数（cooperative_groups 线程块接口）",
+          "owner": "thread_block",
+          "member_kind": "static_member"
+        },
+        {
+          "arch": "",
+          "owner": "thread_block_tile",
+          "member_kind": "member"
+        }
+      ]
+    },
+    "thread_rank": {
+      "common": {
+        "cpp_name": "thread_rank",
+        "call": "thread_rank",
+        "template_params": [],
+        "arg_template_vars": [],
+        "params": [],
+        "arg_dtypes": [],
+        "return_type": "unsigned int",
+        "dst_dtype": "uint32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "arch": "thread_block 类型静态成员函数（cooperative_groups 线程块接口）",
+          "owner": "thread_block",
+          "member_kind": "static_member"
+        },
+        {
+          "arch": "thread_block_tile 类型成员函数（cooperative_groups 线程块分片接口）",
+          "owner": "thread_block_tile",
+          "member_kind": "member"
+        },
+        {
+          "arch": "",
+          "owner": "coalesced_group",
+          "member_kind": "member"
+        }
+      ]
+    },
+    "group_index": {
+      "common": {
+        "cpp_name": "group_index",
+        "call": "group_index",
+        "arch": "thread_block 类型静态成员函数（cooperative_groups 线程块接口）",
+        "owner": "thread_block",
+        "member_kind": "static_member",
+        "template_params": [],
+        "arg_template_vars": [],
+        "params": [],
+        "arg_dtypes": [],
+        "return_type": "dim3",
+        "dst_dtype": "",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "thread_index": {
+      "common": {
+        "cpp_name": "thread_index",
+        "call": "thread_index",
+        "arch": "thread_block 类型静态成员函数（cooperative_groups 线程块接口）",
+        "owner": "thread_block",
+        "member_kind": "static_member",
+        "template_params": [],
+        "arg_template_vars": [],
+        "params": [],
+        "arg_dtypes": [],
+        "return_type": "dim3",
+        "dst_dtype": "",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "dim_threads": {
+      "common": {
+        "cpp_name": "dim_threads",
+        "call": "dim_threads",
+        "arch": "thread_block 类型静态成员函数（cooperative_groups 线程块接口）",
+        "owner": "thread_block",
+        "member_kind": "static_member",
+        "template_params": [],
+        "arg_template_vars": [],
+        "params": [],
+        "arg_dtypes": [],
+        "return_type": "dim3",
+        "dst_dtype": "",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "num_threads": {
+      "common": {
+        "cpp_name": "num_threads",
+        "call": "num_threads",
+        "template_params": [],
+        "arg_template_vars": [],
+        "params": [],
+        "arg_dtypes": [],
+        "return_type": "unsigned int",
+        "dst_dtype": "uint32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "arch": "thread_block 类型静态成员函数（cooperative_groups 线程块接口）",
+          "owner": "thread_block",
+          "member_kind": "static_member"
+        },
+        {
+          "arch": "thread_block_tile 类型成员函数（cooperative_groups 线程块分片接口）",
+          "owner": "thread_block_tile",
+          "member_kind": "member"
+        },
+        {
+          "arch": "",
+          "owner": "coalesced_group",
+          "member_kind": "member"
+        }
+      ]
+    },
+    "size": {
+      "common": {
+        "cpp_name": "size",
+        "call": "size",
+        "template_params": [],
+        "arg_template_vars": [],
+        "params": [],
+        "arg_dtypes": [],
+        "return_type": "unsigned int",
+        "dst_dtype": "uint32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "arch": "thread_block 类型静态成员函数（cooperative_groups 线程块接口）",
+          "owner": "thread_block",
+          "member_kind": "static_member"
+        },
+        {
+          "arch": "thread_block_tile 类型成员函数（cooperative_groups 线程块分片接口）",
+          "owner": "thread_block_tile",
+          "member_kind": "member"
+        },
+        {
+          "arch": "",
+          "owner": "coalesced_group",
+          "member_kind": "member"
+        }
+      ]
+    },
+    "group_dim": {
+      "common": {
+        "cpp_name": "group_dim",
+        "call": "group_dim",
+        "arch": "thread_block 类型静态成员函数（cooperative_groups 线程块接口）",
+        "owner": "thread_block",
+        "member_kind": "static_member",
+        "template_params": [],
+        "arg_template_vars": [],
+        "params": [],
+        "arg_dtypes": [],
+        "return_type": "dim3",
+        "dst_dtype": "",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "this_thread_block": {
+      "common": {
+        "cpp_name": "this_thread_block",
+        "call": "this_thread_block",
+        "arch": "cooperative_groups 命名空间函数",
+        "owner": "",
+        "member_kind": "namespace",
+        "template_params": [],
+        "arg_template_vars": [],
+        "params": [],
+        "arg_dtypes": [],
+        "return_type": "thread_block",
+        "dst_dtype": "thread_block",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "coalesced_threads": {
+      "common": {
+        "cpp_name": "coalesced_threads",
+        "call": "coalesced_threads",
+        "arch": "cooperative_groups 命名空间函数",
+        "owner": "",
+        "member_kind": "namespace",
+        "template_params": [],
+        "arg_template_vars": [],
+        "params": [],
+        "arg_dtypes": [],
+        "return_type": "coalesced_group",
+        "dst_dtype": "coalesced_group",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "tiled_partition": {
+      "common": {
+        "cpp_name": "tiled_partition",
+        "call": "tiled_partition",
+        "arch": "cooperative_groups 命名空间函数",
+        "owner": "",
+        "member_kind": "namespace",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "template_params": [
+            {
+              "kind": "non_type",
+              "type": "unsigned int",
+              "name": "Size",
+              "raw": "unsigned int Size"
+            },
+            {
+              "kind": "type",
+              "name": "ParentT",
+              "raw": "typename ParentT"
+            }
+          ],
+          "arg_template_vars": [
+            "ParentT"
+          ],
+          "params": [
+            "const ParentT& g"
+          ],
+          "arg_dtypes": [
+            "unknown"
+          ],
+          "return_type": "template <unsigned int Size, typename ParentT>  inline thread_block_tile<Size, ParentT>",
+          "dst_dtype": ""
+        },
+        {
+          "template_params": [],
+          "arg_template_vars": [
+            "",
+            ""
+          ],
+          "params": [
+            "const thread_group& parent",
+            "unsigned int tilesz"
+          ],
+          "arg_dtypes": [
+            "thread_group",
+            "uint32"
+          ],
+          "return_type": "thread_group",
+          "dst_dtype": "thread_group"
+        },
+        {
+          "template_params": [],
+          "arg_template_vars": [
+            "",
+            ""
+          ],
+          "params": [
+            "const thread_block& parent",
+            "unsigned int tilesz"
+          ],
+          "arg_dtypes": [
+            "thread_block",
+            "uint32"
+          ],
+          "return_type": "thread_group",
+          "dst_dtype": "thread_group"
+        },
+        {
+          "template_params": [],
+          "arg_template_vars": [
+            "",
+            ""
+          ],
+          "params": [
+            "const coalesced_group& parent",
+            "unsigned int tilesz"
+          ],
+          "arg_dtypes": [
+            "coalesced_group",
+            "uint32"
+          ],
+          "return_type": "coalesced_group",
+          "dst_dtype": "coalesced_group"
+        }
+      ]
+    },
+    "binary_partition": {
+      "common": {
+        "cpp_name": "binary_partition",
+        "call": "binary_partition",
+        "arch": "cooperative_groups 命名空间函数",
+        "owner": "",
+        "member_kind": "namespace",
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "dst_dtype": "coalesced_group",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "template_params": [],
+          "params": [
+            "const coalesced_group& g",
+            "bool pred"
+          ],
+          "arg_dtypes": [
+            "coalesced_group",
+            "bool"
+          ],
+          "return_type": "coalesced_group"
+        },
+        {
+          "template_params": [
+            {
+              "kind": "non_type",
+              "type": "unsigned int",
+              "name": "Size",
+              "raw": "unsigned int Size"
+            },
+            {
+              "kind": "type",
+              "name": "ParentT",
+              "raw": "typename ParentT"
+            }
+          ],
+          "params": [
+            "const thread_block_tile<Size, ParentT>& g",
+            "bool pred"
+          ],
+          "arg_dtypes": [
+            "unknown",
+            "bool"
+          ],
+          "return_type": "template <unsigned int Size, typename ParentT>  inline coalesced_group"
+        }
+      ]
+    },
+    "meta_group_rank": {
+      "common": {
+        "cpp_name": "meta_group_rank",
+        "call": "meta_group_rank",
+        "arch": "",
+        "member_kind": "member",
+        "template_params": [],
+        "arg_template_vars": [],
+        "params": [],
+        "arg_dtypes": [],
+        "return_type": "unsigned int",
+        "dst_dtype": "uint32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "owner": "thread_block_tile"
+        },
+        {
+          "owner": "coalesced_group"
+        }
+      ]
+    },
+    "meta_group_size": {
+      "common": {
+        "cpp_name": "meta_group_size",
+        "call": "meta_group_size",
+        "arch": "",
+        "member_kind": "member",
+        "template_params": [],
+        "arg_template_vars": [],
+        "params": [],
+        "arg_dtypes": [],
+        "return_type": "unsigned int",
+        "dst_dtype": "uint32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "owner": "thread_block_tile"
+        },
+        {
+          "owner": "coalesced_group"
+        }
+      ]
+    }
+  },
+  "entry_order": [
+    "sync",
+    "thread_rank",
+    "group_index",
+    "thread_index",
+    "dim_threads",
+    "num_threads",
+    "size",
+    "group_dim",
+    "this_thread_block",
+    "coalesced_threads",
+    "thread_rank",
+    "num_threads",
+    "size",
+    "tiled_partition",
+    "tiled_partition",
+    "tiled_partition",
+    "tiled_partition",
+    "binary_partition",
+    "binary_partition",
+    "meta_group_rank",
+    "meta_group_size",
+    "meta_group_size",
+    "meta_group_rank",
+    "sync",
+    "num_threads",
+    "size",
+    "thread_rank"
+  ]
+}

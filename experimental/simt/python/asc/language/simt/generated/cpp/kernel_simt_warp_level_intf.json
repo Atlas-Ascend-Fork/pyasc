@@ -1,0 +1,540 @@
+{
+  "schema_version": 1,
+  "module": "cpp/kernel_simt_warp_level_intf",
+  "header": "cpp/kernel_simt_warp_level_intf.h",
+  "apis": {
+    "warpAllSync": {
+      "common": {
+        "cpp_name": "WarpAllSync",
+        "call": "AscendC::Simt::WarpAllSync",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "int32_t predicate"
+        ],
+        "arg_dtypes": [
+          "int32"
+        ],
+        "return_type": "int32_t",
+        "dst_dtype": "int32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "warpAnySync": {
+      "common": {
+        "cpp_name": "WarpAnySync",
+        "call": "AscendC::Simt::WarpAnySync",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "int32_t predicate"
+        ],
+        "arg_dtypes": [
+          "int32"
+        ],
+        "return_type": "int32_t",
+        "dst_dtype": "int32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "uni": {
+      "common": {
+        "cpp_name": "Uni",
+        "call": "AscendC::Simt::Uni",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "int32_t predicate"
+        ],
+        "arg_dtypes": [
+          "int32"
+        ],
+        "return_type": "int32_t",
+        "dst_dtype": "int32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "warpBallotSync": {
+      "common": {
+        "cpp_name": "WarpBallotSync",
+        "call": "AscendC::Simt::WarpBallotSync",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "int32_t predicate"
+        ],
+        "arg_dtypes": [
+          "int32"
+        ],
+        "return_type": "uint32_t",
+        "dst_dtype": "uint32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "warpActiveMask": {
+      "common": {
+        "cpp_name": "WarpActiveMask",
+        "call": "AscendC::Simt::WarpActiveMask",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [],
+        "params": [],
+        "arg_dtypes": [],
+        "return_type": "uint32_t",
+        "dst_dtype": "uint32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "warpShflSync": {
+      "common": {
+        "cpp_name": "WarpShflSync",
+        "call": "AscendC::Simt::WarpShflSync",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "arg_dtypes": [
+          "unknown",
+          "int32",
+          "int32"
+        ],
+        "dst_dtype": "",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "template_params": [],
+          "arg_template_vars": [
+            "",
+            "",
+            ""
+          ],
+          "params": [
+            "T var",
+            "int32_t srcLane",
+            "int32_t width"
+          ],
+          "return_type": "T"
+        },
+        {
+          "template_params": [
+            {
+              "kind": "type",
+              "name": "T",
+              "raw": "typename T"
+            }
+          ],
+          "arg_template_vars": [
+            "T",
+            "",
+            ""
+          ],
+          "params": [
+            "T var",
+            "int32_t srcLane",
+            "int32_t width = warpSize"
+          ],
+          "return_type": "template <typename T>  inline T"
+        }
+      ]
+    },
+    "warpShflUpSync": {
+      "common": {
+        "cpp_name": "WarpShflUpSync",
+        "call": "AscendC::Simt::WarpShflUpSync",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "arg_dtypes": [
+          "unknown",
+          "uint32",
+          "int32"
+        ],
+        "dst_dtype": "",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "template_params": [],
+          "arg_template_vars": [
+            "",
+            "",
+            ""
+          ],
+          "params": [
+            "T var",
+            "uint32_t delta",
+            "int32_t width"
+          ],
+          "return_type": "T"
+        },
+        {
+          "template_params": [
+            {
+              "kind": "type",
+              "name": "T",
+              "raw": "typename T"
+            }
+          ],
+          "arg_template_vars": [
+            "T",
+            "",
+            ""
+          ],
+          "params": [
+            "T var",
+            "uint32_t delta",
+            "int32_t width = warpSize"
+          ],
+          "return_type": "template <typename T>  inline T"
+        }
+      ]
+    },
+    "warpShflDownSync": {
+      "common": {
+        "cpp_name": "WarpShflDownSync",
+        "call": "AscendC::Simt::WarpShflDownSync",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "arg_dtypes": [
+          "unknown",
+          "uint32",
+          "int32"
+        ],
+        "dst_dtype": "",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "template_params": [],
+          "arg_template_vars": [
+            "",
+            "",
+            ""
+          ],
+          "params": [
+            "T var",
+            "uint32_t delta",
+            "int32_t width"
+          ],
+          "return_type": "T"
+        },
+        {
+          "template_params": [
+            {
+              "kind": "type",
+              "name": "T",
+              "raw": "typename T"
+            }
+          ],
+          "arg_template_vars": [
+            "T",
+            "",
+            ""
+          ],
+          "params": [
+            "T var",
+            "uint32_t delta",
+            "int32_t width = warpSize"
+          ],
+          "return_type": "template <typename T>  inline T"
+        }
+      ]
+    },
+    "warpShflXorSync": {
+      "common": {
+        "cpp_name": "WarpShflXorSync",
+        "call": "AscendC::Simt::WarpShflXorSync",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "arg_dtypes": [
+          "unknown",
+          "int32",
+          "int32"
+        ],
+        "dst_dtype": "",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "template_params": [],
+          "arg_template_vars": [
+            "",
+            "",
+            ""
+          ],
+          "params": [
+            "T var",
+            "int32_t laneMask",
+            "int32_t width"
+          ],
+          "return_type": "T"
+        },
+        {
+          "template_params": [
+            {
+              "kind": "type",
+              "name": "T",
+              "raw": "typename T"
+            }
+          ],
+          "arg_template_vars": [
+            "T",
+            "",
+            ""
+          ],
+          "params": [
+            "T var",
+            "int32_t laneMask",
+            "int32_t width = warpSize"
+          ],
+          "return_type": "template <typename T>  inline T"
+        }
+      ]
+    },
+    "warpReduceAddSync": {
+      "common": {
+        "cpp_name": "WarpReduceAddSync",
+        "call": "AscendC::Simt::WarpReduceAddSync",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "params": [
+          "T val"
+        ],
+        "arg_dtypes": [
+          "unknown"
+        ],
+        "dst_dtype": "",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "template_params": [],
+          "arg_template_vars": [
+            ""
+          ],
+          "return_type": "T"
+        },
+        {
+          "template_params": [
+            {
+              "kind": "type",
+              "name": "T",
+              "raw": "typename T"
+            }
+          ],
+          "arg_template_vars": [
+            "T"
+          ],
+          "return_type": "template <typename T>  inline T"
+        }
+      ]
+    },
+    "warpReduceMaxSync": {
+      "common": {
+        "cpp_name": "WarpReduceMaxSync",
+        "call": "AscendC::Simt::WarpReduceMaxSync",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "params": [
+          "T val"
+        ],
+        "arg_dtypes": [
+          "unknown"
+        ],
+        "dst_dtype": "",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "template_params": [],
+          "arg_template_vars": [
+            ""
+          ],
+          "return_type": "T"
+        },
+        {
+          "template_params": [
+            {
+              "kind": "type",
+              "name": "T",
+              "raw": "typename T"
+            }
+          ],
+          "arg_template_vars": [
+            "T"
+          ],
+          "return_type": "template <typename T>  inline T"
+        }
+      ]
+    },
+    "warpReduceMinSync": {
+      "common": {
+        "cpp_name": "WarpReduceMinSync",
+        "call": "AscendC::Simt::WarpReduceMinSync",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "params": [
+          "T val"
+        ],
+        "arg_dtypes": [
+          "unknown"
+        ],
+        "dst_dtype": "",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "template_params": [],
+          "arg_template_vars": [
+            ""
+          ],
+          "return_type": "T"
+        },
+        {
+          "template_params": [
+            {
+              "kind": "type",
+              "name": "T",
+              "raw": "typename T"
+            }
+          ],
+          "arg_template_vars": [
+            "T"
+          ],
+          "return_type": "template <typename T>  inline T"
+        }
+      ]
+    },
+    "threadBarrier": {
+      "common": {
+        "cpp_name": "ThreadBarrier",
+        "call": "AscendC::Simt::ThreadBarrier",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [],
+        "params": [],
+        "arg_dtypes": [],
+        "return_type": "void",
+        "dst_dtype": "",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "threadFence": {
+      "common": {
+        "cpp_name": "ThreadFence",
+        "call": "AscendC::Simt::ThreadFence",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [],
+        "params": [],
+        "arg_dtypes": [],
+        "return_type": "void",
+        "dst_dtype": "",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    }
+  },
+  "entry_order": [
+    "warpAllSync",
+    "warpAnySync",
+    "uni",
+    "warpBallotSync",
+    "warpActiveMask",
+    "warpShflSync",
+    "warpShflUpSync",
+    "warpShflDownSync",
+    "warpShflXorSync",
+    "warpReduceAddSync",
+    "warpReduceMaxSync",
+    "warpReduceMinSync",
+    "threadBarrier",
+    "threadFence",
+    "warpShflSync",
+    "warpShflUpSync",
+    "warpShflDownSync",
+    "warpShflXorSync",
+    "warpReduceAddSync",
+    "warpReduceMaxSync",
+    "warpReduceMinSync"
+  ]
+}

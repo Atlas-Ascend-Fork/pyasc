@@ -1,0 +1,910 @@
+{
+  "schema_version": 1,
+  "module": "cpp/kernel_simt_math_intf",
+  "header": "cpp/kernel_simt_math_intf.h",
+  "apis": {
+    "abs": {
+      "common": {
+        "cpp_name": "Abs",
+        "call": "AscendC::Simt::Abs",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "params": [
+          "T x"
+        ],
+        "arg_dtypes": [
+          "unknown"
+        ],
+        "dst_dtype": "",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "template_params": [],
+          "arg_template_vars": [
+            ""
+          ],
+          "return_type": "T"
+        },
+        {
+          "template_params": [
+            {
+              "kind": "type",
+              "name": "T",
+              "raw": "typename T"
+            }
+          ],
+          "arg_template_vars": [
+            "T"
+          ],
+          "return_type": "template <typename T>  inline T"
+        }
+      ]
+    },
+    "uintDiv": {
+      "common": {
+        "cpp_name": "UintDiv",
+        "call": "AscendC::Simt::UintDiv",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "params": [
+          "T dividend",
+          "T magic",
+          "T shift"
+        ],
+        "arg_dtypes": [
+          "unknown",
+          "unknown",
+          "unknown"
+        ],
+        "dst_dtype": "",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "template_params": [],
+          "arg_template_vars": [
+            "",
+            "",
+            ""
+          ],
+          "return_type": "T"
+        },
+        {
+          "template_params": [
+            {
+              "kind": "type",
+              "name": "T",
+              "raw": "typename T"
+            }
+          ],
+          "arg_template_vars": [
+            "T",
+            "T",
+            "T"
+          ],
+          "return_type": "template <typename T>  inline T"
+        }
+      ]
+    },
+    "fma": {
+      "common": {
+        "cpp_name": "Fma",
+        "call": "AscendC::Simt::Fma",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "params": [
+          "T x",
+          "T y",
+          "T z"
+        ],
+        "arg_dtypes": [
+          "unknown",
+          "unknown",
+          "unknown"
+        ],
+        "dst_dtype": "",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "template_params": [],
+          "arg_template_vars": [
+            "",
+            "",
+            ""
+          ],
+          "return_type": "T"
+        },
+        {
+          "template_params": [
+            {
+              "kind": "type",
+              "name": "T",
+              "raw": "typename T"
+            }
+          ],
+          "arg_template_vars": [
+            "T",
+            "T",
+            "T"
+          ],
+          "return_type": "template <typename T>  inline T"
+        }
+      ]
+    },
+    "max": {
+      "common": {
+        "cpp_name": "Max",
+        "call": "AscendC::Simt::Max",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "params": [
+          "T x",
+          "T y"
+        ],
+        "arg_dtypes": [
+          "unknown",
+          "unknown"
+        ],
+        "dst_dtype": "",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "template_params": [],
+          "arg_template_vars": [
+            "",
+            ""
+          ],
+          "return_type": "T"
+        },
+        {
+          "template_params": [
+            {
+              "kind": "type",
+              "name": "T",
+              "raw": "typename T"
+            }
+          ],
+          "arg_template_vars": [
+            "T",
+            "T"
+          ],
+          "return_type": "template <typename T>  inline T"
+        }
+      ]
+    },
+    "min": {
+      "common": {
+        "cpp_name": "Min",
+        "call": "AscendC::Simt::Min",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "params": [
+          "T x",
+          "T y"
+        ],
+        "arg_dtypes": [
+          "unknown",
+          "unknown"
+        ],
+        "dst_dtype": "",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "template_params": [],
+          "arg_template_vars": [
+            "",
+            ""
+          ],
+          "return_type": "T"
+        },
+        {
+          "template_params": [
+            {
+              "kind": "type",
+              "name": "T",
+              "raw": "typename T"
+            }
+          ],
+          "arg_template_vars": [
+            "T",
+            "T"
+          ],
+          "return_type": "template <typename T>  inline T"
+        }
+      ]
+    },
+    "fdim": {
+      "common": {
+        "cpp_name": "Fdim",
+        "call": "AscendC::Simt::Fdim",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "params": [
+          "T x",
+          "T y"
+        ],
+        "arg_dtypes": [
+          "unknown",
+          "unknown"
+        ],
+        "dst_dtype": "",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "template_params": [],
+          "arg_template_vars": [
+            "",
+            ""
+          ],
+          "return_type": "T"
+        },
+        {
+          "template_params": [
+            {
+              "kind": "type",
+              "name": "T",
+              "raw": "typename T"
+            }
+          ],
+          "arg_template_vars": [
+            "T",
+            "T"
+          ],
+          "return_type": "template <typename T>  inline T"
+        }
+      ]
+    },
+    "remQuo": {
+      "common": {
+        "cpp_name": "RemQuo",
+        "call": "AscendC::Simt::RemQuo",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "params": [
+          "T x",
+          "T y",
+          "U *quo"
+        ],
+        "arg_dtypes": [
+          "unknown",
+          "unknown",
+          "unknown"
+        ],
+        "dst_dtype": "",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "template_params": [],
+          "arg_template_vars": [
+            "",
+            "",
+            ""
+          ],
+          "return_type": "T"
+        },
+        {
+          "template_params": [
+            {
+              "kind": "type",
+              "name": "T",
+              "raw": "typename T"
+            },
+            {
+              "kind": "type",
+              "name": "U",
+              "raw": "typename U"
+            }
+          ],
+          "arg_template_vars": [
+            "T",
+            "T",
+            ""
+          ],
+          "return_type": "template <typename T, typename U>  inline T"
+        }
+      ]
+    },
+    "mod": {
+      "common": {
+        "cpp_name": "Mod",
+        "call": "AscendC::Simt::Mod",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "params": [
+          "T x",
+          "T y"
+        ],
+        "arg_dtypes": [
+          "unknown",
+          "unknown"
+        ],
+        "dst_dtype": "",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "template_params": [],
+          "arg_template_vars": [
+            "",
+            ""
+          ],
+          "return_type": "T"
+        },
+        {
+          "template_params": [
+            {
+              "kind": "type",
+              "name": "T",
+              "raw": "typename T"
+            }
+          ],
+          "arg_template_vars": [
+            "T",
+            "T"
+          ],
+          "return_type": "template <typename T>  inline T"
+        }
+      ]
+    },
+    "remainder": {
+      "common": {
+        "cpp_name": "Remainder",
+        "call": "AscendC::Simt::Remainder",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "params": [
+          "T x",
+          "T y"
+        ],
+        "arg_dtypes": [
+          "unknown",
+          "unknown"
+        ],
+        "dst_dtype": "",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "template_params": [],
+          "arg_template_vars": [
+            "",
+            ""
+          ],
+          "return_type": "T"
+        },
+        {
+          "template_params": [
+            {
+              "kind": "type",
+              "name": "T",
+              "raw": "typename T"
+            }
+          ],
+          "arg_template_vars": [
+            "T",
+            "T"
+          ],
+          "return_type": "template <typename T>  inline T"
+        }
+      ]
+    },
+    "copySign": {
+      "common": {
+        "cpp_name": "CopySign",
+        "call": "AscendC::Simt::CopySign",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "params": [
+          "T x",
+          "T y"
+        ],
+        "arg_dtypes": [
+          "unknown",
+          "unknown"
+        ],
+        "dst_dtype": "",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "template_params": [],
+          "arg_template_vars": [
+            "",
+            ""
+          ],
+          "return_type": "T"
+        },
+        {
+          "template_params": [
+            {
+              "kind": "type",
+              "name": "T",
+              "raw": "typename T"
+            }
+          ],
+          "arg_template_vars": [
+            "T",
+            "T"
+          ],
+          "return_type": "template <typename T>  inline T"
+        }
+      ]
+    },
+    "nearbyInt": {
+      "common": {
+        "cpp_name": "NearbyInt",
+        "call": "AscendC::Simt::NearbyInt",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "params": [
+          "T x"
+        ],
+        "arg_dtypes": [
+          "unknown"
+        ],
+        "dst_dtype": "",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "template_params": [],
+          "arg_template_vars": [
+            ""
+          ],
+          "return_type": "T"
+        },
+        {
+          "template_params": [
+            {
+              "kind": "type",
+              "name": "T",
+              "raw": "typename T"
+            }
+          ],
+          "arg_template_vars": [
+            "T"
+          ],
+          "return_type": "template <typename T>  inline T"
+        }
+      ]
+    },
+    "nextAfter": {
+      "common": {
+        "cpp_name": "NextAfter",
+        "call": "AscendC::Simt::NextAfter",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "params": [
+          "T x",
+          "T y"
+        ],
+        "arg_dtypes": [
+          "unknown",
+          "unknown"
+        ],
+        "dst_dtype": "",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "template_params": [],
+          "arg_template_vars": [
+            "",
+            ""
+          ],
+          "return_type": "T"
+        },
+        {
+          "template_params": [
+            {
+              "kind": "type",
+              "name": "T",
+              "raw": "typename T"
+            }
+          ],
+          "arg_template_vars": [
+            "T",
+            "T"
+          ],
+          "return_type": "template <typename T>  inline T"
+        }
+      ]
+    },
+    "scaLbn": {
+      "common": {
+        "cpp_name": "ScaLbn",
+        "call": "AscendC::Simt::ScaLbn",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "params": [
+          "T x",
+          "U n"
+        ],
+        "arg_dtypes": [
+          "unknown",
+          "unknown"
+        ],
+        "dst_dtype": "",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "template_params": [],
+          "arg_template_vars": [
+            "",
+            ""
+          ],
+          "return_type": "T"
+        },
+        {
+          "template_params": [
+            {
+              "kind": "type",
+              "name": "T",
+              "raw": "typename T"
+            },
+            {
+              "kind": "type",
+              "name": "U",
+              "raw": "typename U"
+            }
+          ],
+          "arg_template_vars": [
+            "T",
+            "U"
+          ],
+          "return_type": "template <typename T, typename U>  inline T"
+        }
+      ]
+    },
+    "brev": {
+      "common": {
+        "cpp_name": "Brev",
+        "call": "AscendC::Simt::Brev",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "params": [
+          "T x"
+        ],
+        "arg_dtypes": [
+          "unknown"
+        ],
+        "dst_dtype": "",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "template_params": [],
+          "arg_template_vars": [
+            ""
+          ],
+          "return_type": "T"
+        },
+        {
+          "template_params": [
+            {
+              "kind": "type",
+              "name": "T",
+              "raw": "typename T"
+            }
+          ],
+          "arg_template_vars": [
+            "T"
+          ],
+          "return_type": "template <typename T>  inline T"
+        }
+      ]
+    },
+    "clz": {
+      "common": {
+        "arch": "",
+        "arg_template_vars": [
+          "T"
+        ],
+        "call": "AscendC::Simt::Clz",
+        "cpp_name": "Clz",
+        "dst_dtype": "int32",
+        "member_kind": "",
+        "owner": "",
+        "params": [
+          "T x"
+        ],
+        "return_type": "int32_t",
+        "rounding": "",
+        "saturate": false,
+        "template_params": [
+          {
+            "kind": "type",
+            "name": "T",
+            "raw": "typename T"
+          }
+        ],
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "arg_dtypes": [
+            "int32"
+          ]
+        },
+        {
+          "arg_dtypes": [
+            "uint32"
+          ]
+        },
+        {
+          "arg_dtypes": [
+            "int64"
+          ]
+        },
+        {
+          "arg_dtypes": [
+            "uint64"
+          ]
+        }
+      ]
+    },
+    "popc": {
+      "common": {
+        "arch": "",
+        "arg_template_vars": [
+          "T"
+        ],
+        "call": "AscendC::Simt::Popc",
+        "cpp_name": "Popc",
+        "dst_dtype": "int32",
+        "member_kind": "",
+        "owner": "",
+        "params": [
+          "T x"
+        ],
+        "return_type": "int32_t",
+        "rounding": "",
+        "saturate": false,
+        "template_params": [
+          {
+            "kind": "type",
+            "name": "T",
+            "raw": "typename T"
+          }
+        ],
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "arg_dtypes": [
+            "uint32"
+          ]
+        },
+        {
+          "arg_dtypes": [
+            "uint64"
+          ]
+        }
+      ]
+    },
+    "bytePerm": {
+      "common": {
+        "cpp_name": "BytePerm",
+        "call": "AscendC::Simt::BytePerm",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "params": [
+          "T x",
+          "T y",
+          "T s"
+        ],
+        "arg_dtypes": [
+          "unknown",
+          "unknown",
+          "unknown"
+        ],
+        "dst_dtype": "",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "template_params": [],
+          "arg_template_vars": [
+            "",
+            "",
+            ""
+          ],
+          "return_type": "T"
+        },
+        {
+          "template_params": [
+            {
+              "kind": "type",
+              "name": "T",
+              "raw": "typename T"
+            }
+          ],
+          "arg_template_vars": [
+            "T",
+            "T",
+            "T"
+          ],
+          "return_type": "template <typename T>  inline T"
+        }
+      ]
+    },
+    "ffs": {
+      "common": {
+        "arch": "",
+        "arg_template_vars": [
+          "T"
+        ],
+        "call": "AscendC::Simt::Ffs",
+        "cpp_name": "Ffs",
+        "dst_dtype": "int32",
+        "member_kind": "",
+        "owner": "",
+        "params": [
+          "T x"
+        ],
+        "return_type": "int32_t",
+        "rounding": "",
+        "saturate": false,
+        "template_params": [
+          {
+            "kind": "type",
+            "name": "T",
+            "raw": "typename T"
+          }
+        ],
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "arg_dtypes": [
+            "int32"
+          ]
+        },
+        {
+          "arg_dtypes": [
+            "int64"
+          ]
+        }
+      ]
+    },
+    "mulHi": {
+      "common": {
+        "cpp_name": "MulHi",
+        "call": "AscendC::Simt::MulHi",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "params": [
+          "T x",
+          "T y"
+        ],
+        "arg_dtypes": [
+          "unknown",
+          "unknown"
+        ],
+        "dst_dtype": "",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "template_params": [],
+          "arg_template_vars": [
+            "",
+            ""
+          ],
+          "return_type": "T"
+        },
+        {
+          "template_params": [
+            {
+              "kind": "type",
+              "name": "T",
+              "raw": "typename T"
+            }
+          ],
+          "arg_template_vars": [
+            "T",
+            "T"
+          ],
+          "return_type": "template <typename T>  inline T"
+        }
+      ]
+    }
+  },
+  "entry_order": [
+    "abs",
+    "uintDiv",
+    "fma",
+    "max",
+    "min",
+    "fdim",
+    "remQuo",
+    "mod",
+    "remainder",
+    "copySign",
+    "nearbyInt",
+    "nextAfter",
+    "scaLbn",
+    "brev",
+    "clz",
+    "clz",
+    "clz",
+    "clz",
+    "popc",
+    "popc",
+    "bytePerm",
+    "ffs",
+    "ffs",
+    "mulHi",
+    "abs",
+    "uintDiv",
+    "fma",
+    "max",
+    "min",
+    "fdim",
+    "remQuo",
+    "mod",
+    "remainder",
+    "copySign",
+    "nearbyInt",
+    "nextAfter",
+    "scaLbn",
+    "brev",
+    "bytePerm",
+    "mulHi"
+  ]
+}

@@ -1,0 +1,4934 @@
+{
+  "schema_version": 1,
+  "module": "device_functions",
+  "header": "device_functions.h",
+  "apis": {
+    "cast": {
+      "common": {
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "cpp_name": "__float2float_rn",
+          "call": "__float2float_rn",
+          "params": [
+            "const float x"
+          ],
+          "arg_dtypes": [
+            "float32"
+          ],
+          "return_type": "float",
+          "dst_dtype": "float32",
+          "rounding": "rn"
+        },
+        {
+          "cpp_name": "__float2float_rz",
+          "call": "__float2float_rz",
+          "params": [
+            "const float x"
+          ],
+          "arg_dtypes": [
+            "float32"
+          ],
+          "return_type": "float",
+          "dst_dtype": "float32",
+          "rounding": "rz"
+        },
+        {
+          "cpp_name": "__float2float_rd",
+          "call": "__float2float_rd",
+          "params": [
+            "const float x"
+          ],
+          "arg_dtypes": [
+            "float32"
+          ],
+          "return_type": "float",
+          "dst_dtype": "float32",
+          "rounding": "rd"
+        },
+        {
+          "cpp_name": "__float2float_ru",
+          "call": "__float2float_ru",
+          "params": [
+            "const float x"
+          ],
+          "arg_dtypes": [
+            "float32"
+          ],
+          "return_type": "float",
+          "dst_dtype": "float32",
+          "rounding": "ru"
+        },
+        {
+          "cpp_name": "__float2float_rna",
+          "call": "__float2float_rna",
+          "params": [
+            "const float x"
+          ],
+          "arg_dtypes": [
+            "float32"
+          ],
+          "return_type": "float",
+          "dst_dtype": "float32",
+          "rounding": "rna"
+        },
+        {
+          "cpp_name": "__float2uint_rn",
+          "call": "__float2uint_rn",
+          "params": [
+            "const float x"
+          ],
+          "arg_dtypes": [
+            "float32"
+          ],
+          "return_type": "unsigned int",
+          "dst_dtype": "uint32",
+          "rounding": "rn"
+        },
+        {
+          "cpp_name": "__float2uint_rz",
+          "call": "__float2uint_rz",
+          "params": [
+            "const float x"
+          ],
+          "arg_dtypes": [
+            "float32"
+          ],
+          "return_type": "unsigned int",
+          "dst_dtype": "uint32",
+          "rounding": "rz"
+        },
+        {
+          "cpp_name": "__float2uint_rd",
+          "call": "__float2uint_rd",
+          "params": [
+            "const float x"
+          ],
+          "arg_dtypes": [
+            "float32"
+          ],
+          "return_type": "unsigned int",
+          "dst_dtype": "uint32",
+          "rounding": "rd"
+        },
+        {
+          "cpp_name": "__float2uint_ru",
+          "call": "__float2uint_ru",
+          "params": [
+            "const float x"
+          ],
+          "arg_dtypes": [
+            "float32"
+          ],
+          "return_type": "unsigned int",
+          "dst_dtype": "uint32",
+          "rounding": "ru"
+        },
+        {
+          "cpp_name": "__float2uint_rna",
+          "call": "__float2uint_rna",
+          "params": [
+            "const float x"
+          ],
+          "arg_dtypes": [
+            "float32"
+          ],
+          "return_type": "unsigned int",
+          "dst_dtype": "uint32",
+          "rounding": "rna"
+        },
+        {
+          "cpp_name": "__float2int_rn",
+          "call": "__float2int_rn",
+          "params": [
+            "const float x"
+          ],
+          "arg_dtypes": [
+            "float32"
+          ],
+          "return_type": "int",
+          "dst_dtype": "int32",
+          "rounding": "rn"
+        },
+        {
+          "cpp_name": "__float2int_rz",
+          "call": "__float2int_rz",
+          "params": [
+            "const float x"
+          ],
+          "arg_dtypes": [
+            "float32"
+          ],
+          "return_type": "int",
+          "dst_dtype": "int32",
+          "rounding": "rz"
+        },
+        {
+          "cpp_name": "__float2int_rd",
+          "call": "__float2int_rd",
+          "params": [
+            "const float x"
+          ],
+          "arg_dtypes": [
+            "float32"
+          ],
+          "return_type": "int",
+          "dst_dtype": "int32",
+          "rounding": "rd"
+        },
+        {
+          "cpp_name": "__float2int_ru",
+          "call": "__float2int_ru",
+          "params": [
+            "const float x"
+          ],
+          "arg_dtypes": [
+            "float32"
+          ],
+          "return_type": "int",
+          "dst_dtype": "int32",
+          "rounding": "ru"
+        },
+        {
+          "cpp_name": "__float2int_rna",
+          "call": "__float2int_rna",
+          "params": [
+            "const float x"
+          ],
+          "arg_dtypes": [
+            "float32"
+          ],
+          "return_type": "int",
+          "dst_dtype": "int32",
+          "rounding": "rna"
+        },
+        {
+          "cpp_name": "__float2ull_rn",
+          "call": "__float2ull_rn",
+          "params": [
+            "const float x"
+          ],
+          "arg_dtypes": [
+            "float32"
+          ],
+          "return_type": "unsigned long long int",
+          "dst_dtype": "uint64",
+          "rounding": "rn"
+        },
+        {
+          "cpp_name": "__float2ull_rz",
+          "call": "__float2ull_rz",
+          "params": [
+            "const float x"
+          ],
+          "arg_dtypes": [
+            "float32"
+          ],
+          "return_type": "unsigned long long int",
+          "dst_dtype": "uint64",
+          "rounding": "rz"
+        },
+        {
+          "cpp_name": "__float2ull_rd",
+          "call": "__float2ull_rd",
+          "params": [
+            "const float x"
+          ],
+          "arg_dtypes": [
+            "float32"
+          ],
+          "return_type": "unsigned long long int",
+          "dst_dtype": "uint64",
+          "rounding": "rd"
+        },
+        {
+          "cpp_name": "__float2ull_ru",
+          "call": "__float2ull_ru",
+          "params": [
+            "const float x"
+          ],
+          "arg_dtypes": [
+            "float32"
+          ],
+          "return_type": "unsigned long long int",
+          "dst_dtype": "uint64",
+          "rounding": "ru"
+        },
+        {
+          "cpp_name": "__float2ull_rna",
+          "call": "__float2ull_rna",
+          "params": [
+            "const float x"
+          ],
+          "arg_dtypes": [
+            "float32"
+          ],
+          "return_type": "unsigned long long int",
+          "dst_dtype": "uint64",
+          "rounding": "rna"
+        },
+        {
+          "cpp_name": "__float2ll_rn",
+          "call": "__float2ll_rn",
+          "params": [
+            "const float x"
+          ],
+          "arg_dtypes": [
+            "float32"
+          ],
+          "return_type": "long long int",
+          "dst_dtype": "int64",
+          "rounding": "rn"
+        },
+        {
+          "cpp_name": "__float2ll_rz",
+          "call": "__float2ll_rz",
+          "params": [
+            "const float x"
+          ],
+          "arg_dtypes": [
+            "float32"
+          ],
+          "return_type": "long long int",
+          "dst_dtype": "int64",
+          "rounding": "rz"
+        },
+        {
+          "cpp_name": "__float2ll_rd",
+          "call": "__float2ll_rd",
+          "params": [
+            "const float x"
+          ],
+          "arg_dtypes": [
+            "float32"
+          ],
+          "return_type": "long long int",
+          "dst_dtype": "int64",
+          "rounding": "rd"
+        },
+        {
+          "cpp_name": "__float2ll_ru",
+          "call": "__float2ll_ru",
+          "params": [
+            "const float x"
+          ],
+          "arg_dtypes": [
+            "float32"
+          ],
+          "return_type": "long long int",
+          "dst_dtype": "int64",
+          "rounding": "ru"
+        },
+        {
+          "cpp_name": "__float2ll_rna",
+          "call": "__float2ll_rna",
+          "params": [
+            "const float x"
+          ],
+          "arg_dtypes": [
+            "float32"
+          ],
+          "return_type": "long long int",
+          "dst_dtype": "int64",
+          "rounding": "rna"
+        },
+        {
+          "cpp_name": "__uint2float_rn",
+          "call": "__uint2float_rn",
+          "params": [
+            "const unsigned int x"
+          ],
+          "arg_dtypes": [
+            "uint32"
+          ],
+          "return_type": "float",
+          "dst_dtype": "float32",
+          "rounding": "rn"
+        },
+        {
+          "cpp_name": "__uint2float_rz",
+          "call": "__uint2float_rz",
+          "params": [
+            "const unsigned int x"
+          ],
+          "arg_dtypes": [
+            "uint32"
+          ],
+          "return_type": "float",
+          "dst_dtype": "float32",
+          "rounding": "rz"
+        },
+        {
+          "cpp_name": "__uint2float_rd",
+          "call": "__uint2float_rd",
+          "params": [
+            "const unsigned int x"
+          ],
+          "arg_dtypes": [
+            "uint32"
+          ],
+          "return_type": "float",
+          "dst_dtype": "float32",
+          "rounding": "rd"
+        },
+        {
+          "cpp_name": "__uint2float_ru",
+          "call": "__uint2float_ru",
+          "params": [
+            "const unsigned int x"
+          ],
+          "arg_dtypes": [
+            "uint32"
+          ],
+          "return_type": "float",
+          "dst_dtype": "float32",
+          "rounding": "ru"
+        },
+        {
+          "cpp_name": "__uint2float_rna",
+          "call": "__uint2float_rna",
+          "params": [
+            "const unsigned int x"
+          ],
+          "arg_dtypes": [
+            "uint32"
+          ],
+          "return_type": "float",
+          "dst_dtype": "float32",
+          "rounding": "rna"
+        },
+        {
+          "cpp_name": "__int2float_rn",
+          "call": "__int2float_rn",
+          "params": [
+            "const int x"
+          ],
+          "arg_dtypes": [
+            "int32"
+          ],
+          "return_type": "float",
+          "dst_dtype": "float32",
+          "rounding": "rn"
+        },
+        {
+          "cpp_name": "__int2float_rz",
+          "call": "__int2float_rz",
+          "params": [
+            "const int x"
+          ],
+          "arg_dtypes": [
+            "int32"
+          ],
+          "return_type": "float",
+          "dst_dtype": "float32",
+          "rounding": "rz"
+        },
+        {
+          "cpp_name": "__int2float_rd",
+          "call": "__int2float_rd",
+          "params": [
+            "const int x"
+          ],
+          "arg_dtypes": [
+            "int32"
+          ],
+          "return_type": "float",
+          "dst_dtype": "float32",
+          "rounding": "rd"
+        },
+        {
+          "cpp_name": "__int2float_ru",
+          "call": "__int2float_ru",
+          "params": [
+            "const int x"
+          ],
+          "arg_dtypes": [
+            "int32"
+          ],
+          "return_type": "float",
+          "dst_dtype": "float32",
+          "rounding": "ru"
+        },
+        {
+          "cpp_name": "__int2float_rna",
+          "call": "__int2float_rna",
+          "params": [
+            "const int x"
+          ],
+          "arg_dtypes": [
+            "int32"
+          ],
+          "return_type": "float",
+          "dst_dtype": "float32",
+          "rounding": "rna"
+        },
+        {
+          "cpp_name": "__ull2float_rn",
+          "call": "__ull2float_rn",
+          "params": [
+            "const unsigned long long int x"
+          ],
+          "arg_dtypes": [
+            "uint64"
+          ],
+          "return_type": "float",
+          "dst_dtype": "float32",
+          "rounding": "rn"
+        },
+        {
+          "cpp_name": "__ull2float_rz",
+          "call": "__ull2float_rz",
+          "params": [
+            "const unsigned long long int x"
+          ],
+          "arg_dtypes": [
+            "uint64"
+          ],
+          "return_type": "float",
+          "dst_dtype": "float32",
+          "rounding": "rz"
+        },
+        {
+          "cpp_name": "__ull2float_rd",
+          "call": "__ull2float_rd",
+          "params": [
+            "const unsigned long long int x"
+          ],
+          "arg_dtypes": [
+            "uint64"
+          ],
+          "return_type": "float",
+          "dst_dtype": "float32",
+          "rounding": "rd"
+        },
+        {
+          "cpp_name": "__ull2float_ru",
+          "call": "__ull2float_ru",
+          "params": [
+            "const unsigned long long int x"
+          ],
+          "arg_dtypes": [
+            "uint64"
+          ],
+          "return_type": "float",
+          "dst_dtype": "float32",
+          "rounding": "ru"
+        },
+        {
+          "cpp_name": "__ull2float_rna",
+          "call": "__ull2float_rna",
+          "params": [
+            "const unsigned long long int x"
+          ],
+          "arg_dtypes": [
+            "uint64"
+          ],
+          "return_type": "float",
+          "dst_dtype": "float32",
+          "rounding": "rna"
+        },
+        {
+          "cpp_name": "__ll2float_rn",
+          "call": "__ll2float_rn",
+          "params": [
+            "const long long int x"
+          ],
+          "arg_dtypes": [
+            "int64"
+          ],
+          "return_type": "float",
+          "dst_dtype": "float32",
+          "rounding": "rn"
+        },
+        {
+          "cpp_name": "__ll2float_rz",
+          "call": "__ll2float_rz",
+          "params": [
+            "const long long int x"
+          ],
+          "arg_dtypes": [
+            "int64"
+          ],
+          "return_type": "float",
+          "dst_dtype": "float32",
+          "rounding": "rz"
+        },
+        {
+          "cpp_name": "__ll2float_rd",
+          "call": "__ll2float_rd",
+          "params": [
+            "const long long int x"
+          ],
+          "arg_dtypes": [
+            "int64"
+          ],
+          "return_type": "float",
+          "dst_dtype": "float32",
+          "rounding": "rd"
+        },
+        {
+          "cpp_name": "__ll2float_ru",
+          "call": "__ll2float_ru",
+          "params": [
+            "const long long int x"
+          ],
+          "arg_dtypes": [
+            "int64"
+          ],
+          "return_type": "float",
+          "dst_dtype": "float32",
+          "rounding": "ru"
+        },
+        {
+          "cpp_name": "__ll2float_rna",
+          "call": "__ll2float_rna",
+          "params": [
+            "const long long int x"
+          ],
+          "arg_dtypes": [
+            "int64"
+          ],
+          "return_type": "float",
+          "dst_dtype": "float32",
+          "rounding": "rna"
+        }
+      ]
+    },
+    "int_as_float": {
+      "common": {
+        "cpp_name": "__int_as_float",
+        "call": "__int_as_float",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "const int x"
+        ],
+        "arg_dtypes": [
+          "int32"
+        ],
+        "return_type": "float",
+        "dst_dtype": "float32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "uint_as_float": {
+      "common": {
+        "cpp_name": "__uint_as_float",
+        "call": "__uint_as_float",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "const unsigned int x"
+        ],
+        "arg_dtypes": [
+          "uint32"
+        ],
+        "return_type": "float",
+        "dst_dtype": "float32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "float_as_int": {
+      "common": {
+        "cpp_name": "__float_as_int",
+        "call": "__float_as_int",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "const float x"
+        ],
+        "arg_dtypes": [
+          "float32"
+        ],
+        "return_type": "int",
+        "dst_dtype": "int32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "float_as_uint": {
+      "common": {
+        "cpp_name": "__float_as_uint",
+        "call": "__float_as_uint",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "const float x"
+        ],
+        "arg_dtypes": [
+          "float32"
+        ],
+        "return_type": "unsigned int",
+        "dst_dtype": "uint32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "ldcg": {
+      "common": {
+        "cpp_name": "asc_ldcg",
+        "call": "asc_ldcg",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "params": [
+            "__gm__ long int* address"
+          ],
+          "arg_dtypes": [
+            "int64"
+          ],
+          "return_type": "long int",
+          "dst_dtype": "int64"
+        },
+        {
+          "params": [
+            "__gm__ unsigned long int* address"
+          ],
+          "arg_dtypes": [
+            "uint64"
+          ],
+          "return_type": "unsigned long int",
+          "dst_dtype": "uint64"
+        },
+        {
+          "params": [
+            "__gm__ long long int* address"
+          ],
+          "arg_dtypes": [
+            "int64"
+          ],
+          "return_type": "long long int",
+          "dst_dtype": "int64"
+        },
+        {
+          "params": [
+            "__gm__ unsigned long long int* address"
+          ],
+          "arg_dtypes": [
+            "uint64"
+          ],
+          "return_type": "unsigned long long int",
+          "dst_dtype": "uint64"
+        },
+        {
+          "params": [
+            "__gm__ long2* address"
+          ],
+          "arg_dtypes": [
+            "long2"
+          ],
+          "return_type": "long2",
+          "dst_dtype": "long2"
+        },
+        {
+          "params": [
+            "__gm__ ulong2* address"
+          ],
+          "arg_dtypes": [
+            "ulong2"
+          ],
+          "return_type": "ulong2",
+          "dst_dtype": "ulong2"
+        },
+        {
+          "params": [
+            "__gm__ long4* address"
+          ],
+          "arg_dtypes": [
+            "long4"
+          ],
+          "return_type": "long4",
+          "dst_dtype": "long4"
+        },
+        {
+          "params": [
+            "__gm__ ulong4* address"
+          ],
+          "arg_dtypes": [
+            "ulong4"
+          ],
+          "return_type": "ulong4",
+          "dst_dtype": "ulong4"
+        },
+        {
+          "params": [
+            "__gm__ longlong2* address"
+          ],
+          "arg_dtypes": [
+            "longlong2"
+          ],
+          "return_type": "longlong2",
+          "dst_dtype": "longlong2"
+        },
+        {
+          "params": [
+            "__gm__ ulonglong2* address"
+          ],
+          "arg_dtypes": [
+            "ulonglong2"
+          ],
+          "return_type": "ulonglong2",
+          "dst_dtype": "ulonglong2"
+        },
+        {
+          "params": [
+            "__gm__ longlong4* address"
+          ],
+          "arg_dtypes": [
+            "longlong4"
+          ],
+          "return_type": "longlong4",
+          "dst_dtype": "longlong4"
+        },
+        {
+          "params": [
+            "__gm__ ulonglong4* address"
+          ],
+          "arg_dtypes": [
+            "ulonglong4"
+          ],
+          "return_type": "ulonglong4",
+          "dst_dtype": "ulonglong4"
+        },
+        {
+          "params": [
+            "__gm__ signed char* address"
+          ],
+          "arg_dtypes": [
+            "int8"
+          ],
+          "return_type": "signed char",
+          "dst_dtype": "int8"
+        },
+        {
+          "params": [
+            "__gm__ unsigned char* address"
+          ],
+          "arg_dtypes": [
+            "uint8"
+          ],
+          "return_type": "unsigned char",
+          "dst_dtype": "uint8"
+        },
+        {
+          "params": [
+            "__gm__ char2* address"
+          ],
+          "arg_dtypes": [
+            "char2"
+          ],
+          "return_type": "char2",
+          "dst_dtype": "char2"
+        },
+        {
+          "params": [
+            "__gm__ uchar2* address"
+          ],
+          "arg_dtypes": [
+            "uchar2"
+          ],
+          "return_type": "uchar2",
+          "dst_dtype": "uchar2"
+        },
+        {
+          "params": [
+            "__gm__ char4* address"
+          ],
+          "arg_dtypes": [
+            "char4"
+          ],
+          "return_type": "char4",
+          "dst_dtype": "char4"
+        },
+        {
+          "params": [
+            "__gm__ uchar4* address"
+          ],
+          "arg_dtypes": [
+            "uchar4"
+          ],
+          "return_type": "uchar4",
+          "dst_dtype": "uchar4"
+        },
+        {
+          "params": [
+            "__gm__ short* address"
+          ],
+          "arg_dtypes": [
+            "int16"
+          ],
+          "return_type": "short",
+          "dst_dtype": "int16"
+        },
+        {
+          "params": [
+            "__gm__ unsigned short* address"
+          ],
+          "arg_dtypes": [
+            "uint16"
+          ],
+          "return_type": "unsigned short",
+          "dst_dtype": "uint16"
+        },
+        {
+          "params": [
+            "__gm__ short2* address"
+          ],
+          "arg_dtypes": [
+            "short2"
+          ],
+          "return_type": "short2",
+          "dst_dtype": "short2"
+        },
+        {
+          "params": [
+            "__gm__ ushort2* address"
+          ],
+          "arg_dtypes": [
+            "ushort2"
+          ],
+          "return_type": "ushort2",
+          "dst_dtype": "ushort2"
+        },
+        {
+          "params": [
+            "__gm__ short4* address"
+          ],
+          "arg_dtypes": [
+            "short4"
+          ],
+          "return_type": "short4",
+          "dst_dtype": "short4"
+        },
+        {
+          "params": [
+            "__gm__ ushort4* address"
+          ],
+          "arg_dtypes": [
+            "ushort4"
+          ],
+          "return_type": "ushort4",
+          "dst_dtype": "ushort4"
+        },
+        {
+          "params": [
+            "__gm__ int* address"
+          ],
+          "arg_dtypes": [
+            "int32"
+          ],
+          "return_type": "int",
+          "dst_dtype": "int32"
+        },
+        {
+          "params": [
+            "__gm__ unsigned int* address"
+          ],
+          "arg_dtypes": [
+            "uint32"
+          ],
+          "return_type": "unsigned int",
+          "dst_dtype": "uint32"
+        },
+        {
+          "params": [
+            "__gm__ int2* address"
+          ],
+          "arg_dtypes": [
+            "int2"
+          ],
+          "return_type": "int2",
+          "dst_dtype": "int2"
+        },
+        {
+          "params": [
+            "__gm__ uint2* address"
+          ],
+          "arg_dtypes": [
+            "uint2"
+          ],
+          "return_type": "uint2",
+          "dst_dtype": "uint2"
+        },
+        {
+          "params": [
+            "__gm__ int4* address"
+          ],
+          "arg_dtypes": [
+            "int4"
+          ],
+          "return_type": "int4",
+          "dst_dtype": "int4"
+        },
+        {
+          "params": [
+            "__gm__ uint4* address"
+          ],
+          "arg_dtypes": [
+            "uint4"
+          ],
+          "return_type": "uint4",
+          "dst_dtype": "uint4"
+        },
+        {
+          "params": [
+            "__gm__ float* address"
+          ],
+          "arg_dtypes": [
+            "float32"
+          ],
+          "return_type": "float",
+          "dst_dtype": "float32"
+        },
+        {
+          "params": [
+            "__gm__ float2* address"
+          ],
+          "arg_dtypes": [
+            "float2"
+          ],
+          "return_type": "float2",
+          "dst_dtype": "float2"
+        },
+        {
+          "params": [
+            "__gm__ float4* address"
+          ],
+          "arg_dtypes": [
+            "float4"
+          ],
+          "return_type": "float4",
+          "dst_dtype": "float4"
+        },
+        {
+          "params": [
+            "long int* address"
+          ],
+          "arg_dtypes": [
+            "int64"
+          ],
+          "return_type": "long int",
+          "dst_dtype": "int64"
+        },
+        {
+          "params": [
+            "unsigned long int* address"
+          ],
+          "arg_dtypes": [
+            "uint64"
+          ],
+          "return_type": "unsigned long int",
+          "dst_dtype": "uint64"
+        },
+        {
+          "params": [
+            "long long int* address"
+          ],
+          "arg_dtypes": [
+            "int64"
+          ],
+          "return_type": "long long int",
+          "dst_dtype": "int64"
+        },
+        {
+          "params": [
+            "unsigned long long int* address"
+          ],
+          "arg_dtypes": [
+            "uint64"
+          ],
+          "return_type": "unsigned long long int",
+          "dst_dtype": "uint64"
+        },
+        {
+          "params": [
+            "long2* address"
+          ],
+          "arg_dtypes": [
+            "long2"
+          ],
+          "return_type": "long2",
+          "dst_dtype": "long2"
+        },
+        {
+          "params": [
+            "ulong2* address"
+          ],
+          "arg_dtypes": [
+            "ulong2"
+          ],
+          "return_type": "ulong2",
+          "dst_dtype": "ulong2"
+        },
+        {
+          "params": [
+            "long4* address"
+          ],
+          "arg_dtypes": [
+            "long4"
+          ],
+          "return_type": "long4",
+          "dst_dtype": "long4"
+        },
+        {
+          "params": [
+            "ulong4* address"
+          ],
+          "arg_dtypes": [
+            "ulong4"
+          ],
+          "return_type": "ulong4",
+          "dst_dtype": "ulong4"
+        },
+        {
+          "params": [
+            "longlong2* address"
+          ],
+          "arg_dtypes": [
+            "longlong2"
+          ],
+          "return_type": "longlong2",
+          "dst_dtype": "longlong2"
+        },
+        {
+          "params": [
+            "ulonglong2* address"
+          ],
+          "arg_dtypes": [
+            "ulonglong2"
+          ],
+          "return_type": "ulonglong2",
+          "dst_dtype": "ulonglong2"
+        },
+        {
+          "params": [
+            "longlong4* address"
+          ],
+          "arg_dtypes": [
+            "longlong4"
+          ],
+          "return_type": "longlong4",
+          "dst_dtype": "longlong4"
+        },
+        {
+          "params": [
+            "ulonglong4* address"
+          ],
+          "arg_dtypes": [
+            "ulonglong4"
+          ],
+          "return_type": "ulonglong4",
+          "dst_dtype": "ulonglong4"
+        },
+        {
+          "params": [
+            "signed char* address"
+          ],
+          "arg_dtypes": [
+            "int8"
+          ],
+          "return_type": "signed char",
+          "dst_dtype": "int8"
+        },
+        {
+          "params": [
+            "unsigned char* address"
+          ],
+          "arg_dtypes": [
+            "uint8"
+          ],
+          "return_type": "unsigned char",
+          "dst_dtype": "uint8"
+        },
+        {
+          "params": [
+            "char2* address"
+          ],
+          "arg_dtypes": [
+            "char2"
+          ],
+          "return_type": "char2",
+          "dst_dtype": "char2"
+        },
+        {
+          "params": [
+            "uchar2* address"
+          ],
+          "arg_dtypes": [
+            "uchar2"
+          ],
+          "return_type": "uchar2",
+          "dst_dtype": "uchar2"
+        },
+        {
+          "params": [
+            "char4* address"
+          ],
+          "arg_dtypes": [
+            "char4"
+          ],
+          "return_type": "char4",
+          "dst_dtype": "char4"
+        },
+        {
+          "params": [
+            "uchar4* address"
+          ],
+          "arg_dtypes": [
+            "uchar4"
+          ],
+          "return_type": "uchar4",
+          "dst_dtype": "uchar4"
+        },
+        {
+          "params": [
+            "short* address"
+          ],
+          "arg_dtypes": [
+            "int16"
+          ],
+          "return_type": "short",
+          "dst_dtype": "int16"
+        },
+        {
+          "params": [
+            "unsigned short* address"
+          ],
+          "arg_dtypes": [
+            "uint16"
+          ],
+          "return_type": "unsigned short",
+          "dst_dtype": "uint16"
+        },
+        {
+          "params": [
+            "short2* address"
+          ],
+          "arg_dtypes": [
+            "short2"
+          ],
+          "return_type": "short2",
+          "dst_dtype": "short2"
+        },
+        {
+          "params": [
+            "ushort2* address"
+          ],
+          "arg_dtypes": [
+            "ushort2"
+          ],
+          "return_type": "ushort2",
+          "dst_dtype": "ushort2"
+        },
+        {
+          "params": [
+            "short4* address"
+          ],
+          "arg_dtypes": [
+            "short4"
+          ],
+          "return_type": "short4",
+          "dst_dtype": "short4"
+        },
+        {
+          "params": [
+            "ushort4* address"
+          ],
+          "arg_dtypes": [
+            "ushort4"
+          ],
+          "return_type": "ushort4",
+          "dst_dtype": "ushort4"
+        },
+        {
+          "params": [
+            "int* address"
+          ],
+          "arg_dtypes": [
+            "int32"
+          ],
+          "return_type": "int",
+          "dst_dtype": "int32"
+        },
+        {
+          "params": [
+            "unsigned int* address"
+          ],
+          "arg_dtypes": [
+            "uint32"
+          ],
+          "return_type": "unsigned int",
+          "dst_dtype": "uint32"
+        },
+        {
+          "params": [
+            "int2* address"
+          ],
+          "arg_dtypes": [
+            "int2"
+          ],
+          "return_type": "int2",
+          "dst_dtype": "int2"
+        },
+        {
+          "params": [
+            "uint2* address"
+          ],
+          "arg_dtypes": [
+            "uint2"
+          ],
+          "return_type": "uint2",
+          "dst_dtype": "uint2"
+        },
+        {
+          "params": [
+            "int4* address"
+          ],
+          "arg_dtypes": [
+            "int4"
+          ],
+          "return_type": "int4",
+          "dst_dtype": "int4"
+        },
+        {
+          "params": [
+            "uint4* address"
+          ],
+          "arg_dtypes": [
+            "uint4"
+          ],
+          "return_type": "uint4",
+          "dst_dtype": "uint4"
+        },
+        {
+          "params": [
+            "float* address"
+          ],
+          "arg_dtypes": [
+            "float32"
+          ],
+          "return_type": "float",
+          "dst_dtype": "float32"
+        },
+        {
+          "params": [
+            "float2* address"
+          ],
+          "arg_dtypes": [
+            "float2"
+          ],
+          "return_type": "float2",
+          "dst_dtype": "float2"
+        },
+        {
+          "params": [
+            "float4* address"
+          ],
+          "arg_dtypes": [
+            "float4"
+          ],
+          "return_type": "float4",
+          "dst_dtype": "float4"
+        }
+      ]
+    },
+    "ldca": {
+      "common": {
+        "cpp_name": "asc_ldca",
+        "call": "asc_ldca",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "params": [
+            "__gm__ long int* address"
+          ],
+          "arg_dtypes": [
+            "int64"
+          ],
+          "return_type": "long int",
+          "dst_dtype": "int64"
+        },
+        {
+          "params": [
+            "__gm__ unsigned long int* address"
+          ],
+          "arg_dtypes": [
+            "uint64"
+          ],
+          "return_type": "unsigned long int",
+          "dst_dtype": "uint64"
+        },
+        {
+          "params": [
+            "__gm__ long long int* address"
+          ],
+          "arg_dtypes": [
+            "int64"
+          ],
+          "return_type": "long long int",
+          "dst_dtype": "int64"
+        },
+        {
+          "params": [
+            "__gm__ unsigned long long int* address"
+          ],
+          "arg_dtypes": [
+            "uint64"
+          ],
+          "return_type": "unsigned long long int",
+          "dst_dtype": "uint64"
+        },
+        {
+          "params": [
+            "__gm__ long2* address"
+          ],
+          "arg_dtypes": [
+            "long2"
+          ],
+          "return_type": "long2",
+          "dst_dtype": "long2"
+        },
+        {
+          "params": [
+            "__gm__ ulong2* address"
+          ],
+          "arg_dtypes": [
+            "ulong2"
+          ],
+          "return_type": "ulong2",
+          "dst_dtype": "ulong2"
+        },
+        {
+          "params": [
+            "__gm__ long4* address"
+          ],
+          "arg_dtypes": [
+            "long4"
+          ],
+          "return_type": "long4",
+          "dst_dtype": "long4"
+        },
+        {
+          "params": [
+            "__gm__ ulong4* address"
+          ],
+          "arg_dtypes": [
+            "ulong4"
+          ],
+          "return_type": "ulong4",
+          "dst_dtype": "ulong4"
+        },
+        {
+          "params": [
+            "__gm__ longlong2* address"
+          ],
+          "arg_dtypes": [
+            "longlong2"
+          ],
+          "return_type": "longlong2",
+          "dst_dtype": "longlong2"
+        },
+        {
+          "params": [
+            "__gm__ ulonglong2* address"
+          ],
+          "arg_dtypes": [
+            "ulonglong2"
+          ],
+          "return_type": "ulonglong2",
+          "dst_dtype": "ulonglong2"
+        },
+        {
+          "params": [
+            "__gm__ longlong4* address"
+          ],
+          "arg_dtypes": [
+            "longlong4"
+          ],
+          "return_type": "longlong4",
+          "dst_dtype": "longlong4"
+        },
+        {
+          "params": [
+            "__gm__ ulonglong4* address"
+          ],
+          "arg_dtypes": [
+            "ulonglong4"
+          ],
+          "return_type": "ulonglong4",
+          "dst_dtype": "ulonglong4"
+        },
+        {
+          "params": [
+            "__gm__ signed char* address"
+          ],
+          "arg_dtypes": [
+            "int8"
+          ],
+          "return_type": "signed char",
+          "dst_dtype": "int8"
+        },
+        {
+          "params": [
+            "__gm__ unsigned char* address"
+          ],
+          "arg_dtypes": [
+            "uint8"
+          ],
+          "return_type": "unsigned char",
+          "dst_dtype": "uint8"
+        },
+        {
+          "params": [
+            "__gm__ char2* address"
+          ],
+          "arg_dtypes": [
+            "char2"
+          ],
+          "return_type": "char2",
+          "dst_dtype": "char2"
+        },
+        {
+          "params": [
+            "__gm__ uchar2* address"
+          ],
+          "arg_dtypes": [
+            "uchar2"
+          ],
+          "return_type": "uchar2",
+          "dst_dtype": "uchar2"
+        },
+        {
+          "params": [
+            "__gm__ char4* address"
+          ],
+          "arg_dtypes": [
+            "char4"
+          ],
+          "return_type": "char4",
+          "dst_dtype": "char4"
+        },
+        {
+          "params": [
+            "__gm__ uchar4* address"
+          ],
+          "arg_dtypes": [
+            "uchar4"
+          ],
+          "return_type": "uchar4",
+          "dst_dtype": "uchar4"
+        },
+        {
+          "params": [
+            "__gm__ short* address"
+          ],
+          "arg_dtypes": [
+            "int16"
+          ],
+          "return_type": "short",
+          "dst_dtype": "int16"
+        },
+        {
+          "params": [
+            "__gm__ unsigned short* address"
+          ],
+          "arg_dtypes": [
+            "uint16"
+          ],
+          "return_type": "unsigned short",
+          "dst_dtype": "uint16"
+        },
+        {
+          "params": [
+            "__gm__ short2* address"
+          ],
+          "arg_dtypes": [
+            "short2"
+          ],
+          "return_type": "short2",
+          "dst_dtype": "short2"
+        },
+        {
+          "params": [
+            "__gm__ ushort2* address"
+          ],
+          "arg_dtypes": [
+            "ushort2"
+          ],
+          "return_type": "ushort2",
+          "dst_dtype": "ushort2"
+        },
+        {
+          "params": [
+            "__gm__ short4* address"
+          ],
+          "arg_dtypes": [
+            "short4"
+          ],
+          "return_type": "short4",
+          "dst_dtype": "short4"
+        },
+        {
+          "params": [
+            "__gm__ ushort4* address"
+          ],
+          "arg_dtypes": [
+            "ushort4"
+          ],
+          "return_type": "ushort4",
+          "dst_dtype": "ushort4"
+        },
+        {
+          "params": [
+            "__gm__ int* address"
+          ],
+          "arg_dtypes": [
+            "int32"
+          ],
+          "return_type": "int",
+          "dst_dtype": "int32"
+        },
+        {
+          "params": [
+            "__gm__ unsigned int* address"
+          ],
+          "arg_dtypes": [
+            "uint32"
+          ],
+          "return_type": "unsigned int",
+          "dst_dtype": "uint32"
+        },
+        {
+          "params": [
+            "__gm__ int2* address"
+          ],
+          "arg_dtypes": [
+            "int2"
+          ],
+          "return_type": "int2",
+          "dst_dtype": "int2"
+        },
+        {
+          "params": [
+            "__gm__ uint2* address"
+          ],
+          "arg_dtypes": [
+            "uint2"
+          ],
+          "return_type": "uint2",
+          "dst_dtype": "uint2"
+        },
+        {
+          "params": [
+            "__gm__ int4* address"
+          ],
+          "arg_dtypes": [
+            "int4"
+          ],
+          "return_type": "int4",
+          "dst_dtype": "int4"
+        },
+        {
+          "params": [
+            "__gm__ uint4* address"
+          ],
+          "arg_dtypes": [
+            "uint4"
+          ],
+          "return_type": "uint4",
+          "dst_dtype": "uint4"
+        },
+        {
+          "params": [
+            "__gm__ float* address"
+          ],
+          "arg_dtypes": [
+            "float32"
+          ],
+          "return_type": "float",
+          "dst_dtype": "float32"
+        },
+        {
+          "params": [
+            "__gm__ float2* address"
+          ],
+          "arg_dtypes": [
+            "float2"
+          ],
+          "return_type": "float2",
+          "dst_dtype": "float2"
+        },
+        {
+          "params": [
+            "__gm__ float4* address"
+          ],
+          "arg_dtypes": [
+            "float4"
+          ],
+          "return_type": "float4",
+          "dst_dtype": "float4"
+        },
+        {
+          "params": [
+            "long int* address"
+          ],
+          "arg_dtypes": [
+            "int64"
+          ],
+          "return_type": "long int",
+          "dst_dtype": "int64"
+        },
+        {
+          "params": [
+            "unsigned long int* address"
+          ],
+          "arg_dtypes": [
+            "uint64"
+          ],
+          "return_type": "unsigned long int",
+          "dst_dtype": "uint64"
+        },
+        {
+          "params": [
+            "long long int* address"
+          ],
+          "arg_dtypes": [
+            "int64"
+          ],
+          "return_type": "long long int",
+          "dst_dtype": "int64"
+        },
+        {
+          "params": [
+            "unsigned long long int* address"
+          ],
+          "arg_dtypes": [
+            "uint64"
+          ],
+          "return_type": "unsigned long long int",
+          "dst_dtype": "uint64"
+        },
+        {
+          "params": [
+            "long2* address"
+          ],
+          "arg_dtypes": [
+            "long2"
+          ],
+          "return_type": "long2",
+          "dst_dtype": "long2"
+        },
+        {
+          "params": [
+            "ulong2* address"
+          ],
+          "arg_dtypes": [
+            "ulong2"
+          ],
+          "return_type": "ulong2",
+          "dst_dtype": "ulong2"
+        },
+        {
+          "params": [
+            "long4* address"
+          ],
+          "arg_dtypes": [
+            "long4"
+          ],
+          "return_type": "long4",
+          "dst_dtype": "long4"
+        },
+        {
+          "params": [
+            "ulong4* address"
+          ],
+          "arg_dtypes": [
+            "ulong4"
+          ],
+          "return_type": "ulong4",
+          "dst_dtype": "ulong4"
+        },
+        {
+          "params": [
+            "longlong2* address"
+          ],
+          "arg_dtypes": [
+            "longlong2"
+          ],
+          "return_type": "longlong2",
+          "dst_dtype": "longlong2"
+        },
+        {
+          "params": [
+            "ulonglong2* address"
+          ],
+          "arg_dtypes": [
+            "ulonglong2"
+          ],
+          "return_type": "ulonglong2",
+          "dst_dtype": "ulonglong2"
+        },
+        {
+          "params": [
+            "longlong4* address"
+          ],
+          "arg_dtypes": [
+            "longlong4"
+          ],
+          "return_type": "longlong4",
+          "dst_dtype": "longlong4"
+        },
+        {
+          "params": [
+            "ulonglong4* address"
+          ],
+          "arg_dtypes": [
+            "ulonglong4"
+          ],
+          "return_type": "ulonglong4",
+          "dst_dtype": "ulonglong4"
+        },
+        {
+          "params": [
+            "signed char* address"
+          ],
+          "arg_dtypes": [
+            "int8"
+          ],
+          "return_type": "signed char",
+          "dst_dtype": "int8"
+        },
+        {
+          "params": [
+            "unsigned char* address"
+          ],
+          "arg_dtypes": [
+            "uint8"
+          ],
+          "return_type": "unsigned char",
+          "dst_dtype": "uint8"
+        },
+        {
+          "params": [
+            "char2* address"
+          ],
+          "arg_dtypes": [
+            "char2"
+          ],
+          "return_type": "char2",
+          "dst_dtype": "char2"
+        },
+        {
+          "params": [
+            "uchar2* address"
+          ],
+          "arg_dtypes": [
+            "uchar2"
+          ],
+          "return_type": "uchar2",
+          "dst_dtype": "uchar2"
+        },
+        {
+          "params": [
+            "char4* address"
+          ],
+          "arg_dtypes": [
+            "char4"
+          ],
+          "return_type": "char4",
+          "dst_dtype": "char4"
+        },
+        {
+          "params": [
+            "uchar4* address"
+          ],
+          "arg_dtypes": [
+            "uchar4"
+          ],
+          "return_type": "uchar4",
+          "dst_dtype": "uchar4"
+        },
+        {
+          "params": [
+            "short* address"
+          ],
+          "arg_dtypes": [
+            "int16"
+          ],
+          "return_type": "short",
+          "dst_dtype": "int16"
+        },
+        {
+          "params": [
+            "unsigned short* address"
+          ],
+          "arg_dtypes": [
+            "uint16"
+          ],
+          "return_type": "unsigned short",
+          "dst_dtype": "uint16"
+        },
+        {
+          "params": [
+            "short2* address"
+          ],
+          "arg_dtypes": [
+            "short2"
+          ],
+          "return_type": "short2",
+          "dst_dtype": "short2"
+        },
+        {
+          "params": [
+            "ushort2* address"
+          ],
+          "arg_dtypes": [
+            "ushort2"
+          ],
+          "return_type": "ushort2",
+          "dst_dtype": "ushort2"
+        },
+        {
+          "params": [
+            "short4* address"
+          ],
+          "arg_dtypes": [
+            "short4"
+          ],
+          "return_type": "short4",
+          "dst_dtype": "short4"
+        },
+        {
+          "params": [
+            "ushort4* address"
+          ],
+          "arg_dtypes": [
+            "ushort4"
+          ],
+          "return_type": "ushort4",
+          "dst_dtype": "ushort4"
+        },
+        {
+          "params": [
+            "int* address"
+          ],
+          "arg_dtypes": [
+            "int32"
+          ],
+          "return_type": "int",
+          "dst_dtype": "int32"
+        },
+        {
+          "params": [
+            "unsigned int* address"
+          ],
+          "arg_dtypes": [
+            "uint32"
+          ],
+          "return_type": "unsigned int",
+          "dst_dtype": "uint32"
+        },
+        {
+          "params": [
+            "int2* address"
+          ],
+          "arg_dtypes": [
+            "int2"
+          ],
+          "return_type": "int2",
+          "dst_dtype": "int2"
+        },
+        {
+          "params": [
+            "uint2* address"
+          ],
+          "arg_dtypes": [
+            "uint2"
+          ],
+          "return_type": "uint2",
+          "dst_dtype": "uint2"
+        },
+        {
+          "params": [
+            "int4* address"
+          ],
+          "arg_dtypes": [
+            "int4"
+          ],
+          "return_type": "int4",
+          "dst_dtype": "int4"
+        },
+        {
+          "params": [
+            "uint4* address"
+          ],
+          "arg_dtypes": [
+            "uint4"
+          ],
+          "return_type": "uint4",
+          "dst_dtype": "uint4"
+        },
+        {
+          "params": [
+            "float* address"
+          ],
+          "arg_dtypes": [
+            "float32"
+          ],
+          "return_type": "float",
+          "dst_dtype": "float32"
+        },
+        {
+          "params": [
+            "float2* address"
+          ],
+          "arg_dtypes": [
+            "float2"
+          ],
+          "return_type": "float2",
+          "dst_dtype": "float2"
+        },
+        {
+          "params": [
+            "float4* address"
+          ],
+          "arg_dtypes": [
+            "float4"
+          ],
+          "return_type": "float4",
+          "dst_dtype": "float4"
+        }
+      ]
+    },
+    "stcg": {
+      "common": {
+        "cpp_name": "asc_stcg",
+        "call": "asc_stcg",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "return_type": "void",
+        "dst_dtype": "",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "params": [
+            "__gm__ long int* address",
+            "long int val"
+          ],
+          "arg_dtypes": [
+            "int64",
+            "int64"
+          ]
+        },
+        {
+          "params": [
+            "__gm__ unsigned long int* address",
+            "unsigned long int val"
+          ],
+          "arg_dtypes": [
+            "uint64",
+            "uint64"
+          ]
+        },
+        {
+          "params": [
+            "__gm__ long long int* address",
+            "long long int val"
+          ],
+          "arg_dtypes": [
+            "int64",
+            "int64"
+          ]
+        },
+        {
+          "params": [
+            "__gm__ unsigned long long int* address",
+            "unsigned long long int val"
+          ],
+          "arg_dtypes": [
+            "uint64",
+            "uint64"
+          ]
+        },
+        {
+          "params": [
+            "__gm__ long2* address",
+            "long2 val"
+          ],
+          "arg_dtypes": [
+            "long2",
+            "long2"
+          ]
+        },
+        {
+          "params": [
+            "__gm__ ulong2* address",
+            "ulong2 val"
+          ],
+          "arg_dtypes": [
+            "ulong2",
+            "ulong2"
+          ]
+        },
+        {
+          "params": [
+            "__gm__ long4* address",
+            "long4 val"
+          ],
+          "arg_dtypes": [
+            "long4",
+            "long4"
+          ]
+        },
+        {
+          "params": [
+            "__gm__ ulong4* address",
+            "ulong4 val"
+          ],
+          "arg_dtypes": [
+            "ulong4",
+            "ulong4"
+          ]
+        },
+        {
+          "params": [
+            "__gm__ longlong2* address",
+            "longlong2 val"
+          ],
+          "arg_dtypes": [
+            "longlong2",
+            "longlong2"
+          ]
+        },
+        {
+          "params": [
+            "__gm__ ulonglong2* address",
+            "ulonglong2 val"
+          ],
+          "arg_dtypes": [
+            "ulonglong2",
+            "ulonglong2"
+          ]
+        },
+        {
+          "params": [
+            "__gm__ longlong4* address",
+            "longlong4 val"
+          ],
+          "arg_dtypes": [
+            "longlong4",
+            "longlong4"
+          ]
+        },
+        {
+          "params": [
+            "__gm__ ulonglong4* address",
+            "ulonglong4 val"
+          ],
+          "arg_dtypes": [
+            "ulonglong4",
+            "ulonglong4"
+          ]
+        },
+        {
+          "params": [
+            "__gm__ signed char* address",
+            "signed char val"
+          ],
+          "arg_dtypes": [
+            "int8",
+            "int8"
+          ]
+        },
+        {
+          "params": [
+            "__gm__ unsigned char* address",
+            "unsigned char val"
+          ],
+          "arg_dtypes": [
+            "uint8",
+            "uint8"
+          ]
+        },
+        {
+          "params": [
+            "__gm__ char2* address",
+            "char2 val"
+          ],
+          "arg_dtypes": [
+            "char2",
+            "char2"
+          ]
+        },
+        {
+          "params": [
+            "__gm__ uchar2* address",
+            "uchar2 val"
+          ],
+          "arg_dtypes": [
+            "uchar2",
+            "uchar2"
+          ]
+        },
+        {
+          "params": [
+            "__gm__ char4* address",
+            "char4 val"
+          ],
+          "arg_dtypes": [
+            "char4",
+            "char4"
+          ]
+        },
+        {
+          "params": [
+            "__gm__ uchar4* address",
+            "uchar4 val"
+          ],
+          "arg_dtypes": [
+            "uchar4",
+            "uchar4"
+          ]
+        },
+        {
+          "params": [
+            "__gm__ short* address",
+            "short val"
+          ],
+          "arg_dtypes": [
+            "int16",
+            "int16"
+          ]
+        },
+        {
+          "params": [
+            "__gm__ unsigned short* address",
+            "unsigned short val"
+          ],
+          "arg_dtypes": [
+            "uint16",
+            "uint16"
+          ]
+        },
+        {
+          "params": [
+            "__gm__ short2* address",
+            "short2 val"
+          ],
+          "arg_dtypes": [
+            "short2",
+            "short2"
+          ]
+        },
+        {
+          "params": [
+            "__gm__ ushort2* address",
+            "ushort2 val"
+          ],
+          "arg_dtypes": [
+            "ushort2",
+            "ushort2"
+          ]
+        },
+        {
+          "params": [
+            "__gm__ short4* address",
+            "short4 val"
+          ],
+          "arg_dtypes": [
+            "short4",
+            "short4"
+          ]
+        },
+        {
+          "params": [
+            "__gm__ ushort4* address",
+            "ushort4 val"
+          ],
+          "arg_dtypes": [
+            "ushort4",
+            "ushort4"
+          ]
+        },
+        {
+          "params": [
+            "__gm__ int* address",
+            "int val"
+          ],
+          "arg_dtypes": [
+            "int32",
+            "int32"
+          ]
+        },
+        {
+          "params": [
+            "__gm__ unsigned int* address",
+            "unsigned int val"
+          ],
+          "arg_dtypes": [
+            "uint32",
+            "uint32"
+          ]
+        },
+        {
+          "params": [
+            "__gm__ int2* address",
+            "int2 val"
+          ],
+          "arg_dtypes": [
+            "int2",
+            "int2"
+          ]
+        },
+        {
+          "params": [
+            "__gm__ uint2* address",
+            "uint2 val"
+          ],
+          "arg_dtypes": [
+            "uint2",
+            "uint2"
+          ]
+        },
+        {
+          "params": [
+            "__gm__ int4* address",
+            "int4 val"
+          ],
+          "arg_dtypes": [
+            "int4",
+            "int4"
+          ]
+        },
+        {
+          "params": [
+            "__gm__ uint4* address",
+            "uint4 val"
+          ],
+          "arg_dtypes": [
+            "uint4",
+            "uint4"
+          ]
+        },
+        {
+          "params": [
+            "__gm__ float* address",
+            "float val"
+          ],
+          "arg_dtypes": [
+            "float32",
+            "float32"
+          ]
+        },
+        {
+          "params": [
+            "__gm__ float2* address",
+            "float2 val"
+          ],
+          "arg_dtypes": [
+            "float2",
+            "float2"
+          ]
+        },
+        {
+          "params": [
+            "__gm__ float4* address",
+            "float4 val"
+          ],
+          "arg_dtypes": [
+            "float4",
+            "float4"
+          ]
+        },
+        {
+          "params": [
+            "long int* address",
+            "long int val"
+          ],
+          "arg_dtypes": [
+            "int64",
+            "int64"
+          ]
+        },
+        {
+          "params": [
+            "unsigned long int* address",
+            "unsigned long int val"
+          ],
+          "arg_dtypes": [
+            "uint64",
+            "uint64"
+          ]
+        },
+        {
+          "params": [
+            "long long int* address",
+            "long long int val"
+          ],
+          "arg_dtypes": [
+            "int64",
+            "int64"
+          ]
+        },
+        {
+          "params": [
+            "unsigned long long int* address",
+            "unsigned long long int val"
+          ],
+          "arg_dtypes": [
+            "uint64",
+            "uint64"
+          ]
+        },
+        {
+          "params": [
+            "long2* address",
+            "long2 val"
+          ],
+          "arg_dtypes": [
+            "long2",
+            "long2"
+          ]
+        },
+        {
+          "params": [
+            "ulong2* address",
+            "ulong2 val"
+          ],
+          "arg_dtypes": [
+            "ulong2",
+            "ulong2"
+          ]
+        },
+        {
+          "params": [
+            "long4* address",
+            "long4 val"
+          ],
+          "arg_dtypes": [
+            "long4",
+            "long4"
+          ]
+        },
+        {
+          "params": [
+            "ulong4* address",
+            "ulong4 val"
+          ],
+          "arg_dtypes": [
+            "ulong4",
+            "ulong4"
+          ]
+        },
+        {
+          "params": [
+            "longlong2* address",
+            "longlong2 val"
+          ],
+          "arg_dtypes": [
+            "longlong2",
+            "longlong2"
+          ]
+        },
+        {
+          "params": [
+            "ulonglong2* address",
+            "ulonglong2 val"
+          ],
+          "arg_dtypes": [
+            "ulonglong2",
+            "ulonglong2"
+          ]
+        },
+        {
+          "params": [
+            "longlong4* address",
+            "longlong4 val"
+          ],
+          "arg_dtypes": [
+            "longlong4",
+            "longlong4"
+          ]
+        },
+        {
+          "params": [
+            "ulonglong4* address",
+            "ulonglong4 val"
+          ],
+          "arg_dtypes": [
+            "ulonglong4",
+            "ulonglong4"
+          ]
+        },
+        {
+          "params": [
+            "signed char* address",
+            "signed char val"
+          ],
+          "arg_dtypes": [
+            "int8",
+            "int8"
+          ]
+        },
+        {
+          "params": [
+            "unsigned char* address",
+            "unsigned char val"
+          ],
+          "arg_dtypes": [
+            "uint8",
+            "uint8"
+          ]
+        },
+        {
+          "params": [
+            "char2* address",
+            "char2 val"
+          ],
+          "arg_dtypes": [
+            "char2",
+            "char2"
+          ]
+        },
+        {
+          "params": [
+            "uchar2* address",
+            "uchar2 val"
+          ],
+          "arg_dtypes": [
+            "uchar2",
+            "uchar2"
+          ]
+        },
+        {
+          "params": [
+            "char4* address",
+            "char4 val"
+          ],
+          "arg_dtypes": [
+            "char4",
+            "char4"
+          ]
+        },
+        {
+          "params": [
+            "uchar4* address",
+            "uchar4 val"
+          ],
+          "arg_dtypes": [
+            "uchar4",
+            "uchar4"
+          ]
+        },
+        {
+          "params": [
+            "short* address",
+            "short val"
+          ],
+          "arg_dtypes": [
+            "int16",
+            "int16"
+          ]
+        },
+        {
+          "params": [
+            "unsigned short* address",
+            "unsigned short val"
+          ],
+          "arg_dtypes": [
+            "uint16",
+            "uint16"
+          ]
+        },
+        {
+          "params": [
+            "short2* address",
+            "short2 val"
+          ],
+          "arg_dtypes": [
+            "short2",
+            "short2"
+          ]
+        },
+        {
+          "params": [
+            "ushort2* address",
+            "ushort2 val"
+          ],
+          "arg_dtypes": [
+            "ushort2",
+            "ushort2"
+          ]
+        },
+        {
+          "params": [
+            "short4* address",
+            "short4 val"
+          ],
+          "arg_dtypes": [
+            "short4",
+            "short4"
+          ]
+        },
+        {
+          "params": [
+            "ushort4* address",
+            "ushort4 val"
+          ],
+          "arg_dtypes": [
+            "ushort4",
+            "ushort4"
+          ]
+        },
+        {
+          "params": [
+            "int* address",
+            "int val"
+          ],
+          "arg_dtypes": [
+            "int32",
+            "int32"
+          ]
+        },
+        {
+          "params": [
+            "unsigned int* address",
+            "unsigned int val"
+          ],
+          "arg_dtypes": [
+            "uint32",
+            "uint32"
+          ]
+        },
+        {
+          "params": [
+            "int2* address",
+            "int2 val"
+          ],
+          "arg_dtypes": [
+            "int2",
+            "int2"
+          ]
+        },
+        {
+          "params": [
+            "uint2* address",
+            "uint2 val"
+          ],
+          "arg_dtypes": [
+            "uint2",
+            "uint2"
+          ]
+        },
+        {
+          "params": [
+            "int4* address",
+            "int4 val"
+          ],
+          "arg_dtypes": [
+            "int4",
+            "int4"
+          ]
+        },
+        {
+          "params": [
+            "uint4* address",
+            "uint4 val"
+          ],
+          "arg_dtypes": [
+            "uint4",
+            "uint4"
+          ]
+        },
+        {
+          "params": [
+            "float* address",
+            "float val"
+          ],
+          "arg_dtypes": [
+            "float32",
+            "float32"
+          ]
+        },
+        {
+          "params": [
+            "float2* address",
+            "float2 val"
+          ],
+          "arg_dtypes": [
+            "float2",
+            "float2"
+          ]
+        },
+        {
+          "params": [
+            "float4* address",
+            "float4 val"
+          ],
+          "arg_dtypes": [
+            "float4",
+            "float4"
+          ]
+        }
+      ]
+    },
+    "stwt": {
+      "common": {
+        "cpp_name": "asc_stwt",
+        "call": "asc_stwt",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "return_type": "void",
+        "dst_dtype": "",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "params": [
+            "__gm__ long int* address",
+            "long int val"
+          ],
+          "arg_dtypes": [
+            "int64",
+            "int64"
+          ]
+        },
+        {
+          "params": [
+            "__gm__ unsigned long int* address",
+            "unsigned long int val"
+          ],
+          "arg_dtypes": [
+            "uint64",
+            "uint64"
+          ]
+        },
+        {
+          "params": [
+            "__gm__ long long int* address",
+            "long long int val"
+          ],
+          "arg_dtypes": [
+            "int64",
+            "int64"
+          ]
+        },
+        {
+          "params": [
+            "__gm__ unsigned long long int* address",
+            "unsigned long long int val"
+          ],
+          "arg_dtypes": [
+            "uint64",
+            "uint64"
+          ]
+        },
+        {
+          "params": [
+            "__gm__ long2* address",
+            "long2 val"
+          ],
+          "arg_dtypes": [
+            "long2",
+            "long2"
+          ]
+        },
+        {
+          "params": [
+            "__gm__ ulong2* address",
+            "ulong2 val"
+          ],
+          "arg_dtypes": [
+            "ulong2",
+            "ulong2"
+          ]
+        },
+        {
+          "params": [
+            "__gm__ long4* address",
+            "long4 val"
+          ],
+          "arg_dtypes": [
+            "long4",
+            "long4"
+          ]
+        },
+        {
+          "params": [
+            "__gm__ ulong4* address",
+            "ulong4 val"
+          ],
+          "arg_dtypes": [
+            "ulong4",
+            "ulong4"
+          ]
+        },
+        {
+          "params": [
+            "__gm__ longlong2* address",
+            "longlong2 val"
+          ],
+          "arg_dtypes": [
+            "longlong2",
+            "longlong2"
+          ]
+        },
+        {
+          "params": [
+            "__gm__ ulonglong2* address",
+            "ulonglong2 val"
+          ],
+          "arg_dtypes": [
+            "ulonglong2",
+            "ulonglong2"
+          ]
+        },
+        {
+          "params": [
+            "__gm__ longlong4* address",
+            "longlong4 val"
+          ],
+          "arg_dtypes": [
+            "longlong4",
+            "longlong4"
+          ]
+        },
+        {
+          "params": [
+            "__gm__ ulonglong4* address",
+            "ulonglong4 val"
+          ],
+          "arg_dtypes": [
+            "ulonglong4",
+            "ulonglong4"
+          ]
+        },
+        {
+          "params": [
+            "__gm__ signed char* address",
+            "signed char val"
+          ],
+          "arg_dtypes": [
+            "int8",
+            "int8"
+          ]
+        },
+        {
+          "params": [
+            "__gm__ unsigned char* address",
+            "unsigned char val"
+          ],
+          "arg_dtypes": [
+            "uint8",
+            "uint8"
+          ]
+        },
+        {
+          "params": [
+            "__gm__ char2* address",
+            "char2 val"
+          ],
+          "arg_dtypes": [
+            "char2",
+            "char2"
+          ]
+        },
+        {
+          "params": [
+            "__gm__ uchar2* address",
+            "uchar2 val"
+          ],
+          "arg_dtypes": [
+            "uchar2",
+            "uchar2"
+          ]
+        },
+        {
+          "params": [
+            "__gm__ char4* address",
+            "char4 val"
+          ],
+          "arg_dtypes": [
+            "char4",
+            "char4"
+          ]
+        },
+        {
+          "params": [
+            "__gm__ uchar4* address",
+            "uchar4 val"
+          ],
+          "arg_dtypes": [
+            "uchar4",
+            "uchar4"
+          ]
+        },
+        {
+          "params": [
+            "__gm__ short* address",
+            "short val"
+          ],
+          "arg_dtypes": [
+            "int16",
+            "int16"
+          ]
+        },
+        {
+          "params": [
+            "__gm__ unsigned short* address",
+            "unsigned short val"
+          ],
+          "arg_dtypes": [
+            "uint16",
+            "uint16"
+          ]
+        },
+        {
+          "params": [
+            "__gm__ short2* address",
+            "short2 val"
+          ],
+          "arg_dtypes": [
+            "short2",
+            "short2"
+          ]
+        },
+        {
+          "params": [
+            "__gm__ ushort2* address",
+            "ushort2 val"
+          ],
+          "arg_dtypes": [
+            "ushort2",
+            "ushort2"
+          ]
+        },
+        {
+          "params": [
+            "__gm__ short4* address",
+            "short4 val"
+          ],
+          "arg_dtypes": [
+            "short4",
+            "short4"
+          ]
+        },
+        {
+          "params": [
+            "__gm__ ushort4* address",
+            "ushort4 val"
+          ],
+          "arg_dtypes": [
+            "ushort4",
+            "ushort4"
+          ]
+        },
+        {
+          "params": [
+            "__gm__ int* address",
+            "int val"
+          ],
+          "arg_dtypes": [
+            "int32",
+            "int32"
+          ]
+        },
+        {
+          "params": [
+            "__gm__ unsigned int* address",
+            "unsigned int val"
+          ],
+          "arg_dtypes": [
+            "uint32",
+            "uint32"
+          ]
+        },
+        {
+          "params": [
+            "__gm__ int2* address",
+            "int2 val"
+          ],
+          "arg_dtypes": [
+            "int2",
+            "int2"
+          ]
+        },
+        {
+          "params": [
+            "__gm__ uint2* address",
+            "uint2 val"
+          ],
+          "arg_dtypes": [
+            "uint2",
+            "uint2"
+          ]
+        },
+        {
+          "params": [
+            "__gm__ int4* address",
+            "int4 val"
+          ],
+          "arg_dtypes": [
+            "int4",
+            "int4"
+          ]
+        },
+        {
+          "params": [
+            "__gm__ uint4* address",
+            "uint4 val"
+          ],
+          "arg_dtypes": [
+            "uint4",
+            "uint4"
+          ]
+        },
+        {
+          "params": [
+            "__gm__ float* address",
+            "float val"
+          ],
+          "arg_dtypes": [
+            "float32",
+            "float32"
+          ]
+        },
+        {
+          "params": [
+            "__gm__ float2* address",
+            "float2 val"
+          ],
+          "arg_dtypes": [
+            "float2",
+            "float2"
+          ]
+        },
+        {
+          "params": [
+            "__gm__ float4* address",
+            "float4 val"
+          ],
+          "arg_dtypes": [
+            "float4",
+            "float4"
+          ]
+        },
+        {
+          "params": [
+            "long int* address",
+            "long int val"
+          ],
+          "arg_dtypes": [
+            "int64",
+            "int64"
+          ]
+        },
+        {
+          "params": [
+            "unsigned long int* address",
+            "unsigned long int val"
+          ],
+          "arg_dtypes": [
+            "uint64",
+            "uint64"
+          ]
+        },
+        {
+          "params": [
+            "long long int* address",
+            "long long int val"
+          ],
+          "arg_dtypes": [
+            "int64",
+            "int64"
+          ]
+        },
+        {
+          "params": [
+            "unsigned long long int* address",
+            "unsigned long long int val"
+          ],
+          "arg_dtypes": [
+            "uint64",
+            "uint64"
+          ]
+        },
+        {
+          "params": [
+            "long2* address",
+            "long2 val"
+          ],
+          "arg_dtypes": [
+            "long2",
+            "long2"
+          ]
+        },
+        {
+          "params": [
+            "ulong2* address",
+            "ulong2 val"
+          ],
+          "arg_dtypes": [
+            "ulong2",
+            "ulong2"
+          ]
+        },
+        {
+          "params": [
+            "long4* address",
+            "long4 val"
+          ],
+          "arg_dtypes": [
+            "long4",
+            "long4"
+          ]
+        },
+        {
+          "params": [
+            "ulong4* address",
+            "ulong4 val"
+          ],
+          "arg_dtypes": [
+            "ulong4",
+            "ulong4"
+          ]
+        },
+        {
+          "params": [
+            "longlong2* address",
+            "longlong2 val"
+          ],
+          "arg_dtypes": [
+            "longlong2",
+            "longlong2"
+          ]
+        },
+        {
+          "params": [
+            "ulonglong2* address",
+            "ulonglong2 val"
+          ],
+          "arg_dtypes": [
+            "ulonglong2",
+            "ulonglong2"
+          ]
+        },
+        {
+          "params": [
+            "longlong4* address",
+            "longlong4 val"
+          ],
+          "arg_dtypes": [
+            "longlong4",
+            "longlong4"
+          ]
+        },
+        {
+          "params": [
+            "ulonglong4* address",
+            "ulonglong4 val"
+          ],
+          "arg_dtypes": [
+            "ulonglong4",
+            "ulonglong4"
+          ]
+        },
+        {
+          "params": [
+            "signed char* address",
+            "signed char val"
+          ],
+          "arg_dtypes": [
+            "int8",
+            "int8"
+          ]
+        },
+        {
+          "params": [
+            "unsigned char* address",
+            "unsigned char val"
+          ],
+          "arg_dtypes": [
+            "uint8",
+            "uint8"
+          ]
+        },
+        {
+          "params": [
+            "char2* address",
+            "char2 val"
+          ],
+          "arg_dtypes": [
+            "char2",
+            "char2"
+          ]
+        },
+        {
+          "params": [
+            "uchar2* address",
+            "uchar2 val"
+          ],
+          "arg_dtypes": [
+            "uchar2",
+            "uchar2"
+          ]
+        },
+        {
+          "params": [
+            "char4* address",
+            "char4 val"
+          ],
+          "arg_dtypes": [
+            "char4",
+            "char4"
+          ]
+        },
+        {
+          "params": [
+            "uchar4* address",
+            "uchar4 val"
+          ],
+          "arg_dtypes": [
+            "uchar4",
+            "uchar4"
+          ]
+        },
+        {
+          "params": [
+            "short* address",
+            "short val"
+          ],
+          "arg_dtypes": [
+            "int16",
+            "int16"
+          ]
+        },
+        {
+          "params": [
+            "unsigned short* address",
+            "unsigned short val"
+          ],
+          "arg_dtypes": [
+            "uint16",
+            "uint16"
+          ]
+        },
+        {
+          "params": [
+            "short2* address",
+            "short2 val"
+          ],
+          "arg_dtypes": [
+            "short2",
+            "short2"
+          ]
+        },
+        {
+          "params": [
+            "ushort2* address",
+            "ushort2 val"
+          ],
+          "arg_dtypes": [
+            "ushort2",
+            "ushort2"
+          ]
+        },
+        {
+          "params": [
+            "short4* address",
+            "short4 val"
+          ],
+          "arg_dtypes": [
+            "short4",
+            "short4"
+          ]
+        },
+        {
+          "params": [
+            "ushort4* address",
+            "ushort4 val"
+          ],
+          "arg_dtypes": [
+            "ushort4",
+            "ushort4"
+          ]
+        },
+        {
+          "params": [
+            "int* address",
+            "int val"
+          ],
+          "arg_dtypes": [
+            "int32",
+            "int32"
+          ]
+        },
+        {
+          "params": [
+            "unsigned int* address",
+            "unsigned int val"
+          ],
+          "arg_dtypes": [
+            "uint32",
+            "uint32"
+          ]
+        },
+        {
+          "params": [
+            "int2* address",
+            "int2 val"
+          ],
+          "arg_dtypes": [
+            "int2",
+            "int2"
+          ]
+        },
+        {
+          "params": [
+            "uint2* address",
+            "uint2 val"
+          ],
+          "arg_dtypes": [
+            "uint2",
+            "uint2"
+          ]
+        },
+        {
+          "params": [
+            "int4* address",
+            "int4 val"
+          ],
+          "arg_dtypes": [
+            "int4",
+            "int4"
+          ]
+        },
+        {
+          "params": [
+            "uint4* address",
+            "uint4 val"
+          ],
+          "arg_dtypes": [
+            "uint4",
+            "uint4"
+          ]
+        },
+        {
+          "params": [
+            "float* address",
+            "float val"
+          ],
+          "arg_dtypes": [
+            "float32",
+            "float32"
+          ]
+        },
+        {
+          "params": [
+            "float2* address",
+            "float2 val"
+          ],
+          "arg_dtypes": [
+            "float2",
+            "float2"
+          ]
+        },
+        {
+          "params": [
+            "float4* address",
+            "float4 val"
+          ],
+          "arg_dtypes": [
+            "float4",
+            "float4"
+          ]
+        }
+      ]
+    },
+    "isGlobal": {
+      "common": {
+        "cpp_name": "__isGlobal",
+        "call": "__isGlobal",
+        "arch": "PURE_SIMT 模式下声明",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "const void* ptr"
+        ],
+        "arg_dtypes": [
+          "unknown"
+        ],
+        "return_type": "unsigned int",
+        "dst_dtype": "uint32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "isUbuf": {
+      "common": {
+        "cpp_name": "__isUbuf",
+        "call": "__isUbuf",
+        "arch": "PURE_SIMT 模式下声明",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "const void* ptr"
+        ],
+        "arg_dtypes": [
+          "unknown"
+        ],
+        "return_type": "unsigned int",
+        "dst_dtype": "uint32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "isLocal": {
+      "common": {
+        "cpp_name": "__isLocal",
+        "call": "__isLocal",
+        "arch": "PURE_SIMT 模式下声明",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "const void* ptr"
+        ],
+        "arg_dtypes": [
+          "unknown"
+        ],
+        "return_type": "unsigned int",
+        "dst_dtype": "uint32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "cvta_generic_to_global": {
+      "common": {
+        "cpp_name": "__cvta_generic_to_global",
+        "call": "__cvta_generic_to_global",
+        "arch": "PURE_SIMT 模式下声明",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "const void* ptr"
+        ],
+        "arg_dtypes": [
+          "unknown"
+        ],
+        "return_type": "size_t",
+        "dst_dtype": "",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "cvta_generic_to_ubuf": {
+      "common": {
+        "cpp_name": "__cvta_generic_to_ubuf",
+        "call": "__cvta_generic_to_ubuf",
+        "arch": "PURE_SIMT 模式下声明",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "const void* ptr"
+        ],
+        "arg_dtypes": [
+          "unknown"
+        ],
+        "return_type": "size_t",
+        "dst_dtype": "",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "cvta_generic_to_local": {
+      "common": {
+        "cpp_name": "__cvta_generic_to_local",
+        "call": "__cvta_generic_to_local",
+        "arch": "PURE_SIMT 模式下声明",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "const void* ptr"
+        ],
+        "arg_dtypes": [
+          "unknown"
+        ],
+        "return_type": "size_t",
+        "dst_dtype": "",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "cvta_global_to_generic": {
+      "common": {
+        "cpp_name": "__cvta_global_to_generic",
+        "call": "__cvta_global_to_generic",
+        "arch": "PURE_SIMT 模式下声明",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "size_t rawbits"
+        ],
+        "arg_dtypes": [
+          "unknown"
+        ],
+        "return_type": "void*",
+        "dst_dtype": "",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "cvta_ubuf_to_generic": {
+      "common": {
+        "cpp_name": "__cvta_ubuf_to_generic",
+        "call": "__cvta_ubuf_to_generic",
+        "arch": "PURE_SIMT 模式下声明",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "size_t rawbits"
+        ],
+        "arg_dtypes": [
+          "unknown"
+        ],
+        "return_type": "void*",
+        "dst_dtype": "",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "cvta_local_to_generic": {
+      "common": {
+        "cpp_name": "__cvta_local_to_generic",
+        "call": "__cvta_local_to_generic",
+        "arch": "PURE_SIMT 模式下声明",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "size_t rawbits"
+        ],
+        "arg_dtypes": [
+          "unknown"
+        ],
+        "return_type": "void*",
+        "dst_dtype": "",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "mulhi": {
+      "common": {
+        "cpp_name": "__mulhi",
+        "call": "__mulhi",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "params": [
+          "int x",
+          "int y"
+        ],
+        "arg_dtypes": [
+          "int32",
+          "int32"
+        ],
+        "return_type": "int",
+        "dst_dtype": "int32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "umulhi": {
+      "common": {
+        "cpp_name": "__umulhi",
+        "call": "__umulhi",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "params": [
+          "unsigned int x",
+          "unsigned int y"
+        ],
+        "arg_dtypes": [
+          "uint32",
+          "uint32"
+        ],
+        "return_type": "unsigned int",
+        "dst_dtype": "uint32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "mul64hi": {
+      "common": {
+        "cpp_name": "__mul64hi",
+        "call": "__mul64hi",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "params": [
+          "long long x",
+          "long long y"
+        ],
+        "arg_dtypes": [
+          "int64",
+          "int64"
+        ],
+        "return_type": "long long",
+        "dst_dtype": "int64",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "umul64hi": {
+      "common": {
+        "cpp_name": "__umul64hi",
+        "call": "__umul64hi",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "params": [
+          "unsigned long long x",
+          "unsigned long long y"
+        ],
+        "arg_dtypes": [
+          "uint64",
+          "uint64"
+        ],
+        "return_type": "unsigned long long",
+        "dst_dtype": "uint64",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "mul_i32toi64": {
+      "common": {
+        "cpp_name": "__mul_i32toi64",
+        "call": "__mul_i32toi64",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "params": [
+            "int x",
+            "int y"
+          ],
+          "arg_dtypes": [
+            "int32",
+            "int32"
+          ],
+          "return_type": "long long",
+          "dst_dtype": "int64"
+        },
+        {
+          "params": [
+            "unsigned int x",
+            "unsigned int y"
+          ],
+          "arg_dtypes": [
+            "uint32",
+            "uint32"
+          ],
+          "return_type": "unsigned long long",
+          "dst_dtype": "uint64"
+        }
+      ]
+    },
+    "brev": {
+      "common": {
+        "cpp_name": "__brev",
+        "call": "__brev",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "params": [
+            "unsigned int x"
+          ],
+          "arg_dtypes": [
+            "uint32"
+          ],
+          "return_type": "unsigned int",
+          "dst_dtype": "uint32"
+        },
+        {
+          "params": [
+            "unsigned long long x"
+          ],
+          "arg_dtypes": [
+            "uint64"
+          ],
+          "return_type": "unsigned long long",
+          "dst_dtype": "uint64"
+        },
+        {
+          "params": [
+            "unsigned long x"
+          ],
+          "arg_dtypes": [
+            "uint64"
+          ],
+          "return_type": "unsigned long",
+          "dst_dtype": "uint64"
+        }
+      ]
+    },
+    "clz": {
+      "common": {
+        "cpp_name": "__clz",
+        "call": "__clz",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "return_type": "int",
+        "dst_dtype": "int32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "params": [
+            "int x"
+          ],
+          "arg_dtypes": [
+            "int32"
+          ]
+        },
+        {
+          "params": [
+            "long long x"
+          ],
+          "arg_dtypes": [
+            "int64"
+          ]
+        },
+        {
+          "params": [
+            "long x"
+          ],
+          "arg_dtypes": [
+            "int64"
+          ]
+        }
+      ]
+    },
+    "ffs": {
+      "common": {
+        "cpp_name": "__ffs",
+        "call": "__ffs",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "return_type": "int",
+        "dst_dtype": "int32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "params": [
+            "int x"
+          ],
+          "arg_dtypes": [
+            "int32"
+          ]
+        },
+        {
+          "params": [
+            "long long x"
+          ],
+          "arg_dtypes": [
+            "int64"
+          ]
+        },
+        {
+          "params": [
+            "long x"
+          ],
+          "arg_dtypes": [
+            "int64"
+          ]
+        }
+      ]
+    },
+    "popc": {
+      "common": {
+        "cpp_name": "__popc",
+        "call": "__popc",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "return_type": "int",
+        "dst_dtype": "int32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "params": [
+            "unsigned int x"
+          ],
+          "arg_dtypes": [
+            "uint32"
+          ]
+        },
+        {
+          "params": [
+            "unsigned long long x"
+          ],
+          "arg_dtypes": [
+            "uint64"
+          ]
+        },
+        {
+          "params": [
+            "unsigned long x"
+          ],
+          "arg_dtypes": [
+            "uint64"
+          ]
+        }
+      ]
+    },
+    "byte_perm": {
+      "common": {
+        "cpp_name": "__byte_perm",
+        "call": "__byte_perm",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          "",
+          ""
+        ],
+        "params": [
+          "unsigned int x",
+          "unsigned int y",
+          "unsigned int s"
+        ],
+        "arg_dtypes": [
+          "uint32",
+          "uint32",
+          "uint32"
+        ],
+        "return_type": "unsigned int",
+        "dst_dtype": "uint32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "saturatef": {
+      "common": {
+        "cpp_name": "__saturatef",
+        "call": "__saturatef",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "float x"
+        ],
+        "arg_dtypes": [
+          "float32"
+        ],
+        "return_type": "float",
+        "dst_dtype": "float32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "sad": {
+      "common": {
+        "cpp_name": "__sad",
+        "call": "__sad",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          "",
+          ""
+        ],
+        "params": [
+          "int x",
+          "int y",
+          "unsigned int z"
+        ],
+        "arg_dtypes": [
+          "int32",
+          "int32",
+          "uint32"
+        ],
+        "return_type": "unsigned int",
+        "dst_dtype": "uint32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "usad": {
+      "common": {
+        "cpp_name": "__usad",
+        "call": "__usad",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          "",
+          ""
+        ],
+        "params": [
+          "unsigned int x",
+          "unsigned int y",
+          "unsigned int z"
+        ],
+        "arg_dtypes": [
+          "uint32",
+          "uint32",
+          "uint32"
+        ],
+        "return_type": "unsigned int",
+        "dst_dtype": "uint32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "mul24": {
+      "common": {
+        "cpp_name": "__mul24",
+        "call": "__mul24",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "params": [
+          "int x",
+          "int y"
+        ],
+        "arg_dtypes": [
+          "int32",
+          "int32"
+        ],
+        "return_type": "int",
+        "dst_dtype": "int32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "umul24": {
+      "common": {
+        "cpp_name": "__umul24",
+        "call": "__umul24",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "params": [
+          "unsigned int x",
+          "unsigned int y"
+        ],
+        "arg_dtypes": [
+          "uint32",
+          "uint32"
+        ],
+        "return_type": "unsigned int",
+        "dst_dtype": "uint32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "fdividef": {
+      "common": {
+        "cpp_name": "__fdividef",
+        "call": "__fdividef",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "params": [
+          "float x",
+          "float y"
+        ],
+        "arg_dtypes": [
+          "float32",
+          "float32"
+        ],
+        "return_type": "float",
+        "dst_dtype": "float32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "hadd": {
+      "common": {
+        "cpp_name": "__hadd",
+        "call": "__hadd",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "params": [
+          "int x",
+          "int y"
+        ],
+        "arg_dtypes": [
+          "int32",
+          "int32"
+        ],
+        "return_type": "int",
+        "dst_dtype": "int32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "rhadd": {
+      "common": {
+        "cpp_name": "__rhadd",
+        "call": "__rhadd",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "params": [
+          "int x",
+          "int y"
+        ],
+        "arg_dtypes": [
+          "int32",
+          "int32"
+        ],
+        "return_type": "int",
+        "dst_dtype": "int32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "uhadd": {
+      "common": {
+        "cpp_name": "__uhadd",
+        "call": "__uhadd",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "params": [
+          "unsigned int x",
+          "unsigned int y"
+        ],
+        "arg_dtypes": [
+          "uint32",
+          "uint32"
+        ],
+        "return_type": "unsigned int",
+        "dst_dtype": "uint32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "urhadd": {
+      "common": {
+        "cpp_name": "__urhadd",
+        "call": "__urhadd",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "params": [
+          "unsigned int x",
+          "unsigned int y"
+        ],
+        "arg_dtypes": [
+          "uint32",
+          "uint32"
+        ],
+        "return_type": "unsigned int",
+        "dst_dtype": "uint32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "laneid": {
+      "common": {
+        "cpp_name": "laneid",
+        "call": "laneid",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [],
+        "params": [],
+        "arg_dtypes": [],
+        "return_type": "int32_t",
+        "dst_dtype": "int32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "lanemask_eq": {
+      "common": {
+        "cpp_name": "lanemask_eq",
+        "call": "lanemask_eq",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [],
+        "params": [],
+        "arg_dtypes": [],
+        "return_type": "int32_t",
+        "dst_dtype": "int32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "lanemask_le": {
+      "common": {
+        "cpp_name": "lanemask_le",
+        "call": "lanemask_le",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [],
+        "params": [],
+        "arg_dtypes": [],
+        "return_type": "int32_t",
+        "dst_dtype": "int32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "lanemask_lt": {
+      "common": {
+        "cpp_name": "lanemask_lt",
+        "call": "lanemask_lt",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [],
+        "params": [],
+        "arg_dtypes": [],
+        "return_type": "int32_t",
+        "dst_dtype": "int32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "lanemask_ge": {
+      "common": {
+        "cpp_name": "lanemask_ge",
+        "call": "lanemask_ge",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [],
+        "params": [],
+        "arg_dtypes": [],
+        "return_type": "int32_t",
+        "dst_dtype": "int32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "lanemask_gt": {
+      "common": {
+        "cpp_name": "lanemask_gt",
+        "call": "lanemask_gt",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [],
+        "params": [],
+        "arg_dtypes": [],
+        "return_type": "int32_t",
+        "dst_dtype": "int32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "dcci_entire": {
+      "common": {
+        "cpp_name": "asc_dcci_entire",
+        "call": "asc_dcci_entire",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "arg_dtypes": [
+          "unknown"
+        ],
+        "return_type": "void",
+        "dst_dtype": "",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "arch": "非 PURE_SIMT 模式下声明",
+          "params": [
+            "__gm__ void* dst"
+          ]
+        },
+        {
+          "arch": "PURE_SIMT 模式下声明",
+          "params": [
+            "void* dst"
+          ]
+        }
+      ]
+    },
+    "dcci_single": {
+      "common": {
+        "cpp_name": "asc_dcci_single",
+        "call": "asc_dcci_single",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "arg_dtypes": [
+          "unknown"
+        ],
+        "return_type": "void",
+        "dst_dtype": "",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "arch": "非 PURE_SIMT 模式下声明",
+          "params": [
+            "__gm__ void* dst"
+          ]
+        },
+        {
+          "arch": "PURE_SIMT 模式下声明",
+          "params": [
+            "void* dst"
+          ]
+        }
+      ]
+    },
+    "nop": {
+      "common": {
+        "cpp_name": "asc_nop",
+        "call": "asc_nop",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [],
+        "params": [],
+        "arg_dtypes": [],
+        "return_type": "void",
+        "dst_dtype": "",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    }
+  },
+  "entry_order": [
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "int_as_float",
+    "uint_as_float",
+    "float_as_int",
+    "float_as_uint",
+    "ldcg",
+    "ldcg",
+    "ldcg",
+    "ldcg",
+    "ldcg",
+    "ldcg",
+    "ldcg",
+    "ldcg",
+    "ldcg",
+    "ldcg",
+    "ldcg",
+    "ldcg",
+    "ldcg",
+    "ldcg",
+    "ldcg",
+    "ldcg",
+    "ldcg",
+    "ldcg",
+    "ldcg",
+    "ldcg",
+    "ldcg",
+    "ldcg",
+    "ldcg",
+    "ldcg",
+    "ldcg",
+    "ldcg",
+    "ldcg",
+    "ldcg",
+    "ldcg",
+    "ldcg",
+    "ldcg",
+    "ldcg",
+    "ldcg",
+    "ldca",
+    "ldca",
+    "ldca",
+    "ldca",
+    "ldca",
+    "ldca",
+    "ldca",
+    "ldca",
+    "ldca",
+    "ldca",
+    "ldca",
+    "ldca",
+    "ldca",
+    "ldca",
+    "ldca",
+    "ldca",
+    "ldca",
+    "ldca",
+    "ldca",
+    "ldca",
+    "ldca",
+    "ldca",
+    "ldca",
+    "ldca",
+    "ldca",
+    "ldca",
+    "ldca",
+    "ldca",
+    "ldca",
+    "ldca",
+    "ldca",
+    "ldca",
+    "ldca",
+    "stcg",
+    "stcg",
+    "stcg",
+    "stcg",
+    "stcg",
+    "stcg",
+    "stcg",
+    "stcg",
+    "stcg",
+    "stcg",
+    "stcg",
+    "stcg",
+    "stcg",
+    "stcg",
+    "stcg",
+    "stcg",
+    "stcg",
+    "stcg",
+    "stcg",
+    "stcg",
+    "stcg",
+    "stcg",
+    "stcg",
+    "stcg",
+    "stcg",
+    "stcg",
+    "stcg",
+    "stcg",
+    "stcg",
+    "stcg",
+    "stcg",
+    "stcg",
+    "stcg",
+    "stwt",
+    "stwt",
+    "stwt",
+    "stwt",
+    "stwt",
+    "stwt",
+    "stwt",
+    "stwt",
+    "stwt",
+    "stwt",
+    "stwt",
+    "stwt",
+    "stwt",
+    "stwt",
+    "stwt",
+    "stwt",
+    "stwt",
+    "stwt",
+    "stwt",
+    "stwt",
+    "stwt",
+    "stwt",
+    "stwt",
+    "stwt",
+    "stwt",
+    "stwt",
+    "stwt",
+    "stwt",
+    "stwt",
+    "stwt",
+    "stwt",
+    "stwt",
+    "stwt",
+    "ldcg",
+    "ldcg",
+    "ldcg",
+    "ldcg",
+    "ldcg",
+    "ldcg",
+    "ldcg",
+    "ldcg",
+    "ldcg",
+    "ldcg",
+    "ldcg",
+    "ldcg",
+    "ldcg",
+    "ldcg",
+    "ldcg",
+    "ldcg",
+    "ldcg",
+    "ldcg",
+    "ldcg",
+    "ldcg",
+    "ldcg",
+    "ldcg",
+    "ldcg",
+    "ldcg",
+    "ldcg",
+    "ldcg",
+    "ldcg",
+    "ldcg",
+    "ldcg",
+    "ldcg",
+    "ldcg",
+    "ldcg",
+    "ldcg",
+    "ldca",
+    "ldca",
+    "ldca",
+    "ldca",
+    "ldca",
+    "ldca",
+    "ldca",
+    "ldca",
+    "ldca",
+    "ldca",
+    "ldca",
+    "ldca",
+    "ldca",
+    "ldca",
+    "ldca",
+    "ldca",
+    "ldca",
+    "ldca",
+    "ldca",
+    "ldca",
+    "ldca",
+    "ldca",
+    "ldca",
+    "ldca",
+    "ldca",
+    "ldca",
+    "ldca",
+    "ldca",
+    "ldca",
+    "ldca",
+    "ldca",
+    "ldca",
+    "ldca",
+    "stcg",
+    "stcg",
+    "stcg",
+    "stcg",
+    "stcg",
+    "stcg",
+    "stcg",
+    "stcg",
+    "stcg",
+    "stcg",
+    "stcg",
+    "stcg",
+    "stcg",
+    "stcg",
+    "stcg",
+    "stcg",
+    "stcg",
+    "stcg",
+    "stcg",
+    "stcg",
+    "stcg",
+    "stcg",
+    "stcg",
+    "stcg",
+    "stcg",
+    "stcg",
+    "stcg",
+    "stcg",
+    "stcg",
+    "stcg",
+    "stcg",
+    "stcg",
+    "stcg",
+    "stwt",
+    "stwt",
+    "stwt",
+    "stwt",
+    "stwt",
+    "stwt",
+    "stwt",
+    "stwt",
+    "stwt",
+    "stwt",
+    "stwt",
+    "stwt",
+    "stwt",
+    "stwt",
+    "stwt",
+    "stwt",
+    "stwt",
+    "stwt",
+    "stwt",
+    "stwt",
+    "stwt",
+    "stwt",
+    "stwt",
+    "stwt",
+    "stwt",
+    "stwt",
+    "stwt",
+    "stwt",
+    "stwt",
+    "stwt",
+    "stwt",
+    "stwt",
+    "stwt",
+    "isGlobal",
+    "isUbuf",
+    "isLocal",
+    "cvta_generic_to_global",
+    "cvta_generic_to_ubuf",
+    "cvta_generic_to_local",
+    "cvta_global_to_generic",
+    "cvta_ubuf_to_generic",
+    "cvta_local_to_generic",
+    "mulhi",
+    "umulhi",
+    "mul64hi",
+    "umul64hi",
+    "mul_i32toi64",
+    "mul_i32toi64",
+    "brev",
+    "brev",
+    "brev",
+    "clz",
+    "clz",
+    "clz",
+    "ffs",
+    "ffs",
+    "ffs",
+    "popc",
+    "popc",
+    "popc",
+    "byte_perm",
+    "saturatef",
+    "sad",
+    "usad",
+    "mul24",
+    "umul24",
+    "fdividef",
+    "hadd",
+    "rhadd",
+    "uhadd",
+    "urhadd",
+    "laneid",
+    "lanemask_eq",
+    "lanemask_le",
+    "lanemask_lt",
+    "lanemask_ge",
+    "lanemask_gt",
+    "dcci_entire",
+    "dcci_entire",
+    "dcci_single",
+    "dcci_single",
+    "nop"
+  ]
+}

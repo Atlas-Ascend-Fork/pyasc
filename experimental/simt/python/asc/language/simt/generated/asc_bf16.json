@@ -1,0 +1,5398 @@
+{
+  "schema_version": 1,
+  "module": "asc_bf16",
+  "header": "asc_bf16.h",
+  "apis": {
+    "hisnan": {
+      "common": {
+        "cpp_name": "__hisnan",
+        "call": "__hisnan",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "bfloat16_t x"
+        ],
+        "arg_dtypes": [
+          "bfloat16"
+        ],
+        "return_type": "bool",
+        "dst_dtype": "bool",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "hisinf": {
+      "common": {
+        "cpp_name": "__hisinf",
+        "call": "__hisinf",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "bfloat16_t x"
+        ],
+        "arg_dtypes": [
+          "bfloat16"
+        ],
+        "return_type": "bool",
+        "dst_dtype": "bool",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "habs": {
+      "common": {
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "rounding": "",
+        "saturate": false
+      },
+      "candidates": [
+        {
+          "cpp_name": "__habs",
+          "call": "__habs",
+          "arch": "",
+          "params": [
+            "bfloat16_t x"
+          ],
+          "arg_dtypes": [
+            "bfloat16"
+          ],
+          "return_type": "bfloat16_t",
+          "dst_dtype": "bfloat16",
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__habsx2",
+          "call": "__habsx2",
+          "arch": "架构条件：__NPU_ARCH__ == 3510 || 5102",
+          "params": [
+            "const bfloat16x2_t x"
+          ],
+          "arg_dtypes": [
+            "bfloat16x2"
+          ],
+          "return_type": "bfloat16x2_t",
+          "dst_dtype": "bfloat16x2",
+          "vector_width": 2
+        }
+      ]
+    },
+    "hfma": {
+      "common": {
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          "",
+          ""
+        ],
+        "rounding": "",
+        "saturate": false
+      },
+      "candidates": [
+        {
+          "cpp_name": "__hfma",
+          "call": "__hfma",
+          "arch": "",
+          "params": [
+            "bfloat16_t x",
+            "bfloat16_t y",
+            "bfloat16_t z"
+          ],
+          "arg_dtypes": [
+            "bfloat16",
+            "bfloat16",
+            "bfloat16"
+          ],
+          "return_type": "bfloat16_t",
+          "dst_dtype": "bfloat16",
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__hfmax2",
+          "call": "__hfmax2",
+          "arch": "架构条件：__NPU_ARCH__ == 3510 || 5102",
+          "params": [
+            "const bfloat16x2_t x",
+            "const bfloat16x2_t y",
+            "const bfloat16x2_t z"
+          ],
+          "arg_dtypes": [
+            "bfloat16x2",
+            "bfloat16x2",
+            "bfloat16x2"
+          ],
+          "return_type": "bfloat16x2_t",
+          "dst_dtype": "bfloat16x2",
+          "vector_width": 2
+        }
+      ]
+    },
+    "hmax": {
+      "common": {
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "rounding": "",
+        "saturate": false
+      },
+      "candidates": [
+        {
+          "cpp_name": "__hmax",
+          "call": "__hmax",
+          "arch": "",
+          "params": [
+            "bfloat16_t x",
+            "bfloat16_t y"
+          ],
+          "arg_dtypes": [
+            "bfloat16",
+            "bfloat16"
+          ],
+          "return_type": "bfloat16_t",
+          "dst_dtype": "bfloat16",
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__hmaxx2",
+          "call": "__hmaxx2",
+          "arch": "架构条件：__NPU_ARCH__ == 3510 || 5102",
+          "params": [
+            "const bfloat16x2_t x",
+            "const bfloat16x2_t y"
+          ],
+          "arg_dtypes": [
+            "bfloat16x2",
+            "bfloat16x2"
+          ],
+          "return_type": "bfloat16x2_t",
+          "dst_dtype": "bfloat16x2",
+          "vector_width": 2
+        }
+      ]
+    },
+    "hmin": {
+      "common": {
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "rounding": "",
+        "saturate": false
+      },
+      "candidates": [
+        {
+          "cpp_name": "__hmin",
+          "call": "__hmin",
+          "arch": "",
+          "params": [
+            "bfloat16_t x",
+            "bfloat16_t y"
+          ],
+          "arg_dtypes": [
+            "bfloat16",
+            "bfloat16"
+          ],
+          "return_type": "bfloat16_t",
+          "dst_dtype": "bfloat16",
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__hminx2",
+          "call": "__hminx2",
+          "arch": "架构条件：__NPU_ARCH__ == 3510 || 5102",
+          "params": [
+            "const bfloat16x2_t x",
+            "const bfloat16x2_t y"
+          ],
+          "arg_dtypes": [
+            "bfloat16x2",
+            "bfloat16x2"
+          ],
+          "return_type": "bfloat16x2_t",
+          "dst_dtype": "bfloat16x2",
+          "vector_width": 2
+        }
+      ]
+    },
+    "cos": {
+      "common": {
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "rounding": "",
+        "saturate": false
+      },
+      "candidates": [
+        {
+          "cpp_name": "hcos",
+          "call": "hcos",
+          "params": [
+            "bfloat16_t x"
+          ],
+          "arg_dtypes": [
+            "bfloat16"
+          ],
+          "return_type": "bfloat16_t",
+          "dst_dtype": "bfloat16",
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "h2cos",
+          "call": "h2cos",
+          "params": [
+            "bfloat16x2_t x"
+          ],
+          "arg_dtypes": [
+            "bfloat16x2"
+          ],
+          "return_type": "bfloat16x2_t",
+          "dst_dtype": "bfloat16x2",
+          "vector_width": 2
+        }
+      ]
+    },
+    "sin": {
+      "common": {
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "rounding": "",
+        "saturate": false
+      },
+      "candidates": [
+        {
+          "cpp_name": "hsin",
+          "call": "hsin",
+          "params": [
+            "bfloat16_t x"
+          ],
+          "arg_dtypes": [
+            "bfloat16"
+          ],
+          "return_type": "bfloat16_t",
+          "dst_dtype": "bfloat16",
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "h2sin",
+          "call": "h2sin",
+          "params": [
+            "bfloat16x2_t x"
+          ],
+          "arg_dtypes": [
+            "bfloat16x2"
+          ],
+          "return_type": "bfloat16x2_t",
+          "dst_dtype": "bfloat16x2",
+          "vector_width": 2
+        }
+      ]
+    },
+    "tanh": {
+      "common": {
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "rounding": "",
+        "saturate": false
+      },
+      "candidates": [
+        {
+          "cpp_name": "htanh",
+          "call": "htanh",
+          "params": [
+            "bfloat16_t x"
+          ],
+          "arg_dtypes": [
+            "bfloat16"
+          ],
+          "return_type": "bfloat16_t",
+          "dst_dtype": "bfloat16",
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "h2tanh",
+          "call": "h2tanh",
+          "params": [
+            "bfloat16x2_t x"
+          ],
+          "arg_dtypes": [
+            "bfloat16x2"
+          ],
+          "return_type": "bfloat16x2_t",
+          "dst_dtype": "bfloat16x2",
+          "vector_width": 2
+        }
+      ]
+    },
+    "exp": {
+      "common": {
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "rounding": "",
+        "saturate": false
+      },
+      "candidates": [
+        {
+          "cpp_name": "hexp",
+          "call": "hexp",
+          "params": [
+            "bfloat16_t x"
+          ],
+          "arg_dtypes": [
+            "bfloat16"
+          ],
+          "return_type": "bfloat16_t",
+          "dst_dtype": "bfloat16",
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "h2exp",
+          "call": "h2exp",
+          "params": [
+            "bfloat16x2_t x"
+          ],
+          "arg_dtypes": [
+            "bfloat16x2"
+          ],
+          "return_type": "bfloat16x2_t",
+          "dst_dtype": "bfloat16x2",
+          "vector_width": 2
+        }
+      ]
+    },
+    "exp2": {
+      "common": {
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "rounding": "",
+        "saturate": false
+      },
+      "candidates": [
+        {
+          "cpp_name": "hexp2",
+          "call": "hexp2",
+          "params": [
+            "bfloat16_t x"
+          ],
+          "arg_dtypes": [
+            "bfloat16"
+          ],
+          "return_type": "bfloat16_t",
+          "dst_dtype": "bfloat16",
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "h2exp2",
+          "call": "h2exp2",
+          "params": [
+            "bfloat16x2_t x"
+          ],
+          "arg_dtypes": [
+            "bfloat16x2"
+          ],
+          "return_type": "bfloat16x2_t",
+          "dst_dtype": "bfloat16x2",
+          "vector_width": 2
+        }
+      ]
+    },
+    "exp10": {
+      "common": {
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "rounding": "",
+        "saturate": false
+      },
+      "candidates": [
+        {
+          "cpp_name": "hexp10",
+          "call": "hexp10",
+          "params": [
+            "bfloat16_t x"
+          ],
+          "arg_dtypes": [
+            "bfloat16"
+          ],
+          "return_type": "bfloat16_t",
+          "dst_dtype": "bfloat16",
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "h2exp10",
+          "call": "h2exp10",
+          "params": [
+            "bfloat16x2_t x"
+          ],
+          "arg_dtypes": [
+            "bfloat16x2"
+          ],
+          "return_type": "bfloat16x2_t",
+          "dst_dtype": "bfloat16x2",
+          "vector_width": 2
+        }
+      ]
+    },
+    "log": {
+      "common": {
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "rounding": "",
+        "saturate": false
+      },
+      "candidates": [
+        {
+          "cpp_name": "hlog",
+          "call": "hlog",
+          "params": [
+            "bfloat16_t x"
+          ],
+          "arg_dtypes": [
+            "bfloat16"
+          ],
+          "return_type": "bfloat16_t",
+          "dst_dtype": "bfloat16",
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "h2log",
+          "call": "h2log",
+          "params": [
+            "bfloat16x2_t x"
+          ],
+          "arg_dtypes": [
+            "bfloat16x2"
+          ],
+          "return_type": "bfloat16x2_t",
+          "dst_dtype": "bfloat16x2",
+          "vector_width": 2
+        }
+      ]
+    },
+    "log2": {
+      "common": {
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "rounding": "",
+        "saturate": false
+      },
+      "candidates": [
+        {
+          "cpp_name": "hlog2",
+          "call": "hlog2",
+          "params": [
+            "bfloat16_t x"
+          ],
+          "arg_dtypes": [
+            "bfloat16"
+          ],
+          "return_type": "bfloat16_t",
+          "dst_dtype": "bfloat16",
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "h2log2",
+          "call": "h2log2",
+          "params": [
+            "bfloat16x2_t x"
+          ],
+          "arg_dtypes": [
+            "bfloat16x2"
+          ],
+          "return_type": "bfloat16x2_t",
+          "dst_dtype": "bfloat16x2",
+          "vector_width": 2
+        }
+      ]
+    },
+    "log10": {
+      "common": {
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "rounding": "",
+        "saturate": false
+      },
+      "candidates": [
+        {
+          "cpp_name": "hlog10",
+          "call": "hlog10",
+          "params": [
+            "bfloat16_t x"
+          ],
+          "arg_dtypes": [
+            "bfloat16"
+          ],
+          "return_type": "bfloat16_t",
+          "dst_dtype": "bfloat16",
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "h2log10",
+          "call": "h2log10",
+          "params": [
+            "bfloat16x2_t x"
+          ],
+          "arg_dtypes": [
+            "bfloat16x2"
+          ],
+          "return_type": "bfloat16x2_t",
+          "dst_dtype": "bfloat16x2",
+          "vector_width": 2
+        }
+      ]
+    },
+    "sqrt": {
+      "common": {
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "rounding": "",
+        "saturate": false
+      },
+      "candidates": [
+        {
+          "cpp_name": "hsqrt",
+          "call": "hsqrt",
+          "params": [
+            "bfloat16_t x"
+          ],
+          "arg_dtypes": [
+            "bfloat16"
+          ],
+          "return_type": "bfloat16_t",
+          "dst_dtype": "bfloat16",
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "h2sqrt",
+          "call": "h2sqrt",
+          "params": [
+            "bfloat16x2_t x"
+          ],
+          "arg_dtypes": [
+            "bfloat16x2"
+          ],
+          "return_type": "bfloat16x2_t",
+          "dst_dtype": "bfloat16x2",
+          "vector_width": 2
+        }
+      ]
+    },
+    "rsqrt": {
+      "common": {
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "rounding": "",
+        "saturate": false
+      },
+      "candidates": [
+        {
+          "cpp_name": "hrsqrt",
+          "call": "hrsqrt",
+          "params": [
+            "bfloat16_t x"
+          ],
+          "arg_dtypes": [
+            "bfloat16"
+          ],
+          "return_type": "bfloat16_t",
+          "dst_dtype": "bfloat16",
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "h2rsqrt",
+          "call": "h2rsqrt",
+          "params": [
+            "bfloat16x2_t x"
+          ],
+          "arg_dtypes": [
+            "bfloat16x2"
+          ],
+          "return_type": "bfloat16x2_t",
+          "dst_dtype": "bfloat16x2",
+          "vector_width": 2
+        }
+      ]
+    },
+    "rcp": {
+      "common": {
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "rounding": "",
+        "saturate": false
+      },
+      "candidates": [
+        {
+          "cpp_name": "hrcp",
+          "call": "hrcp",
+          "params": [
+            "bfloat16_t x"
+          ],
+          "arg_dtypes": [
+            "bfloat16"
+          ],
+          "return_type": "bfloat16_t",
+          "dst_dtype": "bfloat16",
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "h2rcp",
+          "call": "h2rcp",
+          "params": [
+            "bfloat16x2_t x"
+          ],
+          "arg_dtypes": [
+            "bfloat16x2"
+          ],
+          "return_type": "bfloat16x2_t",
+          "dst_dtype": "bfloat16x2",
+          "vector_width": 2
+        }
+      ]
+    },
+    "floor": {
+      "common": {
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "rounding": "",
+        "saturate": false
+      },
+      "candidates": [
+        {
+          "cpp_name": "hfloor",
+          "call": "hfloor",
+          "params": [
+            "bfloat16_t x"
+          ],
+          "arg_dtypes": [
+            "bfloat16"
+          ],
+          "return_type": "bfloat16_t",
+          "dst_dtype": "bfloat16",
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "h2floor",
+          "call": "h2floor",
+          "params": [
+            "bfloat16x2_t x"
+          ],
+          "arg_dtypes": [
+            "bfloat16x2"
+          ],
+          "return_type": "bfloat16x2_t",
+          "dst_dtype": "bfloat16x2",
+          "vector_width": 2
+        }
+      ]
+    },
+    "rint": {
+      "common": {
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "rounding": "",
+        "saturate": false
+      },
+      "candidates": [
+        {
+          "cpp_name": "hrint",
+          "call": "hrint",
+          "params": [
+            "bfloat16_t x"
+          ],
+          "arg_dtypes": [
+            "bfloat16"
+          ],
+          "return_type": "bfloat16_t",
+          "dst_dtype": "bfloat16",
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "h2rint",
+          "call": "h2rint",
+          "params": [
+            "bfloat16x2_t x"
+          ],
+          "arg_dtypes": [
+            "bfloat16x2"
+          ],
+          "return_type": "bfloat16x2_t",
+          "dst_dtype": "bfloat16x2",
+          "vector_width": 2
+        }
+      ]
+    },
+    "ceil": {
+      "common": {
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "rounding": "",
+        "saturate": false
+      },
+      "candidates": [
+        {
+          "cpp_name": "hceil",
+          "call": "hceil",
+          "params": [
+            "bfloat16_t x"
+          ],
+          "arg_dtypes": [
+            "bfloat16"
+          ],
+          "return_type": "bfloat16_t",
+          "dst_dtype": "bfloat16",
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "h2ceil",
+          "call": "h2ceil",
+          "params": [
+            "bfloat16x2_t x"
+          ],
+          "arg_dtypes": [
+            "bfloat16x2"
+          ],
+          "return_type": "bfloat16x2_t",
+          "dst_dtype": "bfloat16x2",
+          "vector_width": 2
+        }
+      ]
+    },
+    "trunc": {
+      "common": {
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "rounding": "",
+        "saturate": false
+      },
+      "candidates": [
+        {
+          "cpp_name": "htrunc",
+          "call": "htrunc",
+          "params": [
+            "bfloat16_t x"
+          ],
+          "arg_dtypes": [
+            "bfloat16"
+          ],
+          "return_type": "bfloat16_t",
+          "dst_dtype": "bfloat16",
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "h2trunc",
+          "call": "h2trunc",
+          "params": [
+            "bfloat16x2_t x"
+          ],
+          "arg_dtypes": [
+            "bfloat16x2"
+          ],
+          "return_type": "bfloat16x2_t",
+          "dst_dtype": "bfloat16x2",
+          "vector_width": 2
+        }
+      ]
+    },
+    "cast": {
+      "common": {
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ]
+      },
+      "candidates": [
+        {
+          "cpp_name": "__float2bfloat16",
+          "call": "__float2bfloat16",
+          "params": [
+            "const float x"
+          ],
+          "arg_dtypes": [
+            "float32"
+          ],
+          "return_type": "bfloat16_t",
+          "dst_dtype": "bfloat16",
+          "rounding": "",
+          "saturate": false,
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__float2bfloat16_rn",
+          "call": "__float2bfloat16_rn",
+          "params": [
+            "const float x"
+          ],
+          "arg_dtypes": [
+            "float32"
+          ],
+          "return_type": "bfloat16_t",
+          "dst_dtype": "bfloat16",
+          "rounding": "rn",
+          "saturate": false,
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__float2bfloat16_rn_sat",
+          "call": "__float2bfloat16_rn_sat",
+          "params": [
+            "const float x"
+          ],
+          "arg_dtypes": [
+            "float32"
+          ],
+          "return_type": "bfloat16_t",
+          "dst_dtype": "bfloat16",
+          "rounding": "rn",
+          "saturate": true,
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__float2bfloat16_rz",
+          "call": "__float2bfloat16_rz",
+          "params": [
+            "const float x"
+          ],
+          "arg_dtypes": [
+            "float32"
+          ],
+          "return_type": "bfloat16_t",
+          "dst_dtype": "bfloat16",
+          "rounding": "rz",
+          "saturate": false,
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__float2bfloat16_rz_sat",
+          "call": "__float2bfloat16_rz_sat",
+          "params": [
+            "const float x"
+          ],
+          "arg_dtypes": [
+            "float32"
+          ],
+          "return_type": "bfloat16_t",
+          "dst_dtype": "bfloat16",
+          "rounding": "rz",
+          "saturate": true,
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__float2bfloat16_rd",
+          "call": "__float2bfloat16_rd",
+          "params": [
+            "const float x"
+          ],
+          "arg_dtypes": [
+            "float32"
+          ],
+          "return_type": "bfloat16_t",
+          "dst_dtype": "bfloat16",
+          "rounding": "rd",
+          "saturate": false,
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__float2bfloat16_rd_sat",
+          "call": "__float2bfloat16_rd_sat",
+          "params": [
+            "const float x"
+          ],
+          "arg_dtypes": [
+            "float32"
+          ],
+          "return_type": "bfloat16_t",
+          "dst_dtype": "bfloat16",
+          "rounding": "rd",
+          "saturate": true,
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__float2bfloat16_ru",
+          "call": "__float2bfloat16_ru",
+          "params": [
+            "const float x"
+          ],
+          "arg_dtypes": [
+            "float32"
+          ],
+          "return_type": "bfloat16_t",
+          "dst_dtype": "bfloat16",
+          "rounding": "ru",
+          "saturate": false,
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__float2bfloat16_ru_sat",
+          "call": "__float2bfloat16_ru_sat",
+          "params": [
+            "const float x"
+          ],
+          "arg_dtypes": [
+            "float32"
+          ],
+          "return_type": "bfloat16_t",
+          "dst_dtype": "bfloat16",
+          "rounding": "ru",
+          "saturate": true,
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__float2bfloat16_rna",
+          "call": "__float2bfloat16_rna",
+          "params": [
+            "const float x"
+          ],
+          "arg_dtypes": [
+            "float32"
+          ],
+          "return_type": "bfloat16_t",
+          "dst_dtype": "bfloat16",
+          "rounding": "rna",
+          "saturate": false,
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__float2bfloat16_rna_sat",
+          "call": "__float2bfloat16_rna_sat",
+          "params": [
+            "const float x"
+          ],
+          "arg_dtypes": [
+            "float32"
+          ],
+          "return_type": "bfloat16_t",
+          "dst_dtype": "bfloat16",
+          "rounding": "rna",
+          "saturate": true,
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__float22bfloat162_rn_sat",
+          "call": "__float22bfloat162_rn_sat",
+          "params": [
+            "const float2 x"
+          ],
+          "arg_dtypes": [
+            "float2"
+          ],
+          "return_type": "bfloat16x2_t",
+          "dst_dtype": "bfloat16x2",
+          "rounding": "rn",
+          "saturate": true,
+          "vector_width": 2
+        },
+        {
+          "cpp_name": "__float22bfloat162_rz",
+          "call": "__float22bfloat162_rz",
+          "params": [
+            "const float2 x"
+          ],
+          "arg_dtypes": [
+            "float2"
+          ],
+          "return_type": "bfloat16x2_t",
+          "dst_dtype": "bfloat16x2",
+          "rounding": "rz",
+          "saturate": false,
+          "vector_width": 2
+        },
+        {
+          "cpp_name": "__float22bfloat162_rz_sat",
+          "call": "__float22bfloat162_rz_sat",
+          "params": [
+            "const float2 x"
+          ],
+          "arg_dtypes": [
+            "float2"
+          ],
+          "return_type": "bfloat16x2_t",
+          "dst_dtype": "bfloat16x2",
+          "rounding": "rz",
+          "saturate": true,
+          "vector_width": 2
+        },
+        {
+          "cpp_name": "__float22bfloat162_rd",
+          "call": "__float22bfloat162_rd",
+          "params": [
+            "const float2 x"
+          ],
+          "arg_dtypes": [
+            "float2"
+          ],
+          "return_type": "bfloat16x2_t",
+          "dst_dtype": "bfloat16x2",
+          "rounding": "rd",
+          "saturate": false,
+          "vector_width": 2
+        },
+        {
+          "cpp_name": "__float22bfloat162_rd_sat",
+          "call": "__float22bfloat162_rd_sat",
+          "params": [
+            "const float2 x"
+          ],
+          "arg_dtypes": [
+            "float2"
+          ],
+          "return_type": "bfloat16x2_t",
+          "dst_dtype": "bfloat16x2",
+          "rounding": "rd",
+          "saturate": true,
+          "vector_width": 2
+        },
+        {
+          "cpp_name": "__float22bfloat162_ru",
+          "call": "__float22bfloat162_ru",
+          "params": [
+            "const float2 x"
+          ],
+          "arg_dtypes": [
+            "float2"
+          ],
+          "return_type": "bfloat16x2_t",
+          "dst_dtype": "bfloat16x2",
+          "rounding": "ru",
+          "saturate": false,
+          "vector_width": 2
+        },
+        {
+          "cpp_name": "__float22bfloat162_ru_sat",
+          "call": "__float22bfloat162_ru_sat",
+          "params": [
+            "const float2 x"
+          ],
+          "arg_dtypes": [
+            "float2"
+          ],
+          "return_type": "bfloat16x2_t",
+          "dst_dtype": "bfloat16x2",
+          "rounding": "ru",
+          "saturate": true,
+          "vector_width": 2
+        },
+        {
+          "cpp_name": "__float22bfloat162_rna",
+          "call": "__float22bfloat162_rna",
+          "params": [
+            "const float2 x"
+          ],
+          "arg_dtypes": [
+            "float2"
+          ],
+          "return_type": "bfloat16x2_t",
+          "dst_dtype": "bfloat16x2",
+          "rounding": "rna",
+          "saturate": false,
+          "vector_width": 2
+        },
+        {
+          "cpp_name": "__float22bfloat162_rna_sat",
+          "call": "__float22bfloat162_rna_sat",
+          "params": [
+            "const float2 x"
+          ],
+          "arg_dtypes": [
+            "float2"
+          ],
+          "return_type": "bfloat16x2_t",
+          "dst_dtype": "bfloat16x2",
+          "rounding": "rna",
+          "saturate": true,
+          "vector_width": 2
+        },
+        {
+          "cpp_name": "__half2bfloat16_rn",
+          "call": "__half2bfloat16_rn",
+          "params": [
+            "const half x"
+          ],
+          "arg_dtypes": [
+            "float16"
+          ],
+          "return_type": "bfloat16_t",
+          "dst_dtype": "bfloat16",
+          "rounding": "rn",
+          "saturate": false,
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__half2bfloat16_rz",
+          "call": "__half2bfloat16_rz",
+          "params": [
+            "const half x"
+          ],
+          "arg_dtypes": [
+            "float16"
+          ],
+          "return_type": "bfloat16_t",
+          "dst_dtype": "bfloat16",
+          "rounding": "rz",
+          "saturate": false,
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__half2bfloat16_rd",
+          "call": "__half2bfloat16_rd",
+          "params": [
+            "const half x"
+          ],
+          "arg_dtypes": [
+            "float16"
+          ],
+          "return_type": "bfloat16_t",
+          "dst_dtype": "bfloat16",
+          "rounding": "rd",
+          "saturate": false,
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__half2bfloat16_ru",
+          "call": "__half2bfloat16_ru",
+          "params": [
+            "const half x"
+          ],
+          "arg_dtypes": [
+            "float16"
+          ],
+          "return_type": "bfloat16_t",
+          "dst_dtype": "bfloat16",
+          "rounding": "ru",
+          "saturate": false,
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__half2bfloat16_rna",
+          "call": "__half2bfloat16_rna",
+          "params": [
+            "const half x"
+          ],
+          "arg_dtypes": [
+            "float16"
+          ],
+          "return_type": "bfloat16_t",
+          "dst_dtype": "bfloat16",
+          "rounding": "rna",
+          "saturate": false,
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__bfloat162half_rn",
+          "call": "__bfloat162half_rn",
+          "params": [
+            "const bfloat16_t x"
+          ],
+          "arg_dtypes": [
+            "bfloat16"
+          ],
+          "return_type": "half",
+          "dst_dtype": "float16",
+          "rounding": "rn",
+          "saturate": false,
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__bfloat162half_rn_sat",
+          "call": "__bfloat162half_rn_sat",
+          "params": [
+            "const bfloat16_t x"
+          ],
+          "arg_dtypes": [
+            "bfloat16"
+          ],
+          "return_type": "half",
+          "dst_dtype": "float16",
+          "rounding": "rn",
+          "saturate": true,
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__bfloat162half_rz",
+          "call": "__bfloat162half_rz",
+          "params": [
+            "const bfloat16_t x"
+          ],
+          "arg_dtypes": [
+            "bfloat16"
+          ],
+          "return_type": "half",
+          "dst_dtype": "float16",
+          "rounding": "rz",
+          "saturate": false,
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__bfloat162half_rz_sat",
+          "call": "__bfloat162half_rz_sat",
+          "params": [
+            "const bfloat16_t x"
+          ],
+          "arg_dtypes": [
+            "bfloat16"
+          ],
+          "return_type": "half",
+          "dst_dtype": "float16",
+          "rounding": "rz",
+          "saturate": true,
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__bfloat162half_rd",
+          "call": "__bfloat162half_rd",
+          "params": [
+            "const bfloat16_t x"
+          ],
+          "arg_dtypes": [
+            "bfloat16"
+          ],
+          "return_type": "half",
+          "dst_dtype": "float16",
+          "rounding": "rd",
+          "saturate": false,
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__bfloat162half_rd_sat",
+          "call": "__bfloat162half_rd_sat",
+          "params": [
+            "const bfloat16_t x"
+          ],
+          "arg_dtypes": [
+            "bfloat16"
+          ],
+          "return_type": "half",
+          "dst_dtype": "float16",
+          "rounding": "rd",
+          "saturate": true,
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__bfloat162half_ru",
+          "call": "__bfloat162half_ru",
+          "params": [
+            "const bfloat16_t x"
+          ],
+          "arg_dtypes": [
+            "bfloat16"
+          ],
+          "return_type": "half",
+          "dst_dtype": "float16",
+          "rounding": "ru",
+          "saturate": false,
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__bfloat162half_ru_sat",
+          "call": "__bfloat162half_ru_sat",
+          "params": [
+            "const bfloat16_t x"
+          ],
+          "arg_dtypes": [
+            "bfloat16"
+          ],
+          "return_type": "half",
+          "dst_dtype": "float16",
+          "rounding": "ru",
+          "saturate": true,
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__bfloat162half_rna",
+          "call": "__bfloat162half_rna",
+          "params": [
+            "const bfloat16_t x"
+          ],
+          "arg_dtypes": [
+            "bfloat16"
+          ],
+          "return_type": "half",
+          "dst_dtype": "float16",
+          "rounding": "rna",
+          "saturate": false,
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__bfloat162half_rna_sat",
+          "call": "__bfloat162half_rna_sat",
+          "params": [
+            "const bfloat16_t x"
+          ],
+          "arg_dtypes": [
+            "bfloat16"
+          ],
+          "return_type": "half",
+          "dst_dtype": "float16",
+          "rounding": "rna",
+          "saturate": true,
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__bfloat162float",
+          "call": "__bfloat162float",
+          "params": [
+            "const bfloat16_t x"
+          ],
+          "arg_dtypes": [
+            "bfloat16"
+          ],
+          "return_type": "float",
+          "dst_dtype": "float32",
+          "rounding": "",
+          "saturate": false,
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__bfloat162bfloat16_rn",
+          "call": "__bfloat162bfloat16_rn",
+          "params": [
+            "const bfloat16_t x"
+          ],
+          "arg_dtypes": [
+            "bfloat16"
+          ],
+          "return_type": "bfloat16_t",
+          "dst_dtype": "bfloat16",
+          "rounding": "rn",
+          "saturate": false,
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__bfloat162bfloat16_rz",
+          "call": "__bfloat162bfloat16_rz",
+          "params": [
+            "const bfloat16_t x"
+          ],
+          "arg_dtypes": [
+            "bfloat16"
+          ],
+          "return_type": "bfloat16_t",
+          "dst_dtype": "bfloat16",
+          "rounding": "rz",
+          "saturate": false,
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__bfloat162bfloat16_rd",
+          "call": "__bfloat162bfloat16_rd",
+          "params": [
+            "const bfloat16_t x"
+          ],
+          "arg_dtypes": [
+            "bfloat16"
+          ],
+          "return_type": "bfloat16_t",
+          "dst_dtype": "bfloat16",
+          "rounding": "rd",
+          "saturate": false,
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__bfloat162bfloat16_ru",
+          "call": "__bfloat162bfloat16_ru",
+          "params": [
+            "const bfloat16_t x"
+          ],
+          "arg_dtypes": [
+            "bfloat16"
+          ],
+          "return_type": "bfloat16_t",
+          "dst_dtype": "bfloat16",
+          "rounding": "ru",
+          "saturate": false,
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__bfloat162bfloat16_rna",
+          "call": "__bfloat162bfloat16_rna",
+          "params": [
+            "const bfloat16_t x"
+          ],
+          "arg_dtypes": [
+            "bfloat16"
+          ],
+          "return_type": "bfloat16_t",
+          "dst_dtype": "bfloat16",
+          "rounding": "rna",
+          "saturate": false,
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__bfloat162uint_rn",
+          "call": "__bfloat162uint_rn",
+          "params": [
+            "const bfloat16_t x"
+          ],
+          "arg_dtypes": [
+            "bfloat16"
+          ],
+          "return_type": "unsigned int",
+          "dst_dtype": "uint32",
+          "rounding": "rn",
+          "saturate": false,
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__bfloat162uint_rz",
+          "call": "__bfloat162uint_rz",
+          "params": [
+            "const bfloat16_t x"
+          ],
+          "arg_dtypes": [
+            "bfloat16"
+          ],
+          "return_type": "unsigned int",
+          "dst_dtype": "uint32",
+          "rounding": "rz",
+          "saturate": false,
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__bfloat162uint_rd",
+          "call": "__bfloat162uint_rd",
+          "params": [
+            "const bfloat16_t x"
+          ],
+          "arg_dtypes": [
+            "bfloat16"
+          ],
+          "return_type": "unsigned int",
+          "dst_dtype": "uint32",
+          "rounding": "rd",
+          "saturate": false,
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__bfloat162uint_ru",
+          "call": "__bfloat162uint_ru",
+          "params": [
+            "const bfloat16_t x"
+          ],
+          "arg_dtypes": [
+            "bfloat16"
+          ],
+          "return_type": "unsigned int",
+          "dst_dtype": "uint32",
+          "rounding": "ru",
+          "saturate": false,
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__bfloat162uint_rna",
+          "call": "__bfloat162uint_rna",
+          "params": [
+            "const bfloat16_t x"
+          ],
+          "arg_dtypes": [
+            "bfloat16"
+          ],
+          "return_type": "unsigned int",
+          "dst_dtype": "uint32",
+          "rounding": "rna",
+          "saturate": false,
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__bfloat162int_rn",
+          "call": "__bfloat162int_rn",
+          "params": [
+            "const bfloat16_t x"
+          ],
+          "arg_dtypes": [
+            "bfloat16"
+          ],
+          "return_type": "int",
+          "dst_dtype": "int32",
+          "rounding": "rn",
+          "saturate": false,
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__bfloat162int_rz",
+          "call": "__bfloat162int_rz",
+          "params": [
+            "const bfloat16_t x"
+          ],
+          "arg_dtypes": [
+            "bfloat16"
+          ],
+          "return_type": "int",
+          "dst_dtype": "int32",
+          "rounding": "rz",
+          "saturate": false,
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__bfloat162int_rd",
+          "call": "__bfloat162int_rd",
+          "params": [
+            "const bfloat16_t x"
+          ],
+          "arg_dtypes": [
+            "bfloat16"
+          ],
+          "return_type": "int",
+          "dst_dtype": "int32",
+          "rounding": "rd",
+          "saturate": false,
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__bfloat162int_ru",
+          "call": "__bfloat162int_ru",
+          "params": [
+            "const bfloat16_t x"
+          ],
+          "arg_dtypes": [
+            "bfloat16"
+          ],
+          "return_type": "int",
+          "dst_dtype": "int32",
+          "rounding": "ru",
+          "saturate": false,
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__bfloat162int_rna",
+          "call": "__bfloat162int_rna",
+          "params": [
+            "const bfloat16_t x"
+          ],
+          "arg_dtypes": [
+            "bfloat16"
+          ],
+          "return_type": "int",
+          "dst_dtype": "int32",
+          "rounding": "rna",
+          "saturate": false,
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__bfloat162ull_rn",
+          "call": "__bfloat162ull_rn",
+          "params": [
+            "const bfloat16_t x"
+          ],
+          "arg_dtypes": [
+            "bfloat16"
+          ],
+          "return_type": "unsigned long long int",
+          "dst_dtype": "uint64",
+          "rounding": "rn",
+          "saturate": false,
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__bfloat162ull_rz",
+          "call": "__bfloat162ull_rz",
+          "params": [
+            "const bfloat16_t x"
+          ],
+          "arg_dtypes": [
+            "bfloat16"
+          ],
+          "return_type": "unsigned long long int",
+          "dst_dtype": "uint64",
+          "rounding": "rz",
+          "saturate": false,
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__bfloat162ull_rd",
+          "call": "__bfloat162ull_rd",
+          "params": [
+            "const bfloat16_t x"
+          ],
+          "arg_dtypes": [
+            "bfloat16"
+          ],
+          "return_type": "unsigned long long int",
+          "dst_dtype": "uint64",
+          "rounding": "rd",
+          "saturate": false,
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__bfloat162ull_ru",
+          "call": "__bfloat162ull_ru",
+          "params": [
+            "const bfloat16_t x"
+          ],
+          "arg_dtypes": [
+            "bfloat16"
+          ],
+          "return_type": "unsigned long long int",
+          "dst_dtype": "uint64",
+          "rounding": "ru",
+          "saturate": false,
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__bfloat162ull_rna",
+          "call": "__bfloat162ull_rna",
+          "params": [
+            "const bfloat16_t x"
+          ],
+          "arg_dtypes": [
+            "bfloat16"
+          ],
+          "return_type": "unsigned long long int",
+          "dst_dtype": "uint64",
+          "rounding": "rna",
+          "saturate": false,
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__bfloat162ll_rn",
+          "call": "__bfloat162ll_rn",
+          "params": [
+            "const bfloat16_t x"
+          ],
+          "arg_dtypes": [
+            "bfloat16"
+          ],
+          "return_type": "long long int",
+          "dst_dtype": "int64",
+          "rounding": "rn",
+          "saturate": false,
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__bfloat162ll_rz",
+          "call": "__bfloat162ll_rz",
+          "params": [
+            "const bfloat16_t x"
+          ],
+          "arg_dtypes": [
+            "bfloat16"
+          ],
+          "return_type": "long long int",
+          "dst_dtype": "int64",
+          "rounding": "rz",
+          "saturate": false,
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__bfloat162ll_rd",
+          "call": "__bfloat162ll_rd",
+          "params": [
+            "const bfloat16_t x"
+          ],
+          "arg_dtypes": [
+            "bfloat16"
+          ],
+          "return_type": "long long int",
+          "dst_dtype": "int64",
+          "rounding": "rd",
+          "saturate": false,
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__bfloat162ll_ru",
+          "call": "__bfloat162ll_ru",
+          "params": [
+            "const bfloat16_t x"
+          ],
+          "arg_dtypes": [
+            "bfloat16"
+          ],
+          "return_type": "long long int",
+          "dst_dtype": "int64",
+          "rounding": "ru",
+          "saturate": false,
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__bfloat162ll_rna",
+          "call": "__bfloat162ll_rna",
+          "params": [
+            "const bfloat16_t x"
+          ],
+          "arg_dtypes": [
+            "bfloat16"
+          ],
+          "return_type": "long long int",
+          "dst_dtype": "int64",
+          "rounding": "rna",
+          "saturate": false,
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__uint2bfloat16_rn",
+          "call": "__uint2bfloat16_rn",
+          "params": [
+            "const unsigned int x"
+          ],
+          "arg_dtypes": [
+            "uint32"
+          ],
+          "return_type": "bfloat16_t",
+          "dst_dtype": "bfloat16",
+          "rounding": "rn",
+          "saturate": false,
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__uint2bfloat16_rz",
+          "call": "__uint2bfloat16_rz",
+          "params": [
+            "const unsigned int x"
+          ],
+          "arg_dtypes": [
+            "uint32"
+          ],
+          "return_type": "bfloat16_t",
+          "dst_dtype": "bfloat16",
+          "rounding": "rz",
+          "saturate": false,
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__uint2bfloat16_rd",
+          "call": "__uint2bfloat16_rd",
+          "params": [
+            "const unsigned int x"
+          ],
+          "arg_dtypes": [
+            "uint32"
+          ],
+          "return_type": "bfloat16_t",
+          "dst_dtype": "bfloat16",
+          "rounding": "rd",
+          "saturate": false,
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__uint2bfloat16_ru",
+          "call": "__uint2bfloat16_ru",
+          "params": [
+            "const unsigned int x"
+          ],
+          "arg_dtypes": [
+            "uint32"
+          ],
+          "return_type": "bfloat16_t",
+          "dst_dtype": "bfloat16",
+          "rounding": "ru",
+          "saturate": false,
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__uint2bfloat16_rna",
+          "call": "__uint2bfloat16_rna",
+          "params": [
+            "const unsigned int x"
+          ],
+          "arg_dtypes": [
+            "uint32"
+          ],
+          "return_type": "bfloat16_t",
+          "dst_dtype": "bfloat16",
+          "rounding": "rna",
+          "saturate": false,
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__int2bfloat16_rn",
+          "call": "__int2bfloat16_rn",
+          "params": [
+            "const int x"
+          ],
+          "arg_dtypes": [
+            "int32"
+          ],
+          "return_type": "bfloat16_t",
+          "dst_dtype": "bfloat16",
+          "rounding": "rn",
+          "saturate": false,
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__int2bfloat16_rz",
+          "call": "__int2bfloat16_rz",
+          "params": [
+            "const int x"
+          ],
+          "arg_dtypes": [
+            "int32"
+          ],
+          "return_type": "bfloat16_t",
+          "dst_dtype": "bfloat16",
+          "rounding": "rz",
+          "saturate": false,
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__int2bfloat16_rd",
+          "call": "__int2bfloat16_rd",
+          "params": [
+            "const int x"
+          ],
+          "arg_dtypes": [
+            "int32"
+          ],
+          "return_type": "bfloat16_t",
+          "dst_dtype": "bfloat16",
+          "rounding": "rd",
+          "saturate": false,
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__int2bfloat16_ru",
+          "call": "__int2bfloat16_ru",
+          "params": [
+            "const int x"
+          ],
+          "arg_dtypes": [
+            "int32"
+          ],
+          "return_type": "bfloat16_t",
+          "dst_dtype": "bfloat16",
+          "rounding": "ru",
+          "saturate": false,
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__int2bfloat16_rna",
+          "call": "__int2bfloat16_rna",
+          "params": [
+            "const int x"
+          ],
+          "arg_dtypes": [
+            "int32"
+          ],
+          "return_type": "bfloat16_t",
+          "dst_dtype": "bfloat16",
+          "rounding": "rna",
+          "saturate": false,
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__ull2bfloat16_rn",
+          "call": "__ull2bfloat16_rn",
+          "params": [
+            "const unsigned long long int x"
+          ],
+          "arg_dtypes": [
+            "uint64"
+          ],
+          "return_type": "bfloat16_t",
+          "dst_dtype": "bfloat16",
+          "rounding": "rn",
+          "saturate": false,
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__ull2bfloat16_rz",
+          "call": "__ull2bfloat16_rz",
+          "params": [
+            "const unsigned long long int x"
+          ],
+          "arg_dtypes": [
+            "uint64"
+          ],
+          "return_type": "bfloat16_t",
+          "dst_dtype": "bfloat16",
+          "rounding": "rz",
+          "saturate": false,
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__ull2bfloat16_rd",
+          "call": "__ull2bfloat16_rd",
+          "params": [
+            "const unsigned long long int x"
+          ],
+          "arg_dtypes": [
+            "uint64"
+          ],
+          "return_type": "bfloat16_t",
+          "dst_dtype": "bfloat16",
+          "rounding": "rd",
+          "saturate": false,
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__ull2bfloat16_ru",
+          "call": "__ull2bfloat16_ru",
+          "params": [
+            "const unsigned long long int x"
+          ],
+          "arg_dtypes": [
+            "uint64"
+          ],
+          "return_type": "bfloat16_t",
+          "dst_dtype": "bfloat16",
+          "rounding": "ru",
+          "saturate": false,
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__ull2bfloat16_rna",
+          "call": "__ull2bfloat16_rna",
+          "params": [
+            "const unsigned long long int x"
+          ],
+          "arg_dtypes": [
+            "uint64"
+          ],
+          "return_type": "bfloat16_t",
+          "dst_dtype": "bfloat16",
+          "rounding": "rna",
+          "saturate": false,
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__ll2bfloat16_rn",
+          "call": "__ll2bfloat16_rn",
+          "params": [
+            "const long long int x"
+          ],
+          "arg_dtypes": [
+            "int64"
+          ],
+          "return_type": "bfloat16_t",
+          "dst_dtype": "bfloat16",
+          "rounding": "rn",
+          "saturate": false,
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__ll2bfloat16_rz",
+          "call": "__ll2bfloat16_rz",
+          "params": [
+            "const long long int x"
+          ],
+          "arg_dtypes": [
+            "int64"
+          ],
+          "return_type": "bfloat16_t",
+          "dst_dtype": "bfloat16",
+          "rounding": "rz",
+          "saturate": false,
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__ll2bfloat16_rd",
+          "call": "__ll2bfloat16_rd",
+          "params": [
+            "const long long int x"
+          ],
+          "arg_dtypes": [
+            "int64"
+          ],
+          "return_type": "bfloat16_t",
+          "dst_dtype": "bfloat16",
+          "rounding": "rd",
+          "saturate": false,
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__ll2bfloat16_ru",
+          "call": "__ll2bfloat16_ru",
+          "params": [
+            "const long long int x"
+          ],
+          "arg_dtypes": [
+            "int64"
+          ],
+          "return_type": "bfloat16_t",
+          "dst_dtype": "bfloat16",
+          "rounding": "ru",
+          "saturate": false,
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__ll2bfloat16_rna",
+          "call": "__ll2bfloat16_rna",
+          "params": [
+            "const long long int x"
+          ],
+          "arg_dtypes": [
+            "int64"
+          ],
+          "return_type": "bfloat16_t",
+          "dst_dtype": "bfloat16",
+          "rounding": "rna",
+          "saturate": false,
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__float2bfloat162_rn",
+          "call": "__float2bfloat162_rn",
+          "params": [
+            "const float x"
+          ],
+          "arg_dtypes": [
+            "float32"
+          ],
+          "return_type": "bfloat16x2_t",
+          "dst_dtype": "bfloat16x2",
+          "rounding": "rn",
+          "saturate": false,
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__float22bfloat162_rn",
+          "call": "__float22bfloat162_rn",
+          "params": [
+            "const float2 x"
+          ],
+          "arg_dtypes": [
+            "float2"
+          ],
+          "return_type": "bfloat16x2_t",
+          "dst_dtype": "bfloat16x2",
+          "rounding": "rn",
+          "saturate": false,
+          "vector_width": 2
+        },
+        {
+          "cpp_name": "__bfloat162bfloat162",
+          "call": "__bfloat162bfloat162",
+          "params": [
+            "const bfloat16_t x"
+          ],
+          "arg_dtypes": [
+            "bfloat16"
+          ],
+          "return_type": "bfloat16x2_t",
+          "dst_dtype": "bfloat16x2",
+          "rounding": "",
+          "saturate": false,
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__bfloat1622float2",
+          "call": "__bfloat1622float2",
+          "params": [
+            "const bfloat16x2_t x"
+          ],
+          "arg_dtypes": [
+            "bfloat16x2"
+          ],
+          "return_type": "float2",
+          "dst_dtype": "float2",
+          "rounding": "",
+          "saturate": false,
+          "vector_width": 2
+        }
+      ]
+    },
+    "floats2bfloat162": {
+      "common": {
+        "cpp_name": "__floats2bfloat162_rn",
+        "call": "__floats2bfloat162_rn",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "params": [
+          "const float x",
+          "const float y"
+        ],
+        "arg_dtypes": [
+          "float32",
+          "float32"
+        ],
+        "return_type": "bfloat16x2_t",
+        "dst_dtype": "bfloat16x2",
+        "rounding": "rn",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "halves2bfloat162": {
+      "common": {
+        "cpp_name": "__halves2bfloat162",
+        "call": "__halves2bfloat162",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "params": [
+          "const bfloat16_t x",
+          "const bfloat16_t y"
+        ],
+        "arg_dtypes": [
+          "bfloat16",
+          "bfloat16"
+        ],
+        "return_type": "bfloat16x2_t",
+        "dst_dtype": "bfloat16x2",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "high2bfloat16": {
+      "common": {
+        "cpp_name": "__high2bfloat16",
+        "call": "__high2bfloat16",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "const bfloat16x2_t x"
+        ],
+        "arg_dtypes": [
+          "bfloat16x2"
+        ],
+        "return_type": "bfloat16_t",
+        "dst_dtype": "bfloat16",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "high2bfloat162": {
+      "common": {
+        "cpp_name": "__high2bfloat162",
+        "call": "__high2bfloat162",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "const bfloat16x2_t x"
+        ],
+        "arg_dtypes": [
+          "bfloat16x2"
+        ],
+        "return_type": "bfloat16x2_t",
+        "dst_dtype": "bfloat16x2",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "high2float": {
+      "common": {
+        "cpp_name": "__high2float",
+        "call": "__high2float",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "const bfloat16x2_t x"
+        ],
+        "arg_dtypes": [
+          "bfloat16x2"
+        ],
+        "return_type": "float",
+        "dst_dtype": "float32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "highs2bfloat162": {
+      "common": {
+        "cpp_name": "__highs2bfloat162",
+        "call": "__highs2bfloat162",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "params": [
+          "const bfloat16x2_t x",
+          "const bfloat16x2_t y"
+        ],
+        "arg_dtypes": [
+          "bfloat16x2",
+          "bfloat16x2"
+        ],
+        "return_type": "bfloat16x2_t",
+        "dst_dtype": "bfloat16x2",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "low2bfloat16": {
+      "common": {
+        "cpp_name": "__low2bfloat16",
+        "call": "__low2bfloat16",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "const bfloat16x2_t x"
+        ],
+        "arg_dtypes": [
+          "bfloat16x2"
+        ],
+        "return_type": "bfloat16_t",
+        "dst_dtype": "bfloat16",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "low2bfloat162": {
+      "common": {
+        "cpp_name": "__low2bfloat162",
+        "call": "__low2bfloat162",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "const bfloat16x2_t x"
+        ],
+        "arg_dtypes": [
+          "bfloat16x2"
+        ],
+        "return_type": "bfloat16x2_t",
+        "dst_dtype": "bfloat16x2",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "low2float": {
+      "common": {
+        "cpp_name": "__low2float",
+        "call": "__low2float",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "const bfloat16x2_t x"
+        ],
+        "arg_dtypes": [
+          "bfloat16x2"
+        ],
+        "return_type": "float",
+        "dst_dtype": "float32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "lowhigh2highlow": {
+      "common": {
+        "cpp_name": "__lowhigh2highlow",
+        "call": "__lowhigh2highlow",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "const bfloat16x2_t x"
+        ],
+        "arg_dtypes": [
+          "bfloat16x2"
+        ],
+        "return_type": "bfloat16x2_t",
+        "dst_dtype": "bfloat16x2",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "lows2bfloat162": {
+      "common": {
+        "cpp_name": "__lows2bfloat162",
+        "call": "__lows2bfloat162",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "params": [
+          "const bfloat16x2_t x",
+          "const bfloat16x2_t y"
+        ],
+        "arg_dtypes": [
+          "bfloat16x2",
+          "bfloat16x2"
+        ],
+        "return_type": "bfloat16x2_t",
+        "dst_dtype": "bfloat16x2",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "atomic_add": {
+      "common": {
+        "cpp_name": "asc_atomic_add",
+        "call": "asc_atomic_add",
+        "arch": "架构条件：__NPU_ARCH__ == 3510 || 5102",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "params": [
+            "__ubuf__ bfloat16_t *address",
+            "bfloat16_t val"
+          ],
+          "arg_dtypes": [
+            "bfloat16",
+            "bfloat16"
+          ],
+          "return_type": "bfloat16_t",
+          "dst_dtype": "bfloat16"
+        },
+        {
+          "params": [
+            "__ubuf__ bfloat16x2_t *address",
+            "bfloat16x2_t val"
+          ],
+          "arg_dtypes": [
+            "bfloat16x2",
+            "bfloat16x2"
+          ],
+          "return_type": "bfloat16x2_t",
+          "dst_dtype": "bfloat16x2"
+        },
+        {
+          "params": [
+            "__gm__ bfloat16_t *address",
+            "bfloat16_t val"
+          ],
+          "arg_dtypes": [
+            "bfloat16",
+            "bfloat16"
+          ],
+          "return_type": "bfloat16_t",
+          "dst_dtype": "bfloat16"
+        },
+        {
+          "params": [
+            "__gm__ bfloat16x2_t *address",
+            "bfloat16x2_t val"
+          ],
+          "arg_dtypes": [
+            "bfloat16x2",
+            "bfloat16x2"
+          ],
+          "return_type": "bfloat16x2_t",
+          "dst_dtype": "bfloat16x2"
+        },
+        {
+          "params": [
+            "bfloat16_t *address",
+            "bfloat16_t val"
+          ],
+          "arg_dtypes": [
+            "bfloat16",
+            "bfloat16"
+          ],
+          "return_type": "bfloat16_t",
+          "dst_dtype": "bfloat16"
+        },
+        {
+          "params": [
+            "bfloat16x2_t *address",
+            "bfloat16x2_t val"
+          ],
+          "arg_dtypes": [
+            "bfloat16x2",
+            "bfloat16x2"
+          ],
+          "return_type": "bfloat16x2_t",
+          "dst_dtype": "bfloat16x2"
+        }
+      ]
+    },
+    "atomic_sub": {
+      "common": {
+        "cpp_name": "asc_atomic_sub",
+        "call": "asc_atomic_sub",
+        "arch": "架构条件：__NPU_ARCH__ == 3510 || 5102",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "arg_dtypes": [
+          "bfloat16x2",
+          "bfloat16x2"
+        ],
+        "return_type": "bfloat16x2_t",
+        "dst_dtype": "bfloat16x2",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "params": [
+            "__ubuf__ bfloat16x2_t *address",
+            "bfloat16x2_t val"
+          ]
+        },
+        {
+          "params": [
+            "__gm__ bfloat16x2_t *address",
+            "bfloat16x2_t val"
+          ]
+        },
+        {
+          "params": [
+            "bfloat16x2_t *address",
+            "bfloat16x2_t val"
+          ]
+        }
+      ]
+    },
+    "atomic_exch": {
+      "common": {
+        "cpp_name": "asc_atomic_exch",
+        "call": "asc_atomic_exch",
+        "arch": "架构条件：__NPU_ARCH__ == 3510 || 5102",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "arg_dtypes": [
+          "bfloat16x2",
+          "bfloat16x2"
+        ],
+        "return_type": "bfloat16x2_t",
+        "dst_dtype": "bfloat16x2",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "params": [
+            "__ubuf__ bfloat16x2_t *address",
+            "bfloat16x2_t val"
+          ]
+        },
+        {
+          "params": [
+            "__gm__ bfloat16x2_t *address",
+            "bfloat16x2_t val"
+          ]
+        },
+        {
+          "params": [
+            "bfloat16x2_t *address",
+            "bfloat16x2_t val"
+          ]
+        }
+      ]
+    },
+    "atomic_max": {
+      "common": {
+        "cpp_name": "asc_atomic_max",
+        "call": "asc_atomic_max",
+        "arch": "架构条件：__NPU_ARCH__ == 3510 || 5102",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "params": [
+            "__ubuf__ bfloat16_t *address",
+            "bfloat16_t val"
+          ],
+          "arg_dtypes": [
+            "bfloat16",
+            "bfloat16"
+          ],
+          "return_type": "bfloat16_t",
+          "dst_dtype": "bfloat16"
+        },
+        {
+          "params": [
+            "__ubuf__ bfloat16x2_t *address",
+            "bfloat16x2_t val"
+          ],
+          "arg_dtypes": [
+            "bfloat16x2",
+            "bfloat16x2"
+          ],
+          "return_type": "bfloat16x2_t",
+          "dst_dtype": "bfloat16x2"
+        },
+        {
+          "params": [
+            "__gm__ bfloat16_t *address",
+            "bfloat16_t val"
+          ],
+          "arg_dtypes": [
+            "bfloat16",
+            "bfloat16"
+          ],
+          "return_type": "bfloat16_t",
+          "dst_dtype": "bfloat16"
+        },
+        {
+          "params": [
+            "__gm__ bfloat16x2_t *address",
+            "bfloat16x2_t val"
+          ],
+          "arg_dtypes": [
+            "bfloat16x2",
+            "bfloat16x2"
+          ],
+          "return_type": "bfloat16x2_t",
+          "dst_dtype": "bfloat16x2"
+        },
+        {
+          "params": [
+            "bfloat16_t *address",
+            "bfloat16_t val"
+          ],
+          "arg_dtypes": [
+            "bfloat16",
+            "bfloat16"
+          ],
+          "return_type": "bfloat16_t",
+          "dst_dtype": "bfloat16"
+        },
+        {
+          "params": [
+            "bfloat16x2_t *address",
+            "bfloat16x2_t val"
+          ],
+          "arg_dtypes": [
+            "bfloat16x2",
+            "bfloat16x2"
+          ],
+          "return_type": "bfloat16x2_t",
+          "dst_dtype": "bfloat16x2"
+        }
+      ]
+    },
+    "atomic_min": {
+      "common": {
+        "cpp_name": "asc_atomic_min",
+        "call": "asc_atomic_min",
+        "arch": "架构条件：__NPU_ARCH__ == 3510 || 5102",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "params": [
+            "__ubuf__ bfloat16_t *address",
+            "bfloat16_t val"
+          ],
+          "arg_dtypes": [
+            "bfloat16",
+            "bfloat16"
+          ],
+          "return_type": "bfloat16_t",
+          "dst_dtype": "bfloat16"
+        },
+        {
+          "params": [
+            "__ubuf__ bfloat16x2_t *address",
+            "bfloat16x2_t val"
+          ],
+          "arg_dtypes": [
+            "bfloat16x2",
+            "bfloat16x2"
+          ],
+          "return_type": "bfloat16x2_t",
+          "dst_dtype": "bfloat16x2"
+        },
+        {
+          "params": [
+            "__gm__ bfloat16_t *address",
+            "bfloat16_t val"
+          ],
+          "arg_dtypes": [
+            "bfloat16",
+            "bfloat16"
+          ],
+          "return_type": "bfloat16_t",
+          "dst_dtype": "bfloat16"
+        },
+        {
+          "params": [
+            "__gm__ bfloat16x2_t *address",
+            "bfloat16x2_t val"
+          ],
+          "arg_dtypes": [
+            "bfloat16x2",
+            "bfloat16x2"
+          ],
+          "return_type": "bfloat16x2_t",
+          "dst_dtype": "bfloat16x2"
+        },
+        {
+          "params": [
+            "bfloat16_t *address",
+            "bfloat16_t val"
+          ],
+          "arg_dtypes": [
+            "bfloat16",
+            "bfloat16"
+          ],
+          "return_type": "bfloat16_t",
+          "dst_dtype": "bfloat16"
+        },
+        {
+          "params": [
+            "bfloat16x2_t *address",
+            "bfloat16x2_t val"
+          ],
+          "arg_dtypes": [
+            "bfloat16x2",
+            "bfloat16x2"
+          ],
+          "return_type": "bfloat16x2_t",
+          "dst_dtype": "bfloat16x2"
+        }
+      ]
+    },
+    "atomic_cas": {
+      "common": {
+        "cpp_name": "asc_atomic_cas",
+        "call": "asc_atomic_cas",
+        "arch": "架构条件：__NPU_ARCH__ == 3510 || 5102",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          "",
+          ""
+        ],
+        "arg_dtypes": [
+          "bfloat16x2",
+          "bfloat16x2",
+          "bfloat16x2"
+        ],
+        "return_type": "bfloat16x2_t",
+        "dst_dtype": "bfloat16x2",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "params": [
+            "__ubuf__ bfloat16x2_t *address",
+            "bfloat16x2_t compare",
+            "bfloat16x2_t val"
+          ]
+        },
+        {
+          "params": [
+            "__gm__ bfloat16x2_t *address",
+            "bfloat16x2_t compare",
+            "bfloat16x2_t val"
+          ]
+        },
+        {
+          "params": [
+            "bfloat16x2_t *address",
+            "bfloat16x2_t compare",
+            "bfloat16x2_t val"
+          ]
+        }
+      ]
+    },
+    "ldcg": {
+      "common": {
+        "cpp_name": "asc_ldcg",
+        "call": "asc_ldcg",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "params": [
+            "__gm__ bfloat16_t* address"
+          ],
+          "arg_dtypes": [
+            "bfloat16"
+          ],
+          "return_type": "bfloat16_t",
+          "dst_dtype": "bfloat16"
+        },
+        {
+          "params": [
+            "__gm__ bfloat16x2_t* address"
+          ],
+          "arg_dtypes": [
+            "bfloat16x2"
+          ],
+          "return_type": "bfloat16x2_t",
+          "dst_dtype": "bfloat16x2"
+        },
+        {
+          "params": [
+            "bfloat16_t* address"
+          ],
+          "arg_dtypes": [
+            "bfloat16"
+          ],
+          "return_type": "bfloat16_t",
+          "dst_dtype": "bfloat16"
+        },
+        {
+          "params": [
+            "bfloat16x2_t* address"
+          ],
+          "arg_dtypes": [
+            "bfloat16x2"
+          ],
+          "return_type": "bfloat16x2_t",
+          "dst_dtype": "bfloat16x2"
+        }
+      ]
+    },
+    "ldca": {
+      "common": {
+        "cpp_name": "asc_ldca",
+        "call": "asc_ldca",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "params": [
+            "__gm__ bfloat16_t* address"
+          ],
+          "arg_dtypes": [
+            "bfloat16"
+          ],
+          "return_type": "bfloat16_t",
+          "dst_dtype": "bfloat16"
+        },
+        {
+          "params": [
+            "__gm__ bfloat16x2_t* address"
+          ],
+          "arg_dtypes": [
+            "bfloat16x2"
+          ],
+          "return_type": "bfloat16x2_t",
+          "dst_dtype": "bfloat16x2"
+        },
+        {
+          "params": [
+            "bfloat16_t* address"
+          ],
+          "arg_dtypes": [
+            "bfloat16"
+          ],
+          "return_type": "bfloat16_t",
+          "dst_dtype": "bfloat16"
+        },
+        {
+          "params": [
+            "bfloat16x2_t* address"
+          ],
+          "arg_dtypes": [
+            "bfloat16x2"
+          ],
+          "return_type": "bfloat16x2_t",
+          "dst_dtype": "bfloat16x2"
+        }
+      ]
+    },
+    "stcg": {
+      "common": {
+        "cpp_name": "asc_stcg",
+        "call": "asc_stcg",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "return_type": "void",
+        "dst_dtype": "",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "params": [
+            "__gm__ bfloat16_t* address",
+            "bfloat16_t val"
+          ],
+          "arg_dtypes": [
+            "bfloat16",
+            "bfloat16"
+          ]
+        },
+        {
+          "params": [
+            "__gm__ bfloat16x2_t* address",
+            "bfloat16x2_t val"
+          ],
+          "arg_dtypes": [
+            "bfloat16x2",
+            "bfloat16x2"
+          ]
+        },
+        {
+          "params": [
+            "bfloat16_t* address",
+            "bfloat16_t val"
+          ],
+          "arg_dtypes": [
+            "bfloat16",
+            "bfloat16"
+          ]
+        },
+        {
+          "params": [
+            "bfloat16x2_t* address",
+            "bfloat16x2_t val"
+          ],
+          "arg_dtypes": [
+            "bfloat16x2",
+            "bfloat16x2"
+          ]
+        }
+      ]
+    },
+    "stwt": {
+      "common": {
+        "cpp_name": "asc_stwt",
+        "call": "asc_stwt",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "return_type": "void",
+        "dst_dtype": "",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "params": [
+            "__gm__ bfloat16_t* address",
+            "bfloat16_t val"
+          ],
+          "arg_dtypes": [
+            "bfloat16",
+            "bfloat16"
+          ]
+        },
+        {
+          "params": [
+            "__gm__ bfloat16x2_t* address",
+            "bfloat16x2_t val"
+          ],
+          "arg_dtypes": [
+            "bfloat16x2",
+            "bfloat16x2"
+          ]
+        },
+        {
+          "params": [
+            "bfloat16_t* address",
+            "bfloat16_t val"
+          ],
+          "arg_dtypes": [
+            "bfloat16",
+            "bfloat16"
+          ]
+        },
+        {
+          "params": [
+            "bfloat16x2_t* address",
+            "bfloat16x2_t val"
+          ],
+          "arg_dtypes": [
+            "bfloat16x2",
+            "bfloat16x2"
+          ]
+        }
+      ]
+    },
+    "make_bfloat162": {
+      "common": {
+        "cpp_name": "make_bfloat162",
+        "call": "make_bfloat162",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "params": [
+          "bfloat16_t x",
+          "bfloat16_t y"
+        ],
+        "arg_dtypes": [
+          "bfloat16",
+          "bfloat16"
+        ],
+        "return_type": "bfloat16x2_t",
+        "dst_dtype": "bfloat16x2",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "ushort_as_bfloat16": {
+      "common": {
+        "cpp_name": "__ushort_as_bfloat16",
+        "call": "__ushort_as_bfloat16",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "const unsigned short int x"
+        ],
+        "arg_dtypes": [
+          "uint16"
+        ],
+        "return_type": "bfloat16_t",
+        "dst_dtype": "bfloat16",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "shfl": {
+      "common": {
+        "cpp_name": "asc_shfl",
+        "call": "asc_shfl",
+        "arch": "架构条件：__NPU_ARCH__ == 3510 || 5102",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          "",
+          ""
+        ],
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "params": [
+            "bfloat16_t var",
+            "int32_t src_lane",
+            "int32_t width = warpSize"
+          ],
+          "arg_dtypes": [
+            "bfloat16",
+            "int32",
+            "int32"
+          ],
+          "return_type": "bfloat16_t",
+          "dst_dtype": "bfloat16"
+        },
+        {
+          "params": [
+            "bfloat16x2_t var",
+            "int32_t src_lane",
+            "int32_t width = warpSize"
+          ],
+          "arg_dtypes": [
+            "bfloat16x2",
+            "int32",
+            "int32"
+          ],
+          "return_type": "bfloat16x2_t",
+          "dst_dtype": "bfloat16x2"
+        }
+      ]
+    },
+    "shfl_up": {
+      "common": {
+        "cpp_name": "asc_shfl_up",
+        "call": "asc_shfl_up",
+        "arch": "架构条件：__NPU_ARCH__ == 3510 || 5102",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          "",
+          ""
+        ],
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "params": [
+            "bfloat16_t var",
+            "uint32_t delta",
+            "int32_t width = warpSize"
+          ],
+          "arg_dtypes": [
+            "bfloat16",
+            "uint32",
+            "int32"
+          ],
+          "return_type": "bfloat16_t",
+          "dst_dtype": "bfloat16"
+        },
+        {
+          "params": [
+            "bfloat16x2_t var",
+            "uint32_t delta",
+            "int32_t width = warpSize"
+          ],
+          "arg_dtypes": [
+            "bfloat16x2",
+            "uint32",
+            "int32"
+          ],
+          "return_type": "bfloat16x2_t",
+          "dst_dtype": "bfloat16x2"
+        }
+      ]
+    },
+    "shfl_down": {
+      "common": {
+        "cpp_name": "asc_shfl_down",
+        "call": "asc_shfl_down",
+        "arch": "架构条件：__NPU_ARCH__ == 3510 || 5102",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          "",
+          ""
+        ],
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "params": [
+            "bfloat16_t var",
+            "uint32_t delta",
+            "int32_t width = warpSize"
+          ],
+          "arg_dtypes": [
+            "bfloat16",
+            "uint32",
+            "int32"
+          ],
+          "return_type": "bfloat16_t",
+          "dst_dtype": "bfloat16"
+        },
+        {
+          "params": [
+            "bfloat16x2_t var",
+            "uint32_t delta",
+            "int32_t width = warpSize"
+          ],
+          "arg_dtypes": [
+            "bfloat16x2",
+            "uint32",
+            "int32"
+          ],
+          "return_type": "bfloat16x2_t",
+          "dst_dtype": "bfloat16x2"
+        }
+      ]
+    },
+    "shfl_xor": {
+      "common": {
+        "cpp_name": "asc_shfl_xor",
+        "call": "asc_shfl_xor",
+        "arch": "架构条件：__NPU_ARCH__ == 3510 || 5102",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          "",
+          ""
+        ],
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "params": [
+            "bfloat16_t var",
+            "int32_t lane_mask",
+            "int32_t width = warpSize"
+          ],
+          "arg_dtypes": [
+            "bfloat16",
+            "int32",
+            "int32"
+          ],
+          "return_type": "bfloat16_t",
+          "dst_dtype": "bfloat16"
+        },
+        {
+          "params": [
+            "bfloat16x2_t var",
+            "int32_t lane_mask",
+            "int32_t width = warpSize"
+          ],
+          "arg_dtypes": [
+            "bfloat16x2",
+            "int32",
+            "int32"
+          ],
+          "return_type": "bfloat16x2_t",
+          "dst_dtype": "bfloat16x2"
+        }
+      ]
+    },
+    "heq": {
+      "common": {
+        "arch": "架构条件：__NPU_ARCH__ == 3510 || 5102",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "rounding": "",
+        "saturate": false
+      },
+      "candidates": [
+        {
+          "cpp_name": "__heq",
+          "call": "__heq",
+          "params": [
+            "bfloat16_t x",
+            "bfloat16_t y"
+          ],
+          "arg_dtypes": [
+            "bfloat16",
+            "bfloat16"
+          ],
+          "return_type": "bool",
+          "dst_dtype": "bool",
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__heqx2",
+          "call": "__heqx2",
+          "params": [
+            "bfloat16x2_t x",
+            "bfloat16x2_t y"
+          ],
+          "arg_dtypes": [
+            "bfloat16x2",
+            "bfloat16x2"
+          ],
+          "return_type": "bfloat16x2_t",
+          "dst_dtype": "bfloat16x2",
+          "vector_width": 2
+        }
+      ]
+    },
+    "hne": {
+      "common": {
+        "arch": "架构条件：__NPU_ARCH__ == 3510 || 5102",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "rounding": "",
+        "saturate": false
+      },
+      "candidates": [
+        {
+          "cpp_name": "__hne",
+          "call": "__hne",
+          "params": [
+            "bfloat16_t x",
+            "bfloat16_t y"
+          ],
+          "arg_dtypes": [
+            "bfloat16",
+            "bfloat16"
+          ],
+          "return_type": "bool",
+          "dst_dtype": "bool",
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__hnex2",
+          "call": "__hnex2",
+          "params": [
+            "bfloat16x2_t x",
+            "bfloat16x2_t y"
+          ],
+          "arg_dtypes": [
+            "bfloat16x2",
+            "bfloat16x2"
+          ],
+          "return_type": "bfloat16x2_t",
+          "dst_dtype": "bfloat16x2",
+          "vector_width": 2
+        }
+      ]
+    },
+    "hle": {
+      "common": {
+        "arch": "架构条件：__NPU_ARCH__ == 3510 || 5102",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "rounding": "",
+        "saturate": false
+      },
+      "candidates": [
+        {
+          "cpp_name": "__hle",
+          "call": "__hle",
+          "params": [
+            "bfloat16_t x",
+            "bfloat16_t y"
+          ],
+          "arg_dtypes": [
+            "bfloat16",
+            "bfloat16"
+          ],
+          "return_type": "bool",
+          "dst_dtype": "bool",
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__hlex2",
+          "call": "__hlex2",
+          "params": [
+            "bfloat16x2_t x",
+            "bfloat16x2_t y"
+          ],
+          "arg_dtypes": [
+            "bfloat16x2",
+            "bfloat16x2"
+          ],
+          "return_type": "bfloat16x2_t",
+          "dst_dtype": "bfloat16x2",
+          "vector_width": 2
+        }
+      ]
+    },
+    "hge": {
+      "common": {
+        "arch": "架构条件：__NPU_ARCH__ == 3510 || 5102",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "rounding": "",
+        "saturate": false
+      },
+      "candidates": [
+        {
+          "cpp_name": "__hge",
+          "call": "__hge",
+          "params": [
+            "bfloat16_t x",
+            "bfloat16_t y"
+          ],
+          "arg_dtypes": [
+            "bfloat16",
+            "bfloat16"
+          ],
+          "return_type": "bool",
+          "dst_dtype": "bool",
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__hgex2",
+          "call": "__hgex2",
+          "params": [
+            "bfloat16x2_t x",
+            "bfloat16x2_t y"
+          ],
+          "arg_dtypes": [
+            "bfloat16x2",
+            "bfloat16x2"
+          ],
+          "return_type": "bfloat16x2_t",
+          "dst_dtype": "bfloat16x2",
+          "vector_width": 2
+        }
+      ]
+    },
+    "hlt": {
+      "common": {
+        "arch": "架构条件：__NPU_ARCH__ == 3510 || 5102",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "rounding": "",
+        "saturate": false
+      },
+      "candidates": [
+        {
+          "cpp_name": "__hlt",
+          "call": "__hlt",
+          "params": [
+            "bfloat16_t x",
+            "bfloat16_t y"
+          ],
+          "arg_dtypes": [
+            "bfloat16",
+            "bfloat16"
+          ],
+          "return_type": "bool",
+          "dst_dtype": "bool",
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__hltx2",
+          "call": "__hltx2",
+          "params": [
+            "bfloat16x2_t x",
+            "bfloat16x2_t y"
+          ],
+          "arg_dtypes": [
+            "bfloat16x2",
+            "bfloat16x2"
+          ],
+          "return_type": "bfloat16x2_t",
+          "dst_dtype": "bfloat16x2",
+          "vector_width": 2
+        }
+      ]
+    },
+    "hgt": {
+      "common": {
+        "arch": "架构条件：__NPU_ARCH__ == 3510 || 5102",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "rounding": "",
+        "saturate": false
+      },
+      "candidates": [
+        {
+          "cpp_name": "__hgt",
+          "call": "__hgt",
+          "params": [
+            "bfloat16_t x",
+            "bfloat16_t y"
+          ],
+          "arg_dtypes": [
+            "bfloat16",
+            "bfloat16"
+          ],
+          "return_type": "bool",
+          "dst_dtype": "bool",
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__hgtx2",
+          "call": "__hgtx2",
+          "params": [
+            "bfloat16x2_t x",
+            "bfloat16x2_t y"
+          ],
+          "arg_dtypes": [
+            "bfloat16x2",
+            "bfloat16x2"
+          ],
+          "return_type": "bfloat16x2_t",
+          "dst_dtype": "bfloat16x2",
+          "vector_width": 2
+        }
+      ]
+    },
+    "hequ": {
+      "common": {
+        "arch": "架构条件：__NPU_ARCH__ == 3510 || 5102",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "rounding": "",
+        "saturate": false
+      },
+      "candidates": [
+        {
+          "cpp_name": "__hequ",
+          "call": "__hequ",
+          "params": [
+            "bfloat16_t x",
+            "bfloat16_t y"
+          ],
+          "arg_dtypes": [
+            "bfloat16",
+            "bfloat16"
+          ],
+          "return_type": "bool",
+          "dst_dtype": "bool",
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__hequx2",
+          "call": "__hequx2",
+          "params": [
+            "bfloat16x2_t x",
+            "bfloat16x2_t y"
+          ],
+          "arg_dtypes": [
+            "bfloat16x2",
+            "bfloat16x2"
+          ],
+          "return_type": "bfloat16x2_t",
+          "dst_dtype": "bfloat16x2",
+          "vector_width": 2
+        }
+      ]
+    },
+    "hneu": {
+      "common": {
+        "arch": "架构条件：__NPU_ARCH__ == 3510 || 5102",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "rounding": "",
+        "saturate": false
+      },
+      "candidates": [
+        {
+          "cpp_name": "__hneu",
+          "call": "__hneu",
+          "params": [
+            "bfloat16_t x",
+            "bfloat16_t y"
+          ],
+          "arg_dtypes": [
+            "bfloat16",
+            "bfloat16"
+          ],
+          "return_type": "bool",
+          "dst_dtype": "bool",
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__hneux2",
+          "call": "__hneux2",
+          "params": [
+            "bfloat16x2_t x",
+            "bfloat16x2_t y"
+          ],
+          "arg_dtypes": [
+            "bfloat16x2",
+            "bfloat16x2"
+          ],
+          "return_type": "bfloat16x2_t",
+          "dst_dtype": "bfloat16x2",
+          "vector_width": 2
+        }
+      ]
+    },
+    "hleu": {
+      "common": {
+        "arch": "架构条件：__NPU_ARCH__ == 3510 || 5102",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "rounding": "",
+        "saturate": false
+      },
+      "candidates": [
+        {
+          "cpp_name": "__hleu",
+          "call": "__hleu",
+          "params": [
+            "bfloat16_t x",
+            "bfloat16_t y"
+          ],
+          "arg_dtypes": [
+            "bfloat16",
+            "bfloat16"
+          ],
+          "return_type": "bool",
+          "dst_dtype": "bool",
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__hleux2",
+          "call": "__hleux2",
+          "params": [
+            "bfloat16x2_t x",
+            "bfloat16x2_t y"
+          ],
+          "arg_dtypes": [
+            "bfloat16x2",
+            "bfloat16x2"
+          ],
+          "return_type": "bfloat16x2_t",
+          "dst_dtype": "bfloat16x2",
+          "vector_width": 2
+        }
+      ]
+    },
+    "hgeu": {
+      "common": {
+        "arch": "架构条件：__NPU_ARCH__ == 3510 || 5102",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "rounding": "",
+        "saturate": false
+      },
+      "candidates": [
+        {
+          "cpp_name": "__hgeu",
+          "call": "__hgeu",
+          "params": [
+            "bfloat16_t x",
+            "bfloat16_t y"
+          ],
+          "arg_dtypes": [
+            "bfloat16",
+            "bfloat16"
+          ],
+          "return_type": "bool",
+          "dst_dtype": "bool",
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__hgeux2",
+          "call": "__hgeux2",
+          "params": [
+            "bfloat16x2_t x",
+            "bfloat16x2_t y"
+          ],
+          "arg_dtypes": [
+            "bfloat16x2",
+            "bfloat16x2"
+          ],
+          "return_type": "bfloat16x2_t",
+          "dst_dtype": "bfloat16x2",
+          "vector_width": 2
+        }
+      ]
+    },
+    "hltu": {
+      "common": {
+        "arch": "架构条件：__NPU_ARCH__ == 3510 || 5102",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "rounding": "",
+        "saturate": false
+      },
+      "candidates": [
+        {
+          "cpp_name": "__hltu",
+          "call": "__hltu",
+          "params": [
+            "bfloat16_t x",
+            "bfloat16_t y"
+          ],
+          "arg_dtypes": [
+            "bfloat16",
+            "bfloat16"
+          ],
+          "return_type": "bool",
+          "dst_dtype": "bool",
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__hltux2",
+          "call": "__hltux2",
+          "params": [
+            "bfloat16x2_t x",
+            "bfloat16x2_t y"
+          ],
+          "arg_dtypes": [
+            "bfloat16x2",
+            "bfloat16x2"
+          ],
+          "return_type": "bfloat16x2_t",
+          "dst_dtype": "bfloat16x2",
+          "vector_width": 2
+        }
+      ]
+    },
+    "hgtu": {
+      "common": {
+        "arch": "架构条件：__NPU_ARCH__ == 3510 || 5102",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "rounding": "",
+        "saturate": false
+      },
+      "candidates": [
+        {
+          "cpp_name": "__hgtu",
+          "call": "__hgtu",
+          "params": [
+            "bfloat16_t x",
+            "bfloat16_t y"
+          ],
+          "arg_dtypes": [
+            "bfloat16",
+            "bfloat16"
+          ],
+          "return_type": "bool",
+          "dst_dtype": "bool",
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__hgtux2",
+          "call": "__hgtux2",
+          "params": [
+            "bfloat16x2_t x",
+            "bfloat16x2_t y"
+          ],
+          "arg_dtypes": [
+            "bfloat16x2",
+            "bfloat16x2"
+          ],
+          "return_type": "bfloat16x2_t",
+          "dst_dtype": "bfloat16x2",
+          "vector_width": 2
+        }
+      ]
+    },
+    "hbeq": {
+      "common": {
+        "cpp_name": "__hbeqx2",
+        "call": "__hbeqx2",
+        "arch": "架构条件：__NPU_ARCH__ == 3510 || 5102",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "params": [
+          "bfloat16x2_t x",
+          "bfloat16x2_t y"
+        ],
+        "arg_dtypes": [
+          "bfloat16x2",
+          "bfloat16x2"
+        ],
+        "return_type": "bool",
+        "dst_dtype": "bool",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 2
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "hbne": {
+      "common": {
+        "cpp_name": "__hbnex2",
+        "call": "__hbnex2",
+        "arch": "架构条件：__NPU_ARCH__ == 3510 || 5102",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "params": [
+          "bfloat16x2_t x",
+          "bfloat16x2_t y"
+        ],
+        "arg_dtypes": [
+          "bfloat16x2",
+          "bfloat16x2"
+        ],
+        "return_type": "bool",
+        "dst_dtype": "bool",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 2
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "hble": {
+      "common": {
+        "cpp_name": "__hblex2",
+        "call": "__hblex2",
+        "arch": "架构条件：__NPU_ARCH__ == 3510 || 5102",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "params": [
+          "bfloat16x2_t x",
+          "bfloat16x2_t y"
+        ],
+        "arg_dtypes": [
+          "bfloat16x2",
+          "bfloat16x2"
+        ],
+        "return_type": "bool",
+        "dst_dtype": "bool",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 2
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "hbge": {
+      "common": {
+        "cpp_name": "__hbgex2",
+        "call": "__hbgex2",
+        "arch": "架构条件：__NPU_ARCH__ == 3510 || 5102",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "params": [
+          "bfloat16x2_t x",
+          "bfloat16x2_t y"
+        ],
+        "arg_dtypes": [
+          "bfloat16x2",
+          "bfloat16x2"
+        ],
+        "return_type": "bool",
+        "dst_dtype": "bool",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 2
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "hblt": {
+      "common": {
+        "cpp_name": "__hbltx2",
+        "call": "__hbltx2",
+        "arch": "架构条件：__NPU_ARCH__ == 3510 || 5102",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "params": [
+          "bfloat16x2_t x",
+          "bfloat16x2_t y"
+        ],
+        "arg_dtypes": [
+          "bfloat16x2",
+          "bfloat16x2"
+        ],
+        "return_type": "bool",
+        "dst_dtype": "bool",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 2
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "hbgt": {
+      "common": {
+        "cpp_name": "__hbgtx2",
+        "call": "__hbgtx2",
+        "arch": "架构条件：__NPU_ARCH__ == 3510 || 5102",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "params": [
+          "bfloat16x2_t x",
+          "bfloat16x2_t y"
+        ],
+        "arg_dtypes": [
+          "bfloat16x2",
+          "bfloat16x2"
+        ],
+        "return_type": "bool",
+        "dst_dtype": "bool",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 2
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "hbequ": {
+      "common": {
+        "cpp_name": "__hbequx2",
+        "call": "__hbequx2",
+        "arch": "架构条件：__NPU_ARCH__ == 3510 || 5102",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "params": [
+          "bfloat16x2_t x",
+          "bfloat16x2_t y"
+        ],
+        "arg_dtypes": [
+          "bfloat16x2",
+          "bfloat16x2"
+        ],
+        "return_type": "bool",
+        "dst_dtype": "bool",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 2
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "hbneu": {
+      "common": {
+        "cpp_name": "__hbneux2",
+        "call": "__hbneux2",
+        "arch": "架构条件：__NPU_ARCH__ == 3510 || 5102",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "params": [
+          "bfloat16x2_t x",
+          "bfloat16x2_t y"
+        ],
+        "arg_dtypes": [
+          "bfloat16x2",
+          "bfloat16x2"
+        ],
+        "return_type": "bool",
+        "dst_dtype": "bool",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 2
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "hbleu": {
+      "common": {
+        "cpp_name": "__hbleux2",
+        "call": "__hbleux2",
+        "arch": "架构条件：__NPU_ARCH__ == 3510 || 5102",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "params": [
+          "bfloat16x2_t x",
+          "bfloat16x2_t y"
+        ],
+        "arg_dtypes": [
+          "bfloat16x2",
+          "bfloat16x2"
+        ],
+        "return_type": "bool",
+        "dst_dtype": "bool",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 2
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "hbgeu": {
+      "common": {
+        "cpp_name": "__hbgeux2",
+        "call": "__hbgeux2",
+        "arch": "架构条件：__NPU_ARCH__ == 3510 || 5102",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "params": [
+          "bfloat16x2_t x",
+          "bfloat16x2_t y"
+        ],
+        "arg_dtypes": [
+          "bfloat16x2",
+          "bfloat16x2"
+        ],
+        "return_type": "bool",
+        "dst_dtype": "bool",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 2
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "hbltu": {
+      "common": {
+        "cpp_name": "__hbltux2",
+        "call": "__hbltux2",
+        "arch": "架构条件：__NPU_ARCH__ == 3510 || 5102",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "params": [
+          "bfloat16x2_t x",
+          "bfloat16x2_t y"
+        ],
+        "arg_dtypes": [
+          "bfloat16x2",
+          "bfloat16x2"
+        ],
+        "return_type": "bool",
+        "dst_dtype": "bool",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 2
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "hbgtu": {
+      "common": {
+        "cpp_name": "__hbgtux2",
+        "call": "__hbgtux2",
+        "arch": "架构条件：__NPU_ARCH__ == 3510 || 5102",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "params": [
+          "bfloat16x2_t x",
+          "bfloat16x2_t y"
+        ],
+        "arg_dtypes": [
+          "bfloat16x2",
+          "bfloat16x2"
+        ],
+        "return_type": "bool",
+        "dst_dtype": "bool",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 2
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "heqx2_mask": {
+      "common": {
+        "cpp_name": "__heqx2_mask",
+        "call": "__heqx2_mask",
+        "arch": "架构条件：__NPU_ARCH__ == 3510 || 5102",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "params": [
+          "bfloat16x2_t x",
+          "bfloat16x2_t y"
+        ],
+        "arg_dtypes": [
+          "bfloat16x2",
+          "bfloat16x2"
+        ],
+        "return_type": "unsigned int",
+        "dst_dtype": "uint32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "hnex2_mask": {
+      "common": {
+        "cpp_name": "__hnex2_mask",
+        "call": "__hnex2_mask",
+        "arch": "架构条件：__NPU_ARCH__ == 3510 || 5102",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "params": [
+          "bfloat16x2_t x",
+          "bfloat16x2_t y"
+        ],
+        "arg_dtypes": [
+          "bfloat16x2",
+          "bfloat16x2"
+        ],
+        "return_type": "unsigned int",
+        "dst_dtype": "uint32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "hlex2_mask": {
+      "common": {
+        "cpp_name": "__hlex2_mask",
+        "call": "__hlex2_mask",
+        "arch": "架构条件：__NPU_ARCH__ == 3510 || 5102",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "params": [
+          "bfloat16x2_t x",
+          "bfloat16x2_t y"
+        ],
+        "arg_dtypes": [
+          "bfloat16x2",
+          "bfloat16x2"
+        ],
+        "return_type": "unsigned int",
+        "dst_dtype": "uint32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "hgex2_mask": {
+      "common": {
+        "cpp_name": "__hgex2_mask",
+        "call": "__hgex2_mask",
+        "arch": "架构条件：__NPU_ARCH__ == 3510 || 5102",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "params": [
+          "bfloat16x2_t x",
+          "bfloat16x2_t y"
+        ],
+        "arg_dtypes": [
+          "bfloat16x2",
+          "bfloat16x2"
+        ],
+        "return_type": "unsigned int",
+        "dst_dtype": "uint32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "hltx2_mask": {
+      "common": {
+        "cpp_name": "__hltx2_mask",
+        "call": "__hltx2_mask",
+        "arch": "架构条件：__NPU_ARCH__ == 3510 || 5102",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "params": [
+          "bfloat16x2_t x",
+          "bfloat16x2_t y"
+        ],
+        "arg_dtypes": [
+          "bfloat16x2",
+          "bfloat16x2"
+        ],
+        "return_type": "unsigned int",
+        "dst_dtype": "uint32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "hgtx2_mask": {
+      "common": {
+        "cpp_name": "__hgtx2_mask",
+        "call": "__hgtx2_mask",
+        "arch": "架构条件：__NPU_ARCH__ == 3510 || 5102",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "params": [
+          "bfloat16x2_t x",
+          "bfloat16x2_t y"
+        ],
+        "arg_dtypes": [
+          "bfloat16x2",
+          "bfloat16x2"
+        ],
+        "return_type": "unsigned int",
+        "dst_dtype": "uint32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "hequx2_mask": {
+      "common": {
+        "cpp_name": "__hequx2_mask",
+        "call": "__hequx2_mask",
+        "arch": "架构条件：__NPU_ARCH__ == 3510 || 5102",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "params": [
+          "bfloat16x2_t x",
+          "bfloat16x2_t y"
+        ],
+        "arg_dtypes": [
+          "bfloat16x2",
+          "bfloat16x2"
+        ],
+        "return_type": "unsigned int",
+        "dst_dtype": "uint32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "hneux2_mask": {
+      "common": {
+        "cpp_name": "__hneux2_mask",
+        "call": "__hneux2_mask",
+        "arch": "架构条件：__NPU_ARCH__ == 3510 || 5102",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "params": [
+          "bfloat16x2_t x",
+          "bfloat16x2_t y"
+        ],
+        "arg_dtypes": [
+          "bfloat16x2",
+          "bfloat16x2"
+        ],
+        "return_type": "unsigned int",
+        "dst_dtype": "uint32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "hleux2_mask": {
+      "common": {
+        "cpp_name": "__hleux2_mask",
+        "call": "__hleux2_mask",
+        "arch": "架构条件：__NPU_ARCH__ == 3510 || 5102",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "params": [
+          "bfloat16x2_t x",
+          "bfloat16x2_t y"
+        ],
+        "arg_dtypes": [
+          "bfloat16x2",
+          "bfloat16x2"
+        ],
+        "return_type": "unsigned int",
+        "dst_dtype": "uint32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "hgeux2_mask": {
+      "common": {
+        "cpp_name": "__hgeux2_mask",
+        "call": "__hgeux2_mask",
+        "arch": "架构条件：__NPU_ARCH__ == 3510 || 5102",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "params": [
+          "bfloat16x2_t x",
+          "bfloat16x2_t y"
+        ],
+        "arg_dtypes": [
+          "bfloat16x2",
+          "bfloat16x2"
+        ],
+        "return_type": "unsigned int",
+        "dst_dtype": "uint32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "hltux2_mask": {
+      "common": {
+        "cpp_name": "__hltux2_mask",
+        "call": "__hltux2_mask",
+        "arch": "架构条件：__NPU_ARCH__ == 3510 || 5102",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "params": [
+          "bfloat16x2_t x",
+          "bfloat16x2_t y"
+        ],
+        "arg_dtypes": [
+          "bfloat16x2",
+          "bfloat16x2"
+        ],
+        "return_type": "unsigned int",
+        "dst_dtype": "uint32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "hgtux2_mask": {
+      "common": {
+        "cpp_name": "__hgtux2_mask",
+        "call": "__hgtux2_mask",
+        "arch": "架构条件：__NPU_ARCH__ == 3510 || 5102",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "params": [
+          "bfloat16x2_t x",
+          "bfloat16x2_t y"
+        ],
+        "arg_dtypes": [
+          "bfloat16x2",
+          "bfloat16x2"
+        ],
+        "return_type": "unsigned int",
+        "dst_dtype": "uint32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "isnan": {
+      "common": {
+        "cpp_name": "__isnanx2",
+        "call": "__isnanx2",
+        "arch": "架构条件：__NPU_ARCH__ == 3510 || 5102",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "bfloat16x2_t x"
+        ],
+        "arg_dtypes": [
+          "bfloat16x2"
+        ],
+        "return_type": "bfloat16x2_t",
+        "dst_dtype": "bfloat16x2",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 2
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "hadd": {
+      "common": {
+        "arch": "架构条件：__NPU_ARCH__ == 3510 || 5102",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "rounding": "",
+        "saturate": false
+      },
+      "candidates": [
+        {
+          "cpp_name": "__haddx2",
+          "call": "__haddx2",
+          "params": [
+            "const bfloat16x2_t x",
+            "const bfloat16x2_t y"
+          ],
+          "arg_dtypes": [
+            "bfloat16x2",
+            "bfloat16x2"
+          ],
+          "return_type": "bfloat16x2_t",
+          "dst_dtype": "bfloat16x2",
+          "vector_width": 2
+        },
+        {
+          "cpp_name": "__hadd",
+          "call": "__hadd",
+          "params": [
+            "const bfloat16_t x",
+            "const bfloat16_t y"
+          ],
+          "arg_dtypes": [
+            "bfloat16",
+            "bfloat16"
+          ],
+          "return_type": "bfloat16_t",
+          "dst_dtype": "bfloat16",
+          "vector_width": 1
+        }
+      ]
+    },
+    "hsub": {
+      "common": {
+        "arch": "架构条件：__NPU_ARCH__ == 3510 || 5102",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "rounding": "",
+        "saturate": false
+      },
+      "candidates": [
+        {
+          "cpp_name": "__hsubx2",
+          "call": "__hsubx2",
+          "params": [
+            "const bfloat16x2_t x",
+            "const bfloat16x2_t y"
+          ],
+          "arg_dtypes": [
+            "bfloat16x2",
+            "bfloat16x2"
+          ],
+          "return_type": "bfloat16x2_t",
+          "dst_dtype": "bfloat16x2",
+          "vector_width": 2
+        },
+        {
+          "cpp_name": "__hsub",
+          "call": "__hsub",
+          "params": [
+            "const bfloat16_t x",
+            "const bfloat16_t y"
+          ],
+          "arg_dtypes": [
+            "bfloat16",
+            "bfloat16"
+          ],
+          "return_type": "bfloat16_t",
+          "dst_dtype": "bfloat16",
+          "vector_width": 1
+        }
+      ]
+    },
+    "hmul": {
+      "common": {
+        "arch": "架构条件：__NPU_ARCH__ == 3510 || 5102",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "rounding": "",
+        "saturate": false
+      },
+      "candidates": [
+        {
+          "cpp_name": "__hmulx2",
+          "call": "__hmulx2",
+          "params": [
+            "const bfloat16x2_t x",
+            "const bfloat16x2_t y"
+          ],
+          "arg_dtypes": [
+            "bfloat16x2",
+            "bfloat16x2"
+          ],
+          "return_type": "bfloat16x2_t",
+          "dst_dtype": "bfloat16x2",
+          "vector_width": 2
+        },
+        {
+          "cpp_name": "__hmul",
+          "call": "__hmul",
+          "params": [
+            "const bfloat16_t x",
+            "const bfloat16_t y"
+          ],
+          "arg_dtypes": [
+            "bfloat16",
+            "bfloat16"
+          ],
+          "return_type": "bfloat16_t",
+          "dst_dtype": "bfloat16",
+          "vector_width": 1
+        }
+      ]
+    },
+    "hdiv": {
+      "common": {
+        "arch": "架构条件：__NPU_ARCH__ == 3510 || 5102",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "rounding": "",
+        "saturate": false
+      },
+      "candidates": [
+        {
+          "cpp_name": "__hdivx2",
+          "call": "__hdivx2",
+          "params": [
+            "const bfloat16x2_t x",
+            "const bfloat16x2_t y"
+          ],
+          "arg_dtypes": [
+            "bfloat16x2",
+            "bfloat16x2"
+          ],
+          "return_type": "bfloat16x2_t",
+          "dst_dtype": "bfloat16x2",
+          "vector_width": 2
+        },
+        {
+          "cpp_name": "__hdiv",
+          "call": "__hdiv",
+          "params": [
+            "const bfloat16_t x",
+            "const bfloat16_t y"
+          ],
+          "arg_dtypes": [
+            "bfloat16",
+            "bfloat16"
+          ],
+          "return_type": "bfloat16_t",
+          "dst_dtype": "bfloat16",
+          "vector_width": 1
+        }
+      ]
+    },
+    "hneg": {
+      "common": {
+        "arch": "架构条件：__NPU_ARCH__ == 3510 || 5102",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "rounding": "",
+        "saturate": false
+      },
+      "candidates": [
+        {
+          "cpp_name": "__hnegx2",
+          "call": "__hnegx2",
+          "params": [
+            "const bfloat16x2_t x"
+          ],
+          "arg_dtypes": [
+            "bfloat16x2"
+          ],
+          "return_type": "bfloat16x2_t",
+          "dst_dtype": "bfloat16x2",
+          "vector_width": 2
+        },
+        {
+          "cpp_name": "__hneg",
+          "call": "__hneg",
+          "params": [
+            "const bfloat16_t x"
+          ],
+          "arg_dtypes": [
+            "bfloat16"
+          ],
+          "return_type": "bfloat16_t",
+          "dst_dtype": "bfloat16",
+          "vector_width": 1
+        }
+      ]
+    },
+    "hmax_nan": {
+      "common": {
+        "cpp_name": "__hmax_nan",
+        "call": "__hmax_nan",
+        "arch": "架构条件：__NPU_ARCH__ == 3510 || 5102",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "params": [
+          "const bfloat16_t x",
+          "const bfloat16_t y"
+        ],
+        "arg_dtypes": [
+          "bfloat16",
+          "bfloat16"
+        ],
+        "return_type": "bfloat16_t",
+        "dst_dtype": "bfloat16",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "hmin_nan": {
+      "common": {
+        "cpp_name": "__hmin_nan",
+        "call": "__hmin_nan",
+        "arch": "架构条件：__NPU_ARCH__ == 3510 || 5102",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "params": [
+          "const bfloat16_t x",
+          "const bfloat16_t y"
+        ],
+        "arg_dtypes": [
+          "bfloat16",
+          "bfloat16"
+        ],
+        "return_type": "bfloat16_t",
+        "dst_dtype": "bfloat16",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "hfma_relu": {
+      "common": {
+        "cpp_name": "__hfma_relu",
+        "call": "__hfma_relu",
+        "arch": "架构条件：__NPU_ARCH__ == 3510 || 5102",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          "",
+          ""
+        ],
+        "params": [
+          "const bfloat16_t x",
+          "const bfloat16_t y",
+          "const bfloat16_t z"
+        ],
+        "arg_dtypes": [
+          "bfloat16",
+          "bfloat16",
+          "bfloat16"
+        ],
+        "return_type": "bfloat16_t",
+        "dst_dtype": "bfloat16",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "hmaxx2_nan": {
+      "common": {
+        "cpp_name": "__hmaxx2_nan",
+        "call": "__hmaxx2_nan",
+        "arch": "架构条件：__NPU_ARCH__ == 3510 || 5102",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "params": [
+          "const bfloat16x2_t x",
+          "const bfloat16x2_t y"
+        ],
+        "arg_dtypes": [
+          "bfloat16x2",
+          "bfloat16x2"
+        ],
+        "return_type": "bfloat16x2_t",
+        "dst_dtype": "bfloat16x2",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "hminx2_nan": {
+      "common": {
+        "cpp_name": "__hminx2_nan",
+        "call": "__hminx2_nan",
+        "arch": "架构条件：__NPU_ARCH__ == 3510 || 5102",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "params": [
+          "const bfloat16x2_t x",
+          "const bfloat16x2_t y"
+        ],
+        "arg_dtypes": [
+          "bfloat16x2",
+          "bfloat16x2"
+        ],
+        "return_type": "bfloat16x2_t",
+        "dst_dtype": "bfloat16x2",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "hfmax2_relu": {
+      "common": {
+        "cpp_name": "__hfmax2_relu",
+        "call": "__hfmax2_relu",
+        "arch": "架构条件：__NPU_ARCH__ == 3510 || 5102",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          "",
+          ""
+        ],
+        "params": [
+          "const bfloat16x2_t x",
+          "const bfloat16x2_t y",
+          "const bfloat16x2_t z"
+        ],
+        "arg_dtypes": [
+          "bfloat16x2",
+          "bfloat16x2",
+          "bfloat16x2"
+        ],
+        "return_type": "bfloat16x2_t",
+        "dst_dtype": "bfloat16x2",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "hcmadd": {
+      "common": {
+        "cpp_name": "__hcmadd",
+        "call": "__hcmadd",
+        "arch": "架构条件：__NPU_ARCH__ == 3510 || 5102",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          "",
+          ""
+        ],
+        "params": [
+          "const bfloat16x2_t x",
+          "const bfloat16x2_t y",
+          "const bfloat16x2_t z"
+        ],
+        "arg_dtypes": [
+          "bfloat16x2",
+          "bfloat16x2",
+          "bfloat16x2"
+        ],
+        "return_type": "bfloat16x2_t",
+        "dst_dtype": "bfloat16x2",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    }
+  },
+  "entry_order": [
+    "hisnan",
+    "hisinf",
+    "habs",
+    "hfma",
+    "hmax",
+    "hmin",
+    "cos",
+    "cos",
+    "sin",
+    "sin",
+    "tanh",
+    "tanh",
+    "exp",
+    "exp",
+    "exp2",
+    "exp2",
+    "exp10",
+    "exp10",
+    "log",
+    "log",
+    "log2",
+    "log2",
+    "log10",
+    "log10",
+    "sqrt",
+    "sqrt",
+    "rsqrt",
+    "rsqrt",
+    "rcp",
+    "rcp",
+    "floor",
+    "floor",
+    "rint",
+    "rint",
+    "ceil",
+    "ceil",
+    "trunc",
+    "trunc",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "floats2bfloat162",
+    "cast",
+    "cast",
+    "halves2bfloat162",
+    "high2bfloat16",
+    "high2bfloat162",
+    "high2float",
+    "highs2bfloat162",
+    "low2bfloat16",
+    "low2bfloat162",
+    "low2float",
+    "lowhigh2highlow",
+    "lows2bfloat162",
+    "cast",
+    "atomic_add",
+    "atomic_add",
+    "atomic_sub",
+    "atomic_exch",
+    "atomic_max",
+    "atomic_max",
+    "atomic_min",
+    "atomic_min",
+    "atomic_cas",
+    "atomic_add",
+    "atomic_add",
+    "atomic_sub",
+    "atomic_exch",
+    "atomic_max",
+    "atomic_max",
+    "atomic_min",
+    "atomic_min",
+    "atomic_cas",
+    "ldcg",
+    "ldcg",
+    "ldca",
+    "ldca",
+    "stcg",
+    "stcg",
+    "stwt",
+    "stwt",
+    "atomic_add",
+    "atomic_add",
+    "atomic_sub",
+    "atomic_exch",
+    "atomic_max",
+    "atomic_max",
+    "atomic_min",
+    "atomic_min",
+    "atomic_cas",
+    "ldcg",
+    "ldcg",
+    "ldca",
+    "ldca",
+    "stcg",
+    "stcg",
+    "stwt",
+    "stwt",
+    "make_bfloat162",
+    "ushort_as_bfloat16",
+    "shfl",
+    "shfl",
+    "shfl_up",
+    "shfl_up",
+    "shfl_down",
+    "shfl_down",
+    "shfl_xor",
+    "shfl_xor",
+    "heq",
+    "hne",
+    "hle",
+    "hge",
+    "hlt",
+    "hgt",
+    "hequ",
+    "hneu",
+    "hleu",
+    "hgeu",
+    "hltu",
+    "hgtu",
+    "hbeq",
+    "hbne",
+    "hble",
+    "hbge",
+    "hblt",
+    "hbgt",
+    "hbequ",
+    "hbneu",
+    "hbleu",
+    "hbgeu",
+    "hbltu",
+    "hbgtu",
+    "heq",
+    "hne",
+    "hle",
+    "hge",
+    "hlt",
+    "hgt",
+    "hequ",
+    "hneu",
+    "hleu",
+    "hgeu",
+    "hltu",
+    "hgtu",
+    "heqx2_mask",
+    "hnex2_mask",
+    "hlex2_mask",
+    "hgex2_mask",
+    "hltx2_mask",
+    "hgtx2_mask",
+    "hequx2_mask",
+    "hneux2_mask",
+    "hleux2_mask",
+    "hgeux2_mask",
+    "hltux2_mask",
+    "hgtux2_mask",
+    "isnan",
+    "hadd",
+    "hsub",
+    "hmul",
+    "hdiv",
+    "habs",
+    "hfma",
+    "hneg",
+    "hadd",
+    "hsub",
+    "hmul",
+    "hdiv",
+    "hneg",
+    "hmax_nan",
+    "hmin_nan",
+    "hfma_relu",
+    "hmax",
+    "hmin",
+    "hmaxx2_nan",
+    "hminx2_nan",
+    "hfmax2_relu",
+    "hcmadd"
+  ]
+}

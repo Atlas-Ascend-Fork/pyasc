@@ -1,0 +1,84 @@
+{
+  "schema_version": 1,
+  "module": "cpp/kernel_simt_print_intf",
+  "header": "cpp/kernel_simt_print_intf.h",
+  "apis": {
+    "pRINTF": {
+      "common": {
+        "cpp_name": "PRINTF",
+        "call": "AscendC::Simt::PRINTF",
+        "owner": "",
+        "member_kind": "",
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "params": [
+          "const __gm__ char* fmt",
+          "Args&&... args"
+        ],
+        "arg_dtypes": [
+          "int8",
+          "unknown"
+        ],
+        "dst_dtype": "",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "arch": "",
+          "template_params": [],
+          "return_type": "void"
+        },
+        {
+          "arch": "非 ASCENDC_CPU_DEBUG；非预编译检查，或预编译检查且定义 __NPU_DEVICE__",
+          "template_params": [
+            {
+              "kind": "type_pack",
+              "name": "Args",
+              "raw": "class... Args"
+            }
+          ],
+          "return_type": "template <class... Args>  inline void"
+        }
+      ]
+    },
+    "printf": {
+      "common": {
+        "cpp_name": "printf",
+        "call": "AscendC::Simt::printf",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "params": [
+          "const __gm__ char* fmt",
+          "Args&&... args"
+        ],
+        "arg_dtypes": [
+          "int8",
+          "unknown"
+        ],
+        "return_type": "void",
+        "dst_dtype": "",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    }
+  },
+  "entry_order": [
+    "pRINTF",
+    "printf",
+    "pRINTF"
+  ]
+}

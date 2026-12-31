@@ -1,0 +1,75 @@
+{
+  "schema_version": 1,
+  "module": "device_sync_functions",
+  "header": "device_sync_functions.h",
+  "apis": {
+    "syncthreads": {
+      "common": {
+        "cpp_name": "asc_syncthreads",
+        "call": "asc_syncthreads",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [],
+        "params": [],
+        "arg_dtypes": [],
+        "return_type": "void",
+        "dst_dtype": "",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "threadfence": {
+      "common": {
+        "cpp_name": "asc_threadfence",
+        "call": "asc_threadfence",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [],
+        "params": [],
+        "arg_dtypes": [],
+        "return_type": "void",
+        "dst_dtype": "",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "threadfence_block": {
+      "common": {
+        "cpp_name": "asc_threadfence_block",
+        "call": "asc_threadfence_block",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [],
+        "params": [],
+        "arg_dtypes": [],
+        "return_type": "void",
+        "dst_dtype": "",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    }
+  },
+  "entry_order": [
+    "syncthreads",
+    "threadfence",
+    "threadfence_block"
+  ]
+}

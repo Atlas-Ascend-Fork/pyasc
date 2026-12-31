@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "module": "common_functions",
+  "header": "common_functions.h",
+  "apis": {
+    "vf_call": {
+      "common": {
+        "cpp_name": "asc_vf_call",
+        "call": "asc_vf_call",
+        "arch": "声明条件：非 PURE_SIMT 模式下声明；架构条件：__NPU_ARCH__ == 3510 || 5102；函数体内 async_invoke 额外条件：__NPU_ARCH__ == 5102，或 SPLIT_CORE_VEC，或 ASCENDC_CPU_DEBUG",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [
+          {
+            "kind": "non_type",
+            "type": "auto",
+            "name": "funcPtr",
+            "raw": "auto funcPtr"
+          },
+          {
+            "kind": "type_pack",
+            "name": "Args",
+            "raw": "typename... Args"
+          }
+        ],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "params": [
+          "dim3 threadNums",
+          "Args &&...args"
+        ],
+        "arg_dtypes": [
+          "unknown",
+          "unknown"
+        ],
+        "return_type": "template <auto funcPtr, typename... Args> __aicore__ inline void",
+        "dst_dtype": "",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    }
+  },
+  "entry_order": [
+    "vf_call"
+  ]
+}

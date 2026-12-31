@@ -1,0 +1,3354 @@
+{
+  "schema_version": 1,
+  "module": "math_functions",
+  "header": "math_functions.h",
+  "apis": {
+    "lroundf": {
+      "common": {
+        "cpp_name": "lroundf",
+        "call": "lroundf",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "float x"
+        ],
+        "arg_dtypes": [
+          "float32"
+        ],
+        "return_type": "long int",
+        "dst_dtype": "int64",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "llroundf": {
+      "common": {
+        "cpp_name": "llroundf",
+        "call": "llroundf",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "float x"
+        ],
+        "arg_dtypes": [
+          "float32"
+        ],
+        "return_type": "long long int",
+        "dst_dtype": "int64",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "lrintf": {
+      "common": {
+        "cpp_name": "lrintf",
+        "call": "lrintf",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "float x"
+        ],
+        "arg_dtypes": [
+          "float32"
+        ],
+        "return_type": "long int",
+        "dst_dtype": "int64",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "llrintf": {
+      "common": {
+        "cpp_name": "llrintf",
+        "call": "llrintf",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "float x"
+        ],
+        "arg_dtypes": [
+          "float32"
+        ],
+        "return_type": "long long int",
+        "dst_dtype": "int64",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "trunc": {
+      "common": {
+        "cpp_name": "truncf",
+        "call": "truncf",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "float x"
+        ],
+        "arg_dtypes": [
+          "float32"
+        ],
+        "return_type": "float",
+        "dst_dtype": "float32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "roundf": {
+      "common": {
+        "cpp_name": "roundf",
+        "call": "roundf",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "float x"
+        ],
+        "arg_dtypes": [
+          "float32"
+        ],
+        "return_type": "float",
+        "dst_dtype": "float32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "rint": {
+      "common": {
+        "cpp_name": "rintf",
+        "call": "rintf",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "float x"
+        ],
+        "arg_dtypes": [
+          "float32"
+        ],
+        "return_type": "float",
+        "dst_dtype": "float32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "floor": {
+      "common": {
+        "cpp_name": "floorf",
+        "call": "floorf",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "float x"
+        ],
+        "arg_dtypes": [
+          "float32"
+        ],
+        "return_type": "float",
+        "dst_dtype": "float32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "ceil": {
+      "common": {
+        "cpp_name": "ceilf",
+        "call": "ceilf",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "float x"
+        ],
+        "arg_dtypes": [
+          "float32"
+        ],
+        "return_type": "float",
+        "dst_dtype": "float32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "fabs": {
+      "common": {
+        "cpp_name": "fabsf",
+        "call": "fabsf",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "float x"
+        ],
+        "arg_dtypes": [
+          "float32"
+        ],
+        "return_type": "float",
+        "dst_dtype": "float32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "fma": {
+      "common": {
+        "cpp_name": "fmaf",
+        "call": "fmaf",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          "",
+          ""
+        ],
+        "params": [
+          "float x",
+          "float y",
+          "float z"
+        ],
+        "arg_dtypes": [
+          "float32",
+          "float32",
+          "float32"
+        ],
+        "return_type": "float",
+        "dst_dtype": "float32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "exp": {
+      "common": {
+        "cpp_name": "expf",
+        "call": "expf",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "float x"
+        ],
+        "arg_dtypes": [
+          "float32"
+        ],
+        "return_type": "float",
+        "dst_dtype": "float32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "log": {
+      "common": {
+        "cpp_name": "logf",
+        "call": "logf",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "float x"
+        ],
+        "arg_dtypes": [
+          "float32"
+        ],
+        "return_type": "float",
+        "dst_dtype": "float32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "log2": {
+      "common": {
+        "cpp_name": "log2f",
+        "call": "log2f",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "float x"
+        ],
+        "arg_dtypes": [
+          "float32"
+        ],
+        "return_type": "float",
+        "dst_dtype": "float32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "sqrt": {
+      "common": {
+        "cpp_name": "sqrtf",
+        "call": "sqrtf",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "float x"
+        ],
+        "arg_dtypes": [
+          "float32"
+        ],
+        "return_type": "float",
+        "dst_dtype": "float32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "rsqrt": {
+      "common": {
+        "cpp_name": "rsqrtf",
+        "call": "rsqrtf",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "float x"
+        ],
+        "arg_dtypes": [
+          "float32"
+        ],
+        "return_type": "float",
+        "dst_dtype": "float32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "normcdfinvf": {
+      "common": {
+        "cpp_name": "normcdfinvf",
+        "call": "normcdfinvf",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "float x"
+        ],
+        "arg_dtypes": [
+          "float32"
+        ],
+        "return_type": "float",
+        "dst_dtype": "float32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "modff": {
+      "common": {
+        "cpp_name": "modff",
+        "call": "modff",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "arg_dtypes": [
+          "float32",
+          "float32"
+        ],
+        "return_type": "float",
+        "dst_dtype": "float32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "params": [
+            "float x",
+            "float *n"
+          ]
+        },
+        {
+          "params": [
+            "float x",
+            "__ubuf__ float *n"
+          ]
+        },
+        {
+          "params": [
+            "float x",
+            "__gm__ float *n"
+          ]
+        }
+      ]
+    },
+    "isfinite": {
+      "common": {
+        "cpp_name": "isfinite",
+        "call": "isfinite",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "float x"
+        ],
+        "arg_dtypes": [
+          "float32"
+        ],
+        "return_type": "bool",
+        "dst_dtype": "bool",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "isnan": {
+      "common": {
+        "cpp_name": "isnan",
+        "call": "isnan",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "float x"
+        ],
+        "arg_dtypes": [
+          "float32"
+        ],
+        "return_type": "bool",
+        "dst_dtype": "bool",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "isinf": {
+      "common": {
+        "cpp_name": "isinf",
+        "call": "isinf",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "float x"
+        ],
+        "arg_dtypes": [
+          "float32"
+        ],
+        "return_type": "bool",
+        "dst_dtype": "bool",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "fdimf": {
+      "common": {
+        "cpp_name": "fdimf",
+        "call": "fdimf",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "params": [
+          "float x",
+          "float y"
+        ],
+        "arg_dtypes": [
+          "float32",
+          "float32"
+        ],
+        "return_type": "float",
+        "dst_dtype": "float32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "remquof": {
+      "common": {
+        "cpp_name": "remquof",
+        "call": "remquof",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          "",
+          ""
+        ],
+        "arg_dtypes": [
+          "float32",
+          "float32",
+          "int32"
+        ],
+        "return_type": "float",
+        "dst_dtype": "float32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "params": [
+            "float x",
+            "float y",
+            "int *quo"
+          ]
+        },
+        {
+          "params": [
+            "float x",
+            "float y",
+            "__ubuf__ int *quo"
+          ]
+        },
+        {
+          "params": [
+            "float x",
+            "float y",
+            "__gm__ int *quo"
+          ]
+        }
+      ]
+    },
+    "fmodf": {
+      "common": {
+        "cpp_name": "fmodf",
+        "call": "fmodf",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "params": [
+          "float x",
+          "float y"
+        ],
+        "arg_dtypes": [
+          "float32",
+          "float32"
+        ],
+        "return_type": "float",
+        "dst_dtype": "float32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "remainderf": {
+      "common": {
+        "cpp_name": "remainderf",
+        "call": "remainderf",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "params": [
+          "float x",
+          "float y"
+        ],
+        "arg_dtypes": [
+          "float32",
+          "float32"
+        ],
+        "return_type": "float",
+        "dst_dtype": "float32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "copysignf": {
+      "common": {
+        "cpp_name": "copysignf",
+        "call": "copysignf",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "params": [
+          "float x",
+          "float y"
+        ],
+        "arg_dtypes": [
+          "float32",
+          "float32"
+        ],
+        "return_type": "float",
+        "dst_dtype": "float32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "nearbyintf": {
+      "common": {
+        "cpp_name": "nearbyintf",
+        "call": "nearbyintf",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "float x"
+        ],
+        "arg_dtypes": [
+          "float32"
+        ],
+        "return_type": "float",
+        "dst_dtype": "float32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "nextafterf": {
+      "common": {
+        "cpp_name": "nextafterf",
+        "call": "nextafterf",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "params": [
+          "float x",
+          "float y"
+        ],
+        "arg_dtypes": [
+          "float32",
+          "float32"
+        ],
+        "return_type": "float",
+        "dst_dtype": "float32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "scalbnf": {
+      "common": {
+        "cpp_name": "scalbnf",
+        "call": "scalbnf",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "params": [
+          "float x",
+          "int32_t n"
+        ],
+        "arg_dtypes": [
+          "float32",
+          "int32"
+        ],
+        "return_type": "float",
+        "dst_dtype": "float32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "scalblnf": {
+      "common": {
+        "cpp_name": "scalblnf",
+        "call": "scalblnf",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "params": [
+          "float x",
+          "int64_t n"
+        ],
+        "arg_dtypes": [
+          "float32",
+          "int64"
+        ],
+        "return_type": "float",
+        "dst_dtype": "float32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "fmax": {
+      "common": {
+        "cpp_name": "fmaxf",
+        "call": "fmaxf",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "params": [
+          "float x",
+          "float y"
+        ],
+        "arg_dtypes": [
+          "float32",
+          "float32"
+        ],
+        "return_type": "float",
+        "dst_dtype": "float32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "fmin": {
+      "common": {
+        "cpp_name": "fminf",
+        "call": "fminf",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "params": [
+          "float x",
+          "float y"
+        ],
+        "arg_dtypes": [
+          "float32",
+          "float32"
+        ],
+        "return_type": "float",
+        "dst_dtype": "float32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "tan": {
+      "common": {
+        "cpp_name": "tanf",
+        "call": "tanf",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "float x"
+        ],
+        "arg_dtypes": [
+          "float32"
+        ],
+        "return_type": "float",
+        "dst_dtype": "float32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "tanh": {
+      "common": {
+        "cpp_name": "tanhf",
+        "call": "tanhf",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "float x"
+        ],
+        "arg_dtypes": [
+          "float32"
+        ],
+        "return_type": "float",
+        "dst_dtype": "float32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "tanpif": {
+      "common": {
+        "cpp_name": "tanpif",
+        "call": "tanpif",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "float x"
+        ],
+        "arg_dtypes": [
+          "float32"
+        ],
+        "return_type": "float",
+        "dst_dtype": "float32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "atanf": {
+      "common": {
+        "cpp_name": "atanf",
+        "call": "atanf",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "float x"
+        ],
+        "arg_dtypes": [
+          "float32"
+        ],
+        "return_type": "float",
+        "dst_dtype": "float32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "atan2f": {
+      "common": {
+        "cpp_name": "atan2f",
+        "call": "atan2f",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "params": [
+          "float y",
+          "float x"
+        ],
+        "arg_dtypes": [
+          "float32",
+          "float32"
+        ],
+        "return_type": "float",
+        "dst_dtype": "float32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "atanhf": {
+      "common": {
+        "cpp_name": "atanhf",
+        "call": "atanhf",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "float x"
+        ],
+        "arg_dtypes": [
+          "float32"
+        ],
+        "return_type": "float",
+        "dst_dtype": "float32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "cos": {
+      "common": {
+        "cpp_name": "cosf",
+        "call": "cosf",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "float x"
+        ],
+        "arg_dtypes": [
+          "float32"
+        ],
+        "return_type": "float",
+        "dst_dtype": "float32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "coshf": {
+      "common": {
+        "cpp_name": "coshf",
+        "call": "coshf",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "float x"
+        ],
+        "arg_dtypes": [
+          "float32"
+        ],
+        "return_type": "float",
+        "dst_dtype": "float32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "cospif": {
+      "common": {
+        "cpp_name": "cospif",
+        "call": "cospif",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "float x"
+        ],
+        "arg_dtypes": [
+          "float32"
+        ],
+        "return_type": "float",
+        "dst_dtype": "float32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "asinf": {
+      "common": {
+        "cpp_name": "asinf",
+        "call": "asinf",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "float x"
+        ],
+        "arg_dtypes": [
+          "float32"
+        ],
+        "return_type": "float",
+        "dst_dtype": "float32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "acosf": {
+      "common": {
+        "cpp_name": "acosf",
+        "call": "acosf",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "float x"
+        ],
+        "arg_dtypes": [
+          "float32"
+        ],
+        "return_type": "float",
+        "dst_dtype": "float32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "acoshf": {
+      "common": {
+        "cpp_name": "acoshf",
+        "call": "acoshf",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "float x"
+        ],
+        "arg_dtypes": [
+          "float32"
+        ],
+        "return_type": "float",
+        "dst_dtype": "float32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "sin": {
+      "common": {
+        "cpp_name": "sinf",
+        "call": "sinf",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "float x"
+        ],
+        "arg_dtypes": [
+          "float32"
+        ],
+        "return_type": "float",
+        "dst_dtype": "float32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "sinhf": {
+      "common": {
+        "cpp_name": "sinhf",
+        "call": "sinhf",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "float x"
+        ],
+        "arg_dtypes": [
+          "float32"
+        ],
+        "return_type": "float",
+        "dst_dtype": "float32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "sinpif": {
+      "common": {
+        "cpp_name": "sinpif",
+        "call": "sinpif",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "float x"
+        ],
+        "arg_dtypes": [
+          "float32"
+        ],
+        "return_type": "float",
+        "dst_dtype": "float32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "asinhf": {
+      "common": {
+        "cpp_name": "asinhf",
+        "call": "asinhf",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "float x"
+        ],
+        "arg_dtypes": [
+          "float32"
+        ],
+        "return_type": "float",
+        "dst_dtype": "float32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "sincosf": {
+      "common": {
+        "cpp_name": "sincosf",
+        "call": "sincosf",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          "",
+          ""
+        ],
+        "arg_dtypes": [
+          "float32",
+          "float32",
+          "float32"
+        ],
+        "return_type": "void",
+        "dst_dtype": "",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "arch": "",
+          "params": [
+            "float x",
+            "float *s",
+            "float *c"
+          ]
+        },
+        {
+          "arch": "",
+          "params": [
+            "float x",
+            "float *s",
+            "__ubuf__ float *c"
+          ]
+        },
+        {
+          "arch": "",
+          "params": [
+            "float x",
+            "float *s",
+            "__gm__ float *c"
+          ]
+        },
+        {
+          "arch": "",
+          "params": [
+            "float x",
+            "__gm__ float *s",
+            "float *c"
+          ]
+        },
+        {
+          "arch": "",
+          "params": [
+            "float x",
+            "__gm__ float *s",
+            "__ubuf__ float *c"
+          ]
+        },
+        {
+          "arch": "",
+          "params": [
+            "float x",
+            "__gm__ float *s",
+            "__gm__  float *c"
+          ]
+        },
+        {
+          "arch": "",
+          "params": [
+            "float x",
+            "__ubuf__ float *s",
+            "float *c"
+          ]
+        },
+        {
+          "arch": "",
+          "params": [
+            "float x",
+            "__ubuf__ float *s",
+            "__ubuf__ float *c"
+          ]
+        },
+        {
+          "arch": "",
+          "params": [
+            "float x",
+            "__ubuf__ float *s",
+            "__gm__ float *c"
+          ]
+        },
+        {
+          "arch": "非 PURE_SIMT 模式下声明",
+          "params": [
+            "float x",
+            "__gm__ float *s",
+            "__gm__ float *c"
+          ]
+        }
+      ]
+    },
+    "sincospif": {
+      "common": {
+        "cpp_name": "sincospif",
+        "call": "sincospif",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          "",
+          ""
+        ],
+        "arg_dtypes": [
+          "float32",
+          "float32",
+          "float32"
+        ],
+        "return_type": "void",
+        "dst_dtype": "",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "params": [
+            "float x",
+            "float *s",
+            "float *c"
+          ]
+        },
+        {
+          "params": [
+            "float x",
+            "float *s",
+            "__ubuf__ float *c"
+          ]
+        },
+        {
+          "params": [
+            "float x",
+            "float *s",
+            "__gm__ float *c"
+          ]
+        },
+        {
+          "params": [
+            "float x",
+            "__ubuf__ float *s",
+            "float *c"
+          ]
+        },
+        {
+          "params": [
+            "float x",
+            "__ubuf__ float *s",
+            "__ubuf__ float *c"
+          ]
+        },
+        {
+          "params": [
+            "float x",
+            "__ubuf__ float *s",
+            "__gm__ float *c"
+          ]
+        },
+        {
+          "params": [
+            "float x",
+            "__gm__ float *s",
+            "float *c"
+          ]
+        },
+        {
+          "params": [
+            "float x",
+            "__gm__ float *s",
+            "__ubuf__ float *c"
+          ]
+        },
+        {
+          "params": [
+            "float x",
+            "__gm__ float *s",
+            "__gm__ float *c"
+          ]
+        }
+      ]
+    },
+    "powf": {
+      "common": {
+        "cpp_name": "powf",
+        "call": "powf",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "params": [
+          "float x",
+          "float y"
+        ],
+        "arg_dtypes": [
+          "float32",
+          "float32"
+        ],
+        "return_type": "float",
+        "dst_dtype": "float32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "exp2": {
+      "common": {
+        "cpp_name": "exp2f",
+        "call": "exp2f",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "float x"
+        ],
+        "arg_dtypes": [
+          "float32"
+        ],
+        "return_type": "float",
+        "dst_dtype": "float32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "exp10": {
+      "common": {
+        "cpp_name": "exp10f",
+        "call": "exp10f",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "float x"
+        ],
+        "arg_dtypes": [
+          "float32"
+        ],
+        "return_type": "float",
+        "dst_dtype": "float32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "expm1f": {
+      "common": {
+        "cpp_name": "expm1f",
+        "call": "expm1f",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "float x"
+        ],
+        "arg_dtypes": [
+          "float32"
+        ],
+        "return_type": "float",
+        "dst_dtype": "float32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "frexpf": {
+      "common": {
+        "cpp_name": "frexpf",
+        "call": "frexpf",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "arg_dtypes": [
+          "float32",
+          "int32"
+        ],
+        "return_type": "float",
+        "dst_dtype": "float32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "params": [
+            "float x",
+            "int *exp"
+          ]
+        },
+        {
+          "params": [
+            "float x",
+            "__ubuf__ int *exp"
+          ]
+        },
+        {
+          "params": [
+            "float x",
+            "__gm__ int *exp"
+          ]
+        }
+      ]
+    },
+    "ldexpf": {
+      "common": {
+        "cpp_name": "ldexpf",
+        "call": "ldexpf",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "params": [
+          "float x",
+          "int exp"
+        ],
+        "arg_dtypes": [
+          "float32",
+          "int32"
+        ],
+        "return_type": "float",
+        "dst_dtype": "float32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "hypotf": {
+      "common": {
+        "cpp_name": "hypotf",
+        "call": "hypotf",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "params": [
+          "float x",
+          "float y"
+        ],
+        "arg_dtypes": [
+          "float32",
+          "float32"
+        ],
+        "return_type": "float",
+        "dst_dtype": "float32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "rhypotf": {
+      "common": {
+        "cpp_name": "rhypotf",
+        "call": "rhypotf",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "params": [
+          "float x",
+          "float y"
+        ],
+        "arg_dtypes": [
+          "float32",
+          "float32"
+        ],
+        "return_type": "float",
+        "dst_dtype": "float32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "norm3df": {
+      "common": {
+        "cpp_name": "norm3df",
+        "call": "norm3df",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          "",
+          ""
+        ],
+        "params": [
+          "float a",
+          "float b",
+          "float c"
+        ],
+        "arg_dtypes": [
+          "float32",
+          "float32",
+          "float32"
+        ],
+        "return_type": "float",
+        "dst_dtype": "float32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "rnorm3df": {
+      "common": {
+        "cpp_name": "rnorm3df",
+        "call": "rnorm3df",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          "",
+          ""
+        ],
+        "params": [
+          "float a",
+          "float b",
+          "float c"
+        ],
+        "arg_dtypes": [
+          "float32",
+          "float32",
+          "float32"
+        ],
+        "return_type": "float",
+        "dst_dtype": "float32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "norm4df": {
+      "common": {
+        "cpp_name": "norm4df",
+        "call": "norm4df",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          "",
+          "",
+          ""
+        ],
+        "params": [
+          "float a",
+          "float b",
+          "float c",
+          "float d"
+        ],
+        "arg_dtypes": [
+          "float32",
+          "float32",
+          "float32",
+          "float32"
+        ],
+        "return_type": "float",
+        "dst_dtype": "float32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "rnorm4df": {
+      "common": {
+        "cpp_name": "rnorm4df",
+        "call": "rnorm4df",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          "",
+          "",
+          ""
+        ],
+        "params": [
+          "float a",
+          "float b",
+          "float c",
+          "float d"
+        ],
+        "arg_dtypes": [
+          "float32",
+          "float32",
+          "float32",
+          "float32"
+        ],
+        "return_type": "float",
+        "dst_dtype": "float32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "normf": {
+      "common": {
+        "cpp_name": "normf",
+        "call": "normf",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "arg_dtypes": [
+          "int32",
+          "float32"
+        ],
+        "return_type": "float",
+        "dst_dtype": "float32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "params": [
+            "int n",
+            "float* a"
+          ]
+        },
+        {
+          "params": [
+            "int n",
+            "__gm__ float* a"
+          ]
+        },
+        {
+          "params": [
+            "int n",
+            "__ubuf__ float* a"
+          ]
+        }
+      ]
+    },
+    "rnormf": {
+      "common": {
+        "cpp_name": "rnormf",
+        "call": "rnormf",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "arg_dtypes": [
+          "int32",
+          "float32"
+        ],
+        "return_type": "float",
+        "dst_dtype": "float32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "params": [
+            "int n",
+            "float* a"
+          ]
+        },
+        {
+          "params": [
+            "int n",
+            "__ubuf__ float* a"
+          ]
+        },
+        {
+          "params": [
+            "int n",
+            "__gm__ float* a"
+          ]
+        }
+      ]
+    },
+    "log10": {
+      "common": {
+        "cpp_name": "log10f",
+        "call": "log10f",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "float x"
+        ],
+        "arg_dtypes": [
+          "float32"
+        ],
+        "return_type": "float",
+        "dst_dtype": "float32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "log1pf": {
+      "common": {
+        "cpp_name": "log1pf",
+        "call": "log1pf",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "float x"
+        ],
+        "arg_dtypes": [
+          "float32"
+        ],
+        "return_type": "float",
+        "dst_dtype": "float32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "logbf": {
+      "common": {
+        "cpp_name": "logbf",
+        "call": "logbf",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "float x"
+        ],
+        "arg_dtypes": [
+          "float32"
+        ],
+        "return_type": "float",
+        "dst_dtype": "float32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "ilogbf": {
+      "common": {
+        "arch": "",
+        "arg_dtypes": [
+          "float32"
+        ],
+        "arg_template_vars": [
+          ""
+        ],
+        "call": "ilogbf",
+        "cpp_name": "ilogbf",
+        "dst_dtype": "int32",
+        "member_kind": "",
+        "owner": "",
+        "params": [
+          "float x"
+        ],
+        "return_type": "int",
+        "rounding": "",
+        "saturate": false,
+        "template_params": [],
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "cbrtf": {
+      "common": {
+        "cpp_name": "cbrtf",
+        "call": "cbrtf",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "float x"
+        ],
+        "arg_dtypes": [
+          "float32"
+        ],
+        "return_type": "float",
+        "dst_dtype": "float32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "rcbrtf": {
+      "common": {
+        "cpp_name": "rcbrtf",
+        "call": "rcbrtf",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "float x"
+        ],
+        "arg_dtypes": [
+          "float32"
+        ],
+        "return_type": "float",
+        "dst_dtype": "float32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "erff": {
+      "common": {
+        "cpp_name": "erff",
+        "call": "erff",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "float x"
+        ],
+        "arg_dtypes": [
+          "float32"
+        ],
+        "return_type": "float",
+        "dst_dtype": "float32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "erfcf": {
+      "common": {
+        "cpp_name": "erfcf",
+        "call": "erfcf",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "float x"
+        ],
+        "arg_dtypes": [
+          "float32"
+        ],
+        "return_type": "float",
+        "dst_dtype": "float32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "erfinvf": {
+      "common": {
+        "cpp_name": "erfinvf",
+        "call": "erfinvf",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "float x"
+        ],
+        "arg_dtypes": [
+          "float32"
+        ],
+        "return_type": "float",
+        "dst_dtype": "float32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "erfcinvf": {
+      "common": {
+        "cpp_name": "erfcinvf",
+        "call": "erfcinvf",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "float x"
+        ],
+        "arg_dtypes": [
+          "float32"
+        ],
+        "return_type": "float",
+        "dst_dtype": "float32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "erfcxf": {
+      "common": {
+        "cpp_name": "erfcxf",
+        "call": "erfcxf",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "float x"
+        ],
+        "arg_dtypes": [
+          "float32"
+        ],
+        "return_type": "float",
+        "dst_dtype": "float32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "tgammaf": {
+      "common": {
+        "cpp_name": "tgammaf",
+        "call": "tgammaf",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "float x"
+        ],
+        "arg_dtypes": [
+          "float32"
+        ],
+        "return_type": "float",
+        "dst_dtype": "float32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "lgammaf": {
+      "common": {
+        "cpp_name": "lgammaf",
+        "call": "lgammaf",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "float x"
+        ],
+        "arg_dtypes": [
+          "float32"
+        ],
+        "return_type": "float",
+        "dst_dtype": "float32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "cyl_bessel_i0f": {
+      "common": {
+        "cpp_name": "cyl_bessel_i0f",
+        "call": "cyl_bessel_i0f",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "float x"
+        ],
+        "arg_dtypes": [
+          "float32"
+        ],
+        "return_type": "float",
+        "dst_dtype": "float32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "cyl_bessel_i1f": {
+      "common": {
+        "cpp_name": "cyl_bessel_i1f",
+        "call": "cyl_bessel_i1f",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "float x"
+        ],
+        "arg_dtypes": [
+          "float32"
+        ],
+        "return_type": "float",
+        "dst_dtype": "float32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "normcdff": {
+      "common": {
+        "cpp_name": "normcdff",
+        "call": "normcdff",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "float x"
+        ],
+        "arg_dtypes": [
+          "float32"
+        ],
+        "return_type": "float",
+        "dst_dtype": "float32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "j0f": {
+      "common": {
+        "cpp_name": "j0f",
+        "call": "j0f",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "float x"
+        ],
+        "arg_dtypes": [
+          "float32"
+        ],
+        "return_type": "float",
+        "dst_dtype": "float32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "j1f": {
+      "common": {
+        "cpp_name": "j1f",
+        "call": "j1f",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "float x"
+        ],
+        "arg_dtypes": [
+          "float32"
+        ],
+        "return_type": "float",
+        "dst_dtype": "float32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "jnf": {
+      "common": {
+        "cpp_name": "jnf",
+        "call": "jnf",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "params": [
+          "int n",
+          "float x"
+        ],
+        "arg_dtypes": [
+          "int32",
+          "float32"
+        ],
+        "return_type": "float",
+        "dst_dtype": "float32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "y0f": {
+      "common": {
+        "cpp_name": "y0f",
+        "call": "y0f",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "float x"
+        ],
+        "arg_dtypes": [
+          "float32"
+        ],
+        "return_type": "float",
+        "dst_dtype": "float32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "y1f": {
+      "common": {
+        "cpp_name": "y1f",
+        "call": "y1f",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "float x"
+        ],
+        "arg_dtypes": [
+          "float32"
+        ],
+        "return_type": "float",
+        "dst_dtype": "float32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "ynf": {
+      "common": {
+        "cpp_name": "ynf",
+        "call": "ynf",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "params": [
+          "int n",
+          "float x"
+        ],
+        "arg_dtypes": [
+          "int32",
+          "float32"
+        ],
+        "return_type": "float",
+        "dst_dtype": "float32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "labs": {
+      "common": {
+        "cpp_name": "labs",
+        "call": "labs",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "long int x"
+        ],
+        "arg_dtypes": [
+          "int64"
+        ],
+        "return_type": "long int",
+        "dst_dtype": "int64",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "llabs": {
+      "common": {
+        "cpp_name": "llabs",
+        "call": "llabs",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "long long int x"
+        ],
+        "arg_dtypes": [
+          "int64"
+        ],
+        "return_type": "long long int",
+        "dst_dtype": "int64",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "llmax": {
+      "common": {
+        "cpp_name": "llmax",
+        "call": "llmax",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "params": [
+          "const long long int x",
+          "const long long int y"
+        ],
+        "arg_dtypes": [
+          "int64",
+          "int64"
+        ],
+        "return_type": "long long int",
+        "dst_dtype": "int64",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "ullmax": {
+      "common": {
+        "cpp_name": "ullmax",
+        "call": "ullmax",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "params": [
+          "const unsigned long long int x",
+          "const unsigned long long int y"
+        ],
+        "arg_dtypes": [
+          "uint64",
+          "uint64"
+        ],
+        "return_type": "unsigned long long int",
+        "dst_dtype": "uint64",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "umax": {
+      "common": {
+        "cpp_name": "umax",
+        "call": "umax",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "params": [
+          "const unsigned int x",
+          "const unsigned int y"
+        ],
+        "arg_dtypes": [
+          "uint32",
+          "uint32"
+        ],
+        "return_type": "unsigned int",
+        "dst_dtype": "uint32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "llmin": {
+      "common": {
+        "cpp_name": "llmin",
+        "call": "llmin",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "params": [
+          "const long long int x",
+          "const long long int y"
+        ],
+        "arg_dtypes": [
+          "int64",
+          "int64"
+        ],
+        "return_type": "long long int",
+        "dst_dtype": "int64",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "ullmin": {
+      "common": {
+        "cpp_name": "ullmin",
+        "call": "ullmin",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "params": [
+          "const unsigned long long int x",
+          "const unsigned long long int y"
+        ],
+        "arg_dtypes": [
+          "uint64",
+          "uint64"
+        ],
+        "return_type": "unsigned long long int",
+        "dst_dtype": "uint64",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "umin": {
+      "common": {
+        "cpp_name": "umin",
+        "call": "umin",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "params": [
+          "const unsigned int x",
+          "const unsigned int y"
+        ],
+        "arg_dtypes": [
+          "uint32",
+          "uint32"
+        ],
+        "return_type": "unsigned int",
+        "dst_dtype": "uint32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "fdividef": {
+      "common": {
+        "cpp_name": "fdividef",
+        "call": "fdividef",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "params": [
+          "float x",
+          "float y"
+        ],
+        "arg_dtypes": [
+          "float32",
+          "float32"
+        ],
+        "return_type": "float",
+        "dst_dtype": "float32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "signbit": {
+      "common": {
+        "cpp_name": "signbit",
+        "call": "signbit",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "float x"
+        ],
+        "arg_dtypes": [
+          "float32"
+        ],
+        "return_type": "int",
+        "dst_dtype": "int32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "max": {
+      "common": {
+        "cpp_name": "max",
+        "call": "max",
+        "arch": "PURE_SIMT 模式下声明；非 PURE_SIMT 分支为 static __callee__；架构条件：__NPU_ARCH__ == 3510；非 ASCENDC_CPU_DEBUG",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "params": [
+            "long long x",
+            "long long y"
+          ],
+          "arg_dtypes": [
+            "int64",
+            "int64"
+          ],
+          "return_type": "long long",
+          "dst_dtype": "int64"
+        },
+        {
+          "params": [
+            "unsigned long long x",
+            "unsigned long long y"
+          ],
+          "arg_dtypes": [
+            "uint64",
+            "uint64"
+          ],
+          "return_type": "unsigned long long",
+          "dst_dtype": "uint64"
+        },
+        {
+          "params": [
+            "unsigned int x",
+            "unsigned int y"
+          ],
+          "arg_dtypes": [
+            "uint32",
+            "uint32"
+          ],
+          "return_type": "unsigned int",
+          "dst_dtype": "uint32"
+        },
+        {
+          "params": [
+            "long x",
+            "long y"
+          ],
+          "arg_dtypes": [
+            "int64",
+            "int64"
+          ],
+          "return_type": "long",
+          "dst_dtype": "int64"
+        },
+        {
+          "params": [
+            "int x",
+            "int y"
+          ],
+          "arg_dtypes": [
+            "int32",
+            "int32"
+          ],
+          "return_type": "int",
+          "dst_dtype": "int32"
+        },
+        {
+          "params": [
+            "short x",
+            "short y"
+          ],
+          "arg_dtypes": [
+            "int16",
+            "int16"
+          ],
+          "return_type": "short",
+          "dst_dtype": "int16"
+        },
+        {
+          "params": [
+            "char x",
+            "char y"
+          ],
+          "arg_dtypes": [
+            "int8",
+            "int8"
+          ],
+          "return_type": "char",
+          "dst_dtype": "int8"
+        },
+        {
+          "params": [
+            "unsigned long x",
+            "unsigned long y"
+          ],
+          "arg_dtypes": [
+            "uint64",
+            "uint64"
+          ],
+          "return_type": "unsigned long",
+          "dst_dtype": "uint64"
+        },
+        {
+          "params": [
+            "unsigned short x",
+            "unsigned short y"
+          ],
+          "arg_dtypes": [
+            "uint16",
+            "uint16"
+          ],
+          "return_type": "unsigned short",
+          "dst_dtype": "uint16"
+        },
+        {
+          "params": [
+            "unsigned char x",
+            "unsigned char y"
+          ],
+          "arg_dtypes": [
+            "uint8",
+            "uint8"
+          ],
+          "return_type": "unsigned char",
+          "dst_dtype": "uint8"
+        }
+      ]
+    },
+    "min": {
+      "common": {
+        "cpp_name": "min",
+        "call": "min",
+        "arch": "PURE_SIMT 模式下声明；非 PURE_SIMT 分支为 static __callee__；架构条件：__NPU_ARCH__ == 3510；非 ASCENDC_CPU_DEBUG",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          ""
+        ],
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "params": [
+            "long long x",
+            "long long y"
+          ],
+          "arg_dtypes": [
+            "int64",
+            "int64"
+          ],
+          "return_type": "long long",
+          "dst_dtype": "int64"
+        },
+        {
+          "params": [
+            "unsigned long long x",
+            "unsigned long long y"
+          ],
+          "arg_dtypes": [
+            "uint64",
+            "uint64"
+          ],
+          "return_type": "unsigned long long",
+          "dst_dtype": "uint64"
+        },
+        {
+          "params": [
+            "unsigned int x",
+            "unsigned int y"
+          ],
+          "arg_dtypes": [
+            "uint32",
+            "uint32"
+          ],
+          "return_type": "unsigned int",
+          "dst_dtype": "uint32"
+        },
+        {
+          "params": [
+            "long x",
+            "long y"
+          ],
+          "arg_dtypes": [
+            "int64",
+            "int64"
+          ],
+          "return_type": "long",
+          "dst_dtype": "int64"
+        },
+        {
+          "params": [
+            "int x",
+            "int y"
+          ],
+          "arg_dtypes": [
+            "int32",
+            "int32"
+          ],
+          "return_type": "int",
+          "dst_dtype": "int32"
+        },
+        {
+          "params": [
+            "short x",
+            "short y"
+          ],
+          "arg_dtypes": [
+            "int16",
+            "int16"
+          ],
+          "return_type": "short",
+          "dst_dtype": "int16"
+        },
+        {
+          "params": [
+            "char x",
+            "char y"
+          ],
+          "arg_dtypes": [
+            "int8",
+            "int8"
+          ],
+          "return_type": "char",
+          "dst_dtype": "int8"
+        },
+        {
+          "params": [
+            "unsigned long x",
+            "unsigned long y"
+          ],
+          "arg_dtypes": [
+            "uint64",
+            "uint64"
+          ],
+          "return_type": "unsigned long",
+          "dst_dtype": "uint64"
+        },
+        {
+          "params": [
+            "unsigned short x",
+            "unsigned short y"
+          ],
+          "arg_dtypes": [
+            "uint16",
+            "uint16"
+          ],
+          "return_type": "unsigned short",
+          "dst_dtype": "uint16"
+        },
+        {
+          "params": [
+            "unsigned char x",
+            "unsigned char y"
+          ],
+          "arg_dtypes": [
+            "uint8",
+            "uint8"
+          ],
+          "return_type": "unsigned char",
+          "dst_dtype": "uint8"
+        }
+      ]
+    }
+  },
+  "entry_order": [
+    "lroundf",
+    "llroundf",
+    "lrintf",
+    "llrintf",
+    "trunc",
+    "roundf",
+    "rint",
+    "floor",
+    "ceil",
+    "fabs",
+    "fma",
+    "exp",
+    "log",
+    "log2",
+    "sqrt",
+    "rsqrt",
+    "normcdfinvf",
+    "modff",
+    "modff",
+    "modff",
+    "isfinite",
+    "isnan",
+    "isinf",
+    "fdimf",
+    "remquof",
+    "remquof",
+    "remquof",
+    "fmodf",
+    "remainderf",
+    "copysignf",
+    "nearbyintf",
+    "nextafterf",
+    "scalbnf",
+    "scalblnf",
+    "fmax",
+    "fmin",
+    "tan",
+    "tanh",
+    "tanpif",
+    "atanf",
+    "atan2f",
+    "atanhf",
+    "cos",
+    "coshf",
+    "cospif",
+    "asinf",
+    "acosf",
+    "acoshf",
+    "sin",
+    "sinhf",
+    "sinpif",
+    "asinhf",
+    "sincosf",
+    "sincosf",
+    "sincosf",
+    "sincosf",
+    "sincosf",
+    "sincosf",
+    "sincosf",
+    "sincosf",
+    "sincosf",
+    "sincospif",
+    "sincospif",
+    "sincospif",
+    "sincospif",
+    "sincospif",
+    "sincospif",
+    "sincospif",
+    "sincospif",
+    "sincospif",
+    "powf",
+    "exp2",
+    "exp10",
+    "expm1f",
+    "frexpf",
+    "frexpf",
+    "frexpf",
+    "ldexpf",
+    "hypotf",
+    "rhypotf",
+    "norm3df",
+    "rnorm3df",
+    "norm4df",
+    "rnorm4df",
+    "normf",
+    "normf",
+    "normf",
+    "rnormf",
+    "rnormf",
+    "rnormf",
+    "log10",
+    "log1pf",
+    "logbf",
+    "ilogbf",
+    "cbrtf",
+    "rcbrtf",
+    "erff",
+    "erfcf",
+    "erfinvf",
+    "erfcinvf",
+    "erfcxf",
+    "tgammaf",
+    "lgammaf",
+    "cyl_bessel_i0f",
+    "cyl_bessel_i1f",
+    "normcdff",
+    "j0f",
+    "j1f",
+    "jnf",
+    "y0f",
+    "y1f",
+    "ynf",
+    "labs",
+    "llabs",
+    "llmax",
+    "ullmax",
+    "umax",
+    "llmin",
+    "ullmin",
+    "umin",
+    "fdividef",
+    "signbit",
+    "sincosf",
+    "max",
+    "max",
+    "max",
+    "max",
+    "max",
+    "max",
+    "max",
+    "max",
+    "max",
+    "max",
+    "min",
+    "min",
+    "min",
+    "min",
+    "min",
+    "min",
+    "min",
+    "min",
+    "min",
+    "min"
+  ]
+}

@@ -98,7 +98,7 @@ def test_generated_registry_has_distinct_provenance(tmp_path):
     write_registry = _generator_namespace()["write_registry"]
     output = tmp_path / "generated_registry.json"
 
-    write_registry(tmp_path, None, output)
+    write_registry(tmp_path, None, output, allow_empty_headers=True)
 
     payload = json.loads(output.read_text(encoding="utf-8"))
 

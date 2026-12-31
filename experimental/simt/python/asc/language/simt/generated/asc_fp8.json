@@ -1,0 +1,248 @@
+{
+  "schema_version": 1,
+  "module": "asc_fp8",
+  "header": "asc_fp8.h",
+  "apis": {
+    "cast": {
+      "common": {
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ]
+      },
+      "candidates": [
+        {
+          "cpp_name": "__float22hif82_rna",
+          "call": "__float22hif82_rna",
+          "params": [
+            "const float2 x"
+          ],
+          "arg_dtypes": [
+            "float2"
+          ],
+          "return_type": "hifloat8x2_t",
+          "dst_dtype": "hifloat8x2",
+          "rounding": "rna",
+          "saturate": false,
+          "vector_width": 2
+        },
+        {
+          "cpp_name": "__float22hif82_rna_sat",
+          "call": "__float22hif82_rna_sat",
+          "params": [
+            "const float2 x"
+          ],
+          "arg_dtypes": [
+            "float2"
+          ],
+          "return_type": "hifloat8x2_t",
+          "dst_dtype": "hifloat8x2",
+          "rounding": "rna",
+          "saturate": true,
+          "vector_width": 2
+        },
+        {
+          "cpp_name": "__float22hif82_rh",
+          "call": "__float22hif82_rh",
+          "params": [
+            "const float2 x"
+          ],
+          "arg_dtypes": [
+            "float2"
+          ],
+          "return_type": "hifloat8x2_t",
+          "dst_dtype": "hifloat8x2",
+          "rounding": "rh",
+          "saturate": false,
+          "vector_width": 2
+        },
+        {
+          "cpp_name": "__float22hif82_rh_sat",
+          "call": "__float22hif82_rh_sat",
+          "params": [
+            "const float2 x"
+          ],
+          "arg_dtypes": [
+            "float2"
+          ],
+          "return_type": "hifloat8x2_t",
+          "dst_dtype": "hifloat8x2",
+          "rounding": "rh",
+          "saturate": true,
+          "vector_width": 2
+        },
+        {
+          "cpp_name": "__half22hif82_rna",
+          "call": "__half22hif82_rna",
+          "params": [
+            "const half2 x"
+          ],
+          "arg_dtypes": [
+            "float16x2"
+          ],
+          "return_type": "hifloat8x2_t",
+          "dst_dtype": "hifloat8x2",
+          "rounding": "rna",
+          "saturate": false,
+          "vector_width": 2
+        },
+        {
+          "cpp_name": "__half22hif82_rna_sat",
+          "call": "__half22hif82_rna_sat",
+          "params": [
+            "const half2 x"
+          ],
+          "arg_dtypes": [
+            "float16x2"
+          ],
+          "return_type": "hifloat8x2_t",
+          "dst_dtype": "hifloat8x2",
+          "rounding": "rna",
+          "saturate": true,
+          "vector_width": 2
+        },
+        {
+          "cpp_name": "__half22hif82_rh",
+          "call": "__half22hif82_rh",
+          "params": [
+            "const half2 x"
+          ],
+          "arg_dtypes": [
+            "float16x2"
+          ],
+          "return_type": "hifloat8x2_t",
+          "dst_dtype": "hifloat8x2",
+          "rounding": "rh",
+          "saturate": false,
+          "vector_width": 2
+        },
+        {
+          "cpp_name": "__half22hif82_rh_sat",
+          "call": "__half22hif82_rh_sat",
+          "params": [
+            "const half2 x"
+          ],
+          "arg_dtypes": [
+            "float16x2"
+          ],
+          "return_type": "hifloat8x2_t",
+          "dst_dtype": "hifloat8x2",
+          "rounding": "rh",
+          "saturate": true,
+          "vector_width": 2
+        },
+        {
+          "cpp_name": "__hif822float2",
+          "call": "__hif822float2",
+          "params": [
+            "const hifloat8x2_t x"
+          ],
+          "arg_dtypes": [
+            "hifloat8x2"
+          ],
+          "return_type": "float2",
+          "dst_dtype": "float2",
+          "rounding": "",
+          "saturate": false,
+          "vector_width": 2
+        },
+        {
+          "cpp_name": "__hif822half2",
+          "call": "__hif822half2",
+          "params": [
+            "const hifloat8x2_t x"
+          ],
+          "arg_dtypes": [
+            "hifloat8x2"
+          ],
+          "return_type": "half2",
+          "dst_dtype": "float16x2",
+          "rounding": "",
+          "saturate": false,
+          "vector_width": 2
+        },
+        {
+          "cpp_name": "__e4m3x22float2",
+          "call": "__e4m3x22float2",
+          "params": [
+            "const float8_e4m3x2_t x"
+          ],
+          "arg_dtypes": [
+            "unknown"
+          ],
+          "return_type": "float2",
+          "dst_dtype": "float2",
+          "rounding": "",
+          "saturate": false,
+          "vector_width": 1
+        },
+        {
+          "cpp_name": "__e5m2x22float2",
+          "call": "__e5m2x22float2",
+          "params": [
+            "const float8_e5m2x2_t x"
+          ],
+          "arg_dtypes": [
+            "unknown"
+          ],
+          "return_type": "float2",
+          "dst_dtype": "float2",
+          "rounding": "",
+          "saturate": false,
+          "vector_width": 1
+        }
+      ]
+    },
+    "asc_cvt_float2_to_fp8": {
+      "common": {
+        "cpp_name": "__asc_cvt_float2_to_fp8x2",
+        "call": "__asc_cvt_float2_to_fp8x2",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          "",
+          ""
+        ],
+        "params": [
+          "const float2 x",
+          "const __asc_saturation_t saturate",
+          "const __asc_fp8_interpretation_t fp8_interpretation"
+        ],
+        "arg_dtypes": [
+          "float2",
+          "unknown",
+          "unknown"
+        ],
+        "return_type": "__asc_fp8x2_storage_t",
+        "dst_dtype": "",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 2
+      },
+      "candidates": [
+        {}
+      ]
+    }
+  },
+  "entry_order": [
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "cast",
+    "asc_cvt_float2_to_fp8"
+  ]
+}

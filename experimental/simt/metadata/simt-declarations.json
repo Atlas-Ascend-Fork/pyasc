@@ -1,0 +1,386 @@
+{
+  "schema_version": 1,
+  "sdk_lock": "sdk-lock.json",
+  "scope": "Only these nine API groups; declaration normalization and bounded dtype domains, not resolver ranking.",
+  "device_ABI": {
+    "int32_t": "int",
+    "uint32_t": "unsigned int",
+    "int64_t": "long",
+    "uint64_t": "unsigned long",
+    "distinct_pairs": [
+      [
+        "long",
+        "long long"
+      ],
+      [
+        "unsigned long",
+        "unsigned long long"
+      ]
+    ],
+    "evidence": "Device static_assert witnesses in SIMT metadata regression tests; scoped to the sdk-lock target."
+  },
+  "headers_sha256": {
+    "aarch64-linux/asc/impl/simt_api/cpp/kernel_simt_common_intf_impl.h": "9d5c6e7b70087ecc3297312219c5ac4c62b813a788967dffe98a642f4fef965b",
+    "aarch64-linux/asc/impl/simt_api/cpp/kernel_simt_math_intf_impl.h": "3b3393431a431c4b65b36d933d6b5a4aa16bfb12aadc57df0341bf8bdc2e5cc7",
+    "aarch64-linux/asc/impl/simt_api/cpp/kernel_simt_transcendental_intf_impl.h": "fa03cb720233879fc4d037e8ee41f82add0b55ce83dd43ccd7919308729f4a3b",
+    "aarch64-linux/asc/impl/simt_api/math_functions_impl.h": "f0c7614d0839b73ccac460dcc163ca647b5cf6cc219a58c81c0cc05e5c4829d2",
+    "aarch64-linux/asc/include/simt_api/cpp/kernel_simt_common_intf.h": "cc19f62322ef19b7a335b4a881d1ff2d68c5a5d4362c07fbbe1492bc40317c7a",
+    "aarch64-linux/asc/include/simt_api/cpp/kernel_simt_math_intf.h": "7923afaca7ebe0c31ed748c268c1651363180df59d541e8ddceb7c21d901e3c8",
+    "aarch64-linux/asc/include/simt_api/cpp/kernel_simt_transcendental_intf.h": "3217eec60da0b7cb9849b3fdc658a0c38f27f40a43f9800f590889239d1944b4",
+    "aarch64-linux/asc/include/simt_api/math_functions.h": "a8492e538be3dc0e2273152365fec81106197b65ae253121a456723dfa7dd29b"
+  },
+  "corrections": [
+    {
+      "module": "cpp/kernel_simt_common_intf",
+      "python_name": "getThreadNum",
+      "expected_input_sha256": "22314295bf18d5baaa5e42c8a9d933cb6dcf63d0f4e55e57e85ebcff27fa7eb6",
+      "normalize": {
+        "return_type": "uint32_t",
+        "dst_dtype": "uint32",
+        "template_params": [
+          {
+            "kind": "non_type",
+            "type": "int32_t",
+            "name": "dim",
+            "raw": "int32_t dim = 0",
+            "default": "0"
+          }
+        ],
+        "arg_template_vars": []
+      },
+      "arg_dtype_variants": [
+        []
+      ],
+      "evidence": [
+        {
+          "header": "aarch64-linux/asc/include/simt_api/cpp/kernel_simt_common_intf.h",
+          "line": 29,
+          "declaration_spelling": "template <int32_t dim = 0> __SIMT_DEVICE_FUNCTIONS_DECL__ inline uint32_t GetThreadNum()",
+          "source_kind": "PUBLIC_HEADER"
+        },
+        {
+          "header": "aarch64-linux/asc/impl/simt_api/cpp/kernel_simt_common_intf_impl.h",
+          "line": 26,
+          "declaration_spelling": "template <int32_t dim> __SIMT_DEVICE_FUNCTIONS_DECL__ inline uint32_t GetThreadNum()",
+          "source_kind": "IMPLEMENTATION_HEADER"
+        }
+      ],
+      "reason": "Correlate the fixed SDK declaration/definition and remove conflicting imported metadata; exact arg_dtype variants bound the SDK template domain."
+    },
+    {
+      "module": "cpp/kernel_simt_common_intf",
+      "python_name": "getThreadIdx",
+      "expected_input_sha256": "192687144166689c96321648fdc06a22705760ffc31d3cc239091682a603b840",
+      "normalize": {
+        "return_type": "uint32_t",
+        "dst_dtype": "uint32",
+        "template_params": [
+          {
+            "kind": "non_type",
+            "type": "int32_t",
+            "name": "dim",
+            "raw": "int32_t dim = 0",
+            "default": "0"
+          }
+        ],
+        "arg_template_vars": []
+      },
+      "arg_dtype_variants": [
+        []
+      ],
+      "evidence": [
+        {
+          "header": "aarch64-linux/asc/include/simt_api/cpp/kernel_simt_common_intf.h",
+          "line": 32,
+          "declaration_spelling": "template <int32_t dim = 0> __SIMT_DEVICE_FUNCTIONS_DECL__ inline uint32_t GetThreadIdx()",
+          "source_kind": "PUBLIC_HEADER"
+        },
+        {
+          "header": "aarch64-linux/asc/impl/simt_api/cpp/kernel_simt_common_intf_impl.h",
+          "line": 32,
+          "declaration_spelling": "template <int32_t dim> __SIMT_DEVICE_FUNCTIONS_DECL__ inline uint32_t GetThreadIdx()",
+          "source_kind": "IMPLEMENTATION_HEADER"
+        }
+      ],
+      "reason": "Correlate the fixed SDK declaration/definition and remove conflicting imported metadata; exact arg_dtype variants bound the SDK template domain."
+    },
+    {
+      "module": "cpp/kernel_simt_common_intf",
+      "python_name": "getBlockIdx",
+      "expected_input_sha256": "2cc10d9808420c5d11d5795d31e4647c46238d3949be6e6ab93779d2d0c8be6f",
+      "normalize": {
+        "return_type": "uint32_t",
+        "dst_dtype": "uint32",
+        "template_params": [],
+        "arg_template_vars": []
+      },
+      "arg_dtype_variants": [
+        []
+      ],
+      "evidence": [
+        {
+          "header": "aarch64-linux/asc/include/simt_api/cpp/kernel_simt_common_intf.h",
+          "line": 34,
+          "declaration_spelling": "__SIMT_DEVICE_FUNCTIONS_DECL__ inline uint32_t GetBlockIdx()",
+          "source_kind": "PUBLIC_HEADER"
+        },
+        {
+          "header": "aarch64-linux/asc/impl/simt_api/cpp/kernel_simt_common_intf_impl.h",
+          "line": 37,
+          "declaration_spelling": "__SIMT_DEVICE_FUNCTIONS_DECL__ inline uint32_t GetBlockIdx()",
+          "source_kind": "IMPLEMENTATION_HEADER"
+        }
+      ],
+      "reason": "Correlate the fixed SDK declaration/definition and remove conflicting imported metadata; exact arg_dtype variants bound the SDK template domain."
+    },
+    {
+      "module": "cpp/kernel_simt_common_intf",
+      "python_name": "getBlockNum",
+      "expected_input_sha256": "62b43040bcf82666f4ea3d94f358aeb990af6f73c6cf46eeedeb9cb687f50218",
+      "normalize": {
+        "return_type": "uint32_t",
+        "dst_dtype": "uint32",
+        "template_params": [],
+        "arg_template_vars": []
+      },
+      "arg_dtype_variants": [
+        []
+      ],
+      "evidence": [
+        {
+          "header": "aarch64-linux/asc/include/simt_api/cpp/kernel_simt_common_intf.h",
+          "line": 36,
+          "declaration_spelling": "__SIMT_DEVICE_FUNCTIONS_DECL__ inline uint32_t GetBlockNum()",
+          "source_kind": "PUBLIC_HEADER"
+        },
+        {
+          "header": "aarch64-linux/asc/impl/simt_api/cpp/kernel_simt_common_intf_impl.h",
+          "line": 39,
+          "declaration_spelling": "__SIMT_DEVICE_FUNCTIONS_DECL__ inline uint32_t GetBlockNum()",
+          "source_kind": "IMPLEMENTATION_HEADER"
+        }
+      ],
+      "reason": "Correlate the fixed SDK declaration/definition and remove conflicting imported metadata; exact arg_dtype variants bound the SDK template domain."
+    },
+    {
+      "module": "cpp/kernel_simt_math_intf",
+      "python_name": "clz",
+      "expected_input_sha256": "3f8560dac381b2f61450f0eb4491c48f2ac66b1d44141b4548f5cc99e3b985a2",
+      "normalize": {
+        "return_type": "int32_t",
+        "dst_dtype": "int32",
+        "template_params": [
+          {
+            "kind": "type",
+            "name": "T",
+            "raw": "typename T"
+          }
+        ],
+        "arg_template_vars": [
+          "T"
+        ]
+      },
+      "arg_dtype_variants": [
+        [
+          "int32"
+        ],
+        [
+          "uint32"
+        ],
+        [
+          "int64"
+        ],
+        [
+          "uint64"
+        ]
+      ],
+      "evidence": [
+        {
+          "header": "aarch64-linux/asc/include/simt_api/cpp/kernel_simt_math_intf.h",
+          "line": 62,
+          "declaration_spelling": "template <typename T> __SIMT_DEVICE_FUNCTIONS_DECL__ inline int32_t Clz(T x)",
+          "source_kind": "PUBLIC_HEADER"
+        },
+        {
+          "header": "aarch64-linux/asc/impl/simt_api/cpp/kernel_simt_math_intf_impl.h",
+          "line": 130,
+          "declaration_spelling": "template <typename T> __SIMT_DEVICE_FUNCTIONS_DECL__ inline int32_t Clz(T x)",
+          "source_kind": "IMPLEMENTATION_HEADER"
+        }
+      ],
+      "reason": "Correlate the fixed SDK declaration/definition and remove conflicting imported metadata; exact arg_dtype variants bound the SDK template domain.",
+      "domain_evidence": {
+        "header": "aarch64-linux/asc/impl/simt_api/cpp/kernel_simt_math_intf_impl.h",
+        "assertion": "static_assert( SupportTypeSimtInternel<T, int32_t, int64_t, uint32_t, uint64_t>, \"Input type of Clz function only supports int32_t, uint32_t, int64_t, uint64_t.\");"
+      }
+    },
+    {
+      "module": "cpp/kernel_simt_math_intf",
+      "python_name": "popc",
+      "expected_input_sha256": "dc000931a2d84bf379419d2c1fdb678b5948e779257ca0887c6115aa795c77c6",
+      "normalize": {
+        "return_type": "int32_t",
+        "dst_dtype": "int32",
+        "template_params": [
+          {
+            "kind": "type",
+            "name": "T",
+            "raw": "typename T"
+          }
+        ],
+        "arg_template_vars": [
+          "T"
+        ]
+      },
+      "arg_dtype_variants": [
+        [
+          "uint32"
+        ],
+        [
+          "uint64"
+        ]
+      ],
+      "evidence": [
+        {
+          "header": "aarch64-linux/asc/include/simt_api/cpp/kernel_simt_math_intf.h",
+          "line": 66,
+          "declaration_spelling": "template <typename T> __SIMT_DEVICE_FUNCTIONS_DECL__ inline int32_t Popc(T x)",
+          "source_kind": "PUBLIC_HEADER"
+        },
+        {
+          "header": "aarch64-linux/asc/impl/simt_api/cpp/kernel_simt_math_intf_impl.h",
+          "line": 140,
+          "declaration_spelling": "template <typename T> __SIMT_DEVICE_FUNCTIONS_DECL__ inline int32_t Popc(T x)",
+          "source_kind": "IMPLEMENTATION_HEADER"
+        }
+      ],
+      "reason": "Correlate the fixed SDK declaration/definition and remove conflicting imported metadata; exact arg_dtype variants bound the SDK template domain.",
+      "domain_evidence": {
+        "header": "aarch64-linux/asc/impl/simt_api/cpp/kernel_simt_math_intf_impl.h",
+        "assertion": "static_assert(SupportTypeSimtInternel<T, uint32_t, uint64_t>, \"Input type T only supports uint32_t, uint64_t.\");"
+      }
+    },
+    {
+      "module": "cpp/kernel_simt_math_intf",
+      "python_name": "ffs",
+      "expected_input_sha256": "63f7b85ac313f271ce68e43ae2ea4abff23e6c4fa2ce65054087bd1657f29807",
+      "normalize": {
+        "return_type": "int32_t",
+        "dst_dtype": "int32",
+        "template_params": [
+          {
+            "kind": "type",
+            "name": "T",
+            "raw": "typename T"
+          }
+        ],
+        "arg_template_vars": [
+          "T"
+        ]
+      },
+      "arg_dtype_variants": [
+        [
+          "int32"
+        ],
+        [
+          "int64"
+        ]
+      ],
+      "evidence": [
+        {
+          "header": "aarch64-linux/asc/include/simt_api/cpp/kernel_simt_math_intf.h",
+          "line": 72,
+          "declaration_spelling": "template <typename T> __SIMT_DEVICE_FUNCTIONS_DECL__ inline int32_t Ffs(T x)",
+          "source_kind": "PUBLIC_HEADER"
+        },
+        {
+          "header": "aarch64-linux/asc/impl/simt_api/cpp/kernel_simt_math_intf_impl.h",
+          "line": 154,
+          "declaration_spelling": "template <typename T> __SIMT_DEVICE_FUNCTIONS_DECL__ inline int32_t Ffs(T x)",
+          "source_kind": "IMPLEMENTATION_HEADER"
+        }
+      ],
+      "reason": "Correlate the fixed SDK declaration/definition and remove conflicting imported metadata; exact arg_dtype variants bound the SDK template domain.",
+      "domain_evidence": {
+        "header": "aarch64-linux/asc/impl/simt_api/cpp/kernel_simt_math_intf_impl.h",
+        "assertion": "static_assert(SupportTypeSimtInternel<T, int32_t, int64_t>, \"Input type T only supports int32_t, int64_t.\");"
+      }
+    },
+    {
+      "module": "cpp/kernel_simt_transcendental_intf",
+      "python_name": "ilogb",
+      "expected_input_sha256": "63913584ae6535150432361090333d84ae568eddf253353843fa79484152be2d",
+      "normalize": {
+        "return_type": "int",
+        "dst_dtype": "int32",
+        "template_params": [
+          {
+            "kind": "type",
+            "name": "T",
+            "raw": "typename T"
+          }
+        ],
+        "arg_template_vars": [
+          "T"
+        ]
+      },
+      "arg_dtype_variants": [
+        [
+          "float32"
+        ]
+      ],
+      "evidence": [
+        {
+          "header": "aarch64-linux/asc/include/simt_api/cpp/kernel_simt_transcendental_intf.h",
+          "line": 292,
+          "declaration_spelling": "template <typename T> __SIMT_DEVICE_FUNCTIONS_DECL__ inline int Ilogb(T x)",
+          "source_kind": "PUBLIC_HEADER"
+        },
+        {
+          "header": "aarch64-linux/asc/impl/simt_api/cpp/kernel_simt_transcendental_intf_impl.h",
+          "line": 308,
+          "declaration_spelling": "template <typename T> __SIMT_DEVICE_FUNCTIONS_DECL__ inline int Ilogb(T x)",
+          "source_kind": "IMPLEMENTATION_HEADER"
+        }
+      ],
+      "reason": "Correlate the fixed SDK declaration/definition and remove conflicting imported metadata; exact arg_dtype variants bound the SDK template domain.",
+      "domain_evidence": {
+        "header": "aarch64-linux/asc/impl/simt_api/cpp/kernel_simt_transcendental_intf_impl.h",
+        "assertion": "static_assert(SupportTypeSimtInternel<T, float>, \"Input type T only supports float.\");"
+      }
+    },
+    {
+      "module": "math_functions",
+      "python_name": "ilogbf",
+      "expected_input_sha256": "c343ea9e201ffd6b48ffe94d9431fdd94d79286c01b6894111b9a1ad5e686c31",
+      "normalize": {
+        "return_type": "int",
+        "dst_dtype": "int32",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ]
+      },
+      "arg_dtype_variants": [
+        [
+          "float32"
+        ]
+      ],
+      "evidence": [
+        {
+          "header": "aarch64-linux/asc/include/simt_api/math_functions.h",
+          "line": 202,
+          "declaration_spelling": "__SIMT_DEVICE_FUNCTIONS_DECL__ inline int ilogbf(float x)",
+          "source_kind": "PUBLIC_HEADER"
+        },
+        {
+          "header": "aarch64-linux/asc/impl/simt_api/math_functions_impl.h",
+          "line": 3164,
+          "declaration_spelling": "__SIMT_DEVICE_FUNCTIONS_DECL__ inline int32_t ilogbf(float x)",
+          "source_kind": "IMPLEMENTATION_HEADER"
+        }
+      ],
+      "reason": "Correlate the fixed SDK declaration/definition and remove conflicting imported metadata; exact arg_dtype variants bound the SDK template domain."
+    }
+  ]
+}

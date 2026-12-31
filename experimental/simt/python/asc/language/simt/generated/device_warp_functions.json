@@ -1,0 +1,648 @@
+{
+  "schema_version": 1,
+  "module": "device_warp_functions",
+  "header": "device_warp_functions.h",
+  "apis": {
+    "all": {
+      "common": {
+        "cpp_name": "asc_all",
+        "call": "asc_all",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "int32_t predicate"
+        ],
+        "arg_dtypes": [
+          "int32"
+        ],
+        "return_type": "int32_t",
+        "dst_dtype": "int32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "any": {
+      "common": {
+        "cpp_name": "asc_any",
+        "call": "asc_any",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "int32_t predicate"
+        ],
+        "arg_dtypes": [
+          "int32"
+        ],
+        "return_type": "int32_t",
+        "dst_dtype": "int32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "ballot": {
+      "common": {
+        "cpp_name": "asc_ballot",
+        "call": "asc_ballot",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "params": [
+          "int32_t predicate"
+        ],
+        "arg_dtypes": [
+          "int32"
+        ],
+        "return_type": "uint32_t",
+        "dst_dtype": "uint32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "activemask": {
+      "common": {
+        "cpp_name": "asc_activemask",
+        "call": "asc_activemask",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [],
+        "params": [],
+        "arg_dtypes": [],
+        "return_type": "uint32_t",
+        "dst_dtype": "uint32",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {}
+      ]
+    },
+    "shfl": {
+      "common": {
+        "cpp_name": "asc_shfl",
+        "call": "asc_shfl",
+        "arch": "架构条件：__NPU_ARCH__ == 3510 || 5102",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          "",
+          ""
+        ],
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "params": [
+            "int32_t var",
+            "int32_t src_lane",
+            "int32_t width = warpSize"
+          ],
+          "arg_dtypes": [
+            "int32",
+            "int32",
+            "int32"
+          ],
+          "return_type": "int32_t",
+          "dst_dtype": "int32"
+        },
+        {
+          "params": [
+            "uint32_t var",
+            "int32_t src_lane",
+            "int32_t width = warpSize"
+          ],
+          "arg_dtypes": [
+            "uint32",
+            "int32",
+            "int32"
+          ],
+          "return_type": "uint32_t",
+          "dst_dtype": "uint32"
+        },
+        {
+          "params": [
+            "float var",
+            "int32_t src_lane",
+            "int32_t width = warpSize"
+          ],
+          "arg_dtypes": [
+            "float32",
+            "int32",
+            "int32"
+          ],
+          "return_type": "float",
+          "dst_dtype": "float32"
+        },
+        {
+          "params": [
+            "int64_t var",
+            "int32_t src_lane",
+            "int32_t width = warpSize"
+          ],
+          "arg_dtypes": [
+            "int64",
+            "int32",
+            "int32"
+          ],
+          "return_type": "int64_t",
+          "dst_dtype": "int64"
+        },
+        {
+          "params": [
+            "uint64_t var",
+            "int32_t src_lane",
+            "int32_t width = warpSize"
+          ],
+          "arg_dtypes": [
+            "uint64",
+            "int32",
+            "int32"
+          ],
+          "return_type": "uint64_t",
+          "dst_dtype": "uint64"
+        }
+      ]
+    },
+    "shfl_up": {
+      "common": {
+        "cpp_name": "asc_shfl_up",
+        "call": "asc_shfl_up",
+        "arch": "架构条件：__NPU_ARCH__ == 3510 || 5102",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          "",
+          ""
+        ],
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "params": [
+            "int32_t var",
+            "uint32_t delta",
+            "int32_t width = warpSize"
+          ],
+          "arg_dtypes": [
+            "int32",
+            "uint32",
+            "int32"
+          ],
+          "return_type": "int32_t",
+          "dst_dtype": "int32"
+        },
+        {
+          "params": [
+            "uint32_t var",
+            "uint32_t delta",
+            "int32_t width = warpSize"
+          ],
+          "arg_dtypes": [
+            "uint32",
+            "uint32",
+            "int32"
+          ],
+          "return_type": "uint32_t",
+          "dst_dtype": "uint32"
+        },
+        {
+          "params": [
+            "float var",
+            "uint32_t delta",
+            "int32_t width = warpSize"
+          ],
+          "arg_dtypes": [
+            "float32",
+            "uint32",
+            "int32"
+          ],
+          "return_type": "float",
+          "dst_dtype": "float32"
+        },
+        {
+          "params": [
+            "int64_t var",
+            "uint32_t delta",
+            "int32_t width = warpSize"
+          ],
+          "arg_dtypes": [
+            "int64",
+            "uint32",
+            "int32"
+          ],
+          "return_type": "int64_t",
+          "dst_dtype": "int64"
+        },
+        {
+          "params": [
+            "uint64_t var",
+            "uint32_t delta",
+            "int32_t width = warpSize"
+          ],
+          "arg_dtypes": [
+            "uint64",
+            "uint32",
+            "int32"
+          ],
+          "return_type": "uint64_t",
+          "dst_dtype": "uint64"
+        }
+      ]
+    },
+    "shfl_down": {
+      "common": {
+        "cpp_name": "asc_shfl_down",
+        "call": "asc_shfl_down",
+        "arch": "架构条件：__NPU_ARCH__ == 3510 || 5102",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          "",
+          ""
+        ],
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "params": [
+            "int32_t var",
+            "uint32_t delta",
+            "int32_t width = warpSize"
+          ],
+          "arg_dtypes": [
+            "int32",
+            "uint32",
+            "int32"
+          ],
+          "return_type": "int32_t",
+          "dst_dtype": "int32"
+        },
+        {
+          "params": [
+            "uint32_t var",
+            "uint32_t delta",
+            "int32_t width = warpSize"
+          ],
+          "arg_dtypes": [
+            "uint32",
+            "uint32",
+            "int32"
+          ],
+          "return_type": "uint32_t",
+          "dst_dtype": "uint32"
+        },
+        {
+          "params": [
+            "float var",
+            "uint32_t delta",
+            "int32_t width = warpSize"
+          ],
+          "arg_dtypes": [
+            "float32",
+            "uint32",
+            "int32"
+          ],
+          "return_type": "float",
+          "dst_dtype": "float32"
+        },
+        {
+          "params": [
+            "int64_t var",
+            "uint32_t delta",
+            "int32_t width = warpSize"
+          ],
+          "arg_dtypes": [
+            "int64",
+            "uint32",
+            "int32"
+          ],
+          "return_type": "int64_t",
+          "dst_dtype": "int64"
+        },
+        {
+          "params": [
+            "uint64_t var",
+            "uint32_t delta",
+            "int32_t width = warpSize"
+          ],
+          "arg_dtypes": [
+            "uint64",
+            "uint32",
+            "int32"
+          ],
+          "return_type": "uint64_t",
+          "dst_dtype": "uint64"
+        }
+      ]
+    },
+    "shfl_xor": {
+      "common": {
+        "cpp_name": "asc_shfl_xor",
+        "call": "asc_shfl_xor",
+        "arch": "架构条件：__NPU_ARCH__ == 3510 || 5102",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          "",
+          "",
+          ""
+        ],
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "params": [
+            "int32_t var",
+            "int32_t lane_mask",
+            "int32_t width = warpSize"
+          ],
+          "arg_dtypes": [
+            "int32",
+            "int32",
+            "int32"
+          ],
+          "return_type": "int32_t",
+          "dst_dtype": "int32"
+        },
+        {
+          "params": [
+            "uint32_t var",
+            "int32_t lane_mask",
+            "int32_t width = warpSize"
+          ],
+          "arg_dtypes": [
+            "uint32",
+            "int32",
+            "int32"
+          ],
+          "return_type": "uint32_t",
+          "dst_dtype": "uint32"
+        },
+        {
+          "params": [
+            "float var",
+            "int32_t lane_mask",
+            "int32_t width = warpSize"
+          ],
+          "arg_dtypes": [
+            "float32",
+            "int32",
+            "int32"
+          ],
+          "return_type": "float",
+          "dst_dtype": "float32"
+        },
+        {
+          "params": [
+            "int64_t var",
+            "int32_t lane_mask",
+            "int32_t width = warpSize"
+          ],
+          "arg_dtypes": [
+            "int64",
+            "int32",
+            "int32"
+          ],
+          "return_type": "int64_t",
+          "dst_dtype": "int64"
+        },
+        {
+          "params": [
+            "uint64_t var",
+            "int32_t lane_mask",
+            "int32_t width = warpSize"
+          ],
+          "arg_dtypes": [
+            "uint64",
+            "int32",
+            "int32"
+          ],
+          "return_type": "uint64_t",
+          "dst_dtype": "uint64"
+        }
+      ]
+    },
+    "reduce_add": {
+      "common": {
+        "cpp_name": "asc_reduce_add",
+        "call": "asc_reduce_add",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "params": [
+            "int32_t val"
+          ],
+          "arg_dtypes": [
+            "int32"
+          ],
+          "return_type": "int32_t",
+          "dst_dtype": "int32"
+        },
+        {
+          "params": [
+            "uint32_t val"
+          ],
+          "arg_dtypes": [
+            "uint32"
+          ],
+          "return_type": "uint32_t",
+          "dst_dtype": "uint32"
+        },
+        {
+          "params": [
+            "float val"
+          ],
+          "arg_dtypes": [
+            "float32"
+          ],
+          "return_type": "float",
+          "dst_dtype": "float32"
+        }
+      ]
+    },
+    "reduce_max": {
+      "common": {
+        "cpp_name": "asc_reduce_max",
+        "call": "asc_reduce_max",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "params": [
+            "int32_t val"
+          ],
+          "arg_dtypes": [
+            "int32"
+          ],
+          "return_type": "int32_t",
+          "dst_dtype": "int32"
+        },
+        {
+          "params": [
+            "uint32_t val"
+          ],
+          "arg_dtypes": [
+            "uint32"
+          ],
+          "return_type": "uint32_t",
+          "dst_dtype": "uint32"
+        },
+        {
+          "params": [
+            "float val"
+          ],
+          "arg_dtypes": [
+            "float32"
+          ],
+          "return_type": "float",
+          "dst_dtype": "float32"
+        }
+      ]
+    },
+    "reduce_min": {
+      "common": {
+        "cpp_name": "asc_reduce_min",
+        "call": "asc_reduce_min",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "template_params": [],
+        "arg_template_vars": [
+          ""
+        ],
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "params": [
+            "int32_t val"
+          ],
+          "arg_dtypes": [
+            "int32"
+          ],
+          "return_type": "int32_t",
+          "dst_dtype": "int32"
+        },
+        {
+          "params": [
+            "uint32_t val"
+          ],
+          "arg_dtypes": [
+            "uint32"
+          ],
+          "return_type": "uint32_t",
+          "dst_dtype": "uint32"
+        },
+        {
+          "params": [
+            "float val"
+          ],
+          "arg_dtypes": [
+            "float32"
+          ],
+          "return_type": "float",
+          "dst_dtype": "float32"
+        }
+      ]
+    }
+  },
+  "entry_order": [
+    "all",
+    "any",
+    "ballot",
+    "activemask",
+    "shfl",
+    "shfl",
+    "shfl",
+    "shfl",
+    "shfl",
+    "shfl_up",
+    "shfl_up",
+    "shfl_up",
+    "shfl_up",
+    "shfl_up",
+    "shfl_down",
+    "shfl_down",
+    "shfl_down",
+    "shfl_down",
+    "shfl_down",
+    "shfl_xor",
+    "shfl_xor",
+    "shfl_xor",
+    "shfl_xor",
+    "shfl_xor",
+    "reduce_add",
+    "reduce_add",
+    "reduce_add",
+    "reduce_max",
+    "reduce_max",
+    "reduce_max",
+    "reduce_min",
+    "reduce_min",
+    "reduce_min"
+  ]
+}

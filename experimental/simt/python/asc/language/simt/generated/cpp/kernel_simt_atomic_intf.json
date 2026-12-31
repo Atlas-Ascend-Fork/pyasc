@@ -1,0 +1,931 @@
+{
+  "schema_version": 1,
+  "module": "cpp/kernel_simt_atomic_intf",
+  "header": "cpp/kernel_simt_atomic_intf.h",
+  "apis": {
+    "atomicAdd": {
+      "common": {
+        "cpp_name": "AtomicAdd",
+        "call": "AscendC::Simt::AtomicAdd",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "arg_dtypes": [
+          "unknown",
+          "unknown"
+        ],
+        "dst_dtype": "",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "template_params": [],
+          "arg_template_vars": [
+            "",
+            ""
+          ],
+          "params": [
+            "__ubuf__ T *address",
+            "T val"
+          ],
+          "return_type": "T"
+        },
+        {
+          "template_params": [],
+          "arg_template_vars": [
+            "",
+            ""
+          ],
+          "params": [
+            "__gm__ T *address",
+            "T val"
+          ],
+          "return_type": "T"
+        },
+        {
+          "template_params": [
+            {
+              "kind": "type",
+              "name": "T",
+              "raw": "typename T"
+            }
+          ],
+          "arg_template_vars": [
+            "",
+            "T"
+          ],
+          "params": [
+            "__ubuf__ T *address",
+            "T val"
+          ],
+          "return_type": "template <typename T>  inline T"
+        },
+        {
+          "template_params": [
+            {
+              "kind": "type",
+              "name": "T",
+              "raw": "typename T"
+            }
+          ],
+          "arg_template_vars": [
+            "",
+            "T"
+          ],
+          "params": [
+            "__gm__ T *address",
+            "T val"
+          ],
+          "return_type": "template <typename T>  inline T"
+        }
+      ]
+    },
+    "atomicSub": {
+      "common": {
+        "cpp_name": "AtomicSub",
+        "call": "AscendC::Simt::AtomicSub",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "arg_dtypes": [
+          "unknown",
+          "unknown"
+        ],
+        "dst_dtype": "",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "template_params": [],
+          "arg_template_vars": [
+            "",
+            ""
+          ],
+          "params": [
+            "__ubuf__ T *address",
+            "T val"
+          ],
+          "return_type": "T"
+        },
+        {
+          "template_params": [],
+          "arg_template_vars": [
+            "",
+            ""
+          ],
+          "params": [
+            "__gm__ T *address",
+            "T val"
+          ],
+          "return_type": "T"
+        },
+        {
+          "template_params": [
+            {
+              "kind": "type",
+              "name": "T",
+              "raw": "typename T"
+            }
+          ],
+          "arg_template_vars": [
+            "",
+            "T"
+          ],
+          "params": [
+            "__ubuf__ T *address",
+            "T val"
+          ],
+          "return_type": "template <typename T>  inline T"
+        },
+        {
+          "template_params": [
+            {
+              "kind": "type",
+              "name": "T",
+              "raw": "typename T"
+            }
+          ],
+          "arg_template_vars": [
+            "",
+            "T"
+          ],
+          "params": [
+            "__gm__ T *address",
+            "T val"
+          ],
+          "return_type": "template <typename T>  inline T"
+        }
+      ]
+    },
+    "atomicExch": {
+      "common": {
+        "cpp_name": "AtomicExch",
+        "call": "AscendC::Simt::AtomicExch",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "arg_dtypes": [
+          "unknown",
+          "unknown"
+        ],
+        "dst_dtype": "",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "template_params": [],
+          "arg_template_vars": [
+            "",
+            ""
+          ],
+          "params": [
+            "__ubuf__ T *address",
+            "T val"
+          ],
+          "return_type": "T"
+        },
+        {
+          "template_params": [],
+          "arg_template_vars": [
+            "",
+            ""
+          ],
+          "params": [
+            "__gm__ T *address",
+            "T val"
+          ],
+          "return_type": "T"
+        },
+        {
+          "template_params": [
+            {
+              "kind": "type",
+              "name": "T",
+              "raw": "typename T"
+            }
+          ],
+          "arg_template_vars": [
+            "",
+            "T"
+          ],
+          "params": [
+            "__ubuf__ T *address",
+            "T val"
+          ],
+          "return_type": "template <typename T>  inline T"
+        },
+        {
+          "template_params": [
+            {
+              "kind": "type",
+              "name": "T",
+              "raw": "typename T"
+            }
+          ],
+          "arg_template_vars": [
+            "",
+            "T"
+          ],
+          "params": [
+            "__gm__ T *address",
+            "T val"
+          ],
+          "return_type": "template <typename T>  inline T"
+        }
+      ]
+    },
+    "atomicMax": {
+      "common": {
+        "cpp_name": "AtomicMax",
+        "call": "AscendC::Simt::AtomicMax",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "arg_dtypes": [
+          "unknown",
+          "unknown"
+        ],
+        "dst_dtype": "",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "template_params": [],
+          "arg_template_vars": [
+            "",
+            ""
+          ],
+          "params": [
+            "__ubuf__ T *address",
+            "T val"
+          ],
+          "return_type": "T"
+        },
+        {
+          "template_params": [],
+          "arg_template_vars": [
+            "",
+            ""
+          ],
+          "params": [
+            "__gm__ T *address",
+            "T val"
+          ],
+          "return_type": "T"
+        },
+        {
+          "template_params": [
+            {
+              "kind": "type",
+              "name": "T",
+              "raw": "typename T"
+            }
+          ],
+          "arg_template_vars": [
+            "",
+            "T"
+          ],
+          "params": [
+            "__ubuf__ T *address",
+            "T val"
+          ],
+          "return_type": "template <typename T>  inline T"
+        },
+        {
+          "template_params": [
+            {
+              "kind": "type",
+              "name": "T",
+              "raw": "typename T"
+            }
+          ],
+          "arg_template_vars": [
+            "",
+            "T"
+          ],
+          "params": [
+            "__gm__ T *address",
+            "T val"
+          ],
+          "return_type": "template <typename T>  inline T"
+        }
+      ]
+    },
+    "atomicMin": {
+      "common": {
+        "cpp_name": "AtomicMin",
+        "call": "AscendC::Simt::AtomicMin",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "arg_dtypes": [
+          "unknown",
+          "unknown"
+        ],
+        "dst_dtype": "",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "template_params": [],
+          "arg_template_vars": [
+            "",
+            ""
+          ],
+          "params": [
+            "__ubuf__ T *address",
+            "T val"
+          ],
+          "return_type": "T"
+        },
+        {
+          "template_params": [],
+          "arg_template_vars": [
+            "",
+            ""
+          ],
+          "params": [
+            "__gm__ T *address",
+            "T val"
+          ],
+          "return_type": "T"
+        },
+        {
+          "template_params": [
+            {
+              "kind": "type",
+              "name": "T",
+              "raw": "typename T"
+            }
+          ],
+          "arg_template_vars": [
+            "",
+            "T"
+          ],
+          "params": [
+            "__ubuf__ T *address",
+            "T val"
+          ],
+          "return_type": "template <typename T>  inline T"
+        },
+        {
+          "template_params": [
+            {
+              "kind": "type",
+              "name": "T",
+              "raw": "typename T"
+            }
+          ],
+          "arg_template_vars": [
+            "",
+            "T"
+          ],
+          "params": [
+            "__gm__ T *address",
+            "T val"
+          ],
+          "return_type": "template <typename T>  inline T"
+        }
+      ]
+    },
+    "atomicInc": {
+      "common": {
+        "cpp_name": "AtomicInc",
+        "call": "AscendC::Simt::AtomicInc",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "arg_dtypes": [
+          "unknown",
+          "unknown"
+        ],
+        "dst_dtype": "",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "template_params": [],
+          "arg_template_vars": [
+            "",
+            ""
+          ],
+          "params": [
+            "__ubuf__ T *address",
+            "T val"
+          ],
+          "return_type": "T"
+        },
+        {
+          "template_params": [],
+          "arg_template_vars": [
+            "",
+            ""
+          ],
+          "params": [
+            "__gm__ T *address",
+            "T val"
+          ],
+          "return_type": "T"
+        },
+        {
+          "template_params": [
+            {
+              "kind": "type",
+              "name": "T",
+              "raw": "typename T"
+            }
+          ],
+          "arg_template_vars": [
+            "",
+            "T"
+          ],
+          "params": [
+            "__ubuf__ T *address",
+            "T val"
+          ],
+          "return_type": "template <typename T>  inline T"
+        },
+        {
+          "template_params": [
+            {
+              "kind": "type",
+              "name": "T",
+              "raw": "typename T"
+            }
+          ],
+          "arg_template_vars": [
+            "",
+            "T"
+          ],
+          "params": [
+            "__gm__ T *address",
+            "T val"
+          ],
+          "return_type": "template <typename T>  inline T"
+        }
+      ]
+    },
+    "atomicDec": {
+      "common": {
+        "cpp_name": "AtomicDec",
+        "call": "AscendC::Simt::AtomicDec",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "arg_dtypes": [
+          "unknown",
+          "unknown"
+        ],
+        "dst_dtype": "",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "template_params": [],
+          "arg_template_vars": [
+            "",
+            ""
+          ],
+          "params": [
+            "__ubuf__ T *address",
+            "T val"
+          ],
+          "return_type": "T"
+        },
+        {
+          "template_params": [],
+          "arg_template_vars": [
+            "",
+            ""
+          ],
+          "params": [
+            "__gm__ T *address",
+            "T val"
+          ],
+          "return_type": "T"
+        },
+        {
+          "template_params": [
+            {
+              "kind": "type",
+              "name": "T",
+              "raw": "typename T"
+            }
+          ],
+          "arg_template_vars": [
+            "",
+            "T"
+          ],
+          "params": [
+            "__ubuf__ T *address",
+            "T val"
+          ],
+          "return_type": "template <typename T>  inline T"
+        },
+        {
+          "template_params": [
+            {
+              "kind": "type",
+              "name": "T",
+              "raw": "typename T"
+            }
+          ],
+          "arg_template_vars": [
+            "",
+            "T"
+          ],
+          "params": [
+            "__gm__ T *address",
+            "T val"
+          ],
+          "return_type": "template <typename T>  inline T"
+        }
+      ]
+    },
+    "atomicCas": {
+      "common": {
+        "cpp_name": "AtomicCas",
+        "call": "AscendC::Simt::AtomicCas",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "arg_dtypes": [
+          "unknown",
+          "unknown",
+          "unknown"
+        ],
+        "dst_dtype": "",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "template_params": [],
+          "arg_template_vars": [
+            "",
+            "",
+            ""
+          ],
+          "params": [
+            "__ubuf__ T *address",
+            "T compare",
+            "T val"
+          ],
+          "return_type": "T"
+        },
+        {
+          "template_params": [],
+          "arg_template_vars": [
+            "",
+            "",
+            ""
+          ],
+          "params": [
+            "__gm__ T *address",
+            "T compare",
+            "T val"
+          ],
+          "return_type": "T"
+        },
+        {
+          "template_params": [
+            {
+              "kind": "type",
+              "name": "T",
+              "raw": "typename T"
+            }
+          ],
+          "arg_template_vars": [
+            "",
+            "T",
+            "T"
+          ],
+          "params": [
+            "__ubuf__ T *address",
+            "T compare",
+            "T val"
+          ],
+          "return_type": "template <typename T>  inline T"
+        },
+        {
+          "template_params": [
+            {
+              "kind": "type",
+              "name": "T",
+              "raw": "typename T"
+            }
+          ],
+          "arg_template_vars": [
+            "",
+            "T",
+            "T"
+          ],
+          "params": [
+            "__gm__ T *address",
+            "T compare",
+            "T val"
+          ],
+          "return_type": "template <typename T>  inline T"
+        }
+      ]
+    },
+    "atomicAnd": {
+      "common": {
+        "cpp_name": "AtomicAnd",
+        "call": "AscendC::Simt::AtomicAnd",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "arg_dtypes": [
+          "unknown",
+          "unknown"
+        ],
+        "dst_dtype": "",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "template_params": [],
+          "arg_template_vars": [
+            "",
+            ""
+          ],
+          "params": [
+            "__ubuf__ T *address",
+            "T val"
+          ],
+          "return_type": "T"
+        },
+        {
+          "template_params": [],
+          "arg_template_vars": [
+            "",
+            ""
+          ],
+          "params": [
+            "__gm__ T *address",
+            "T val"
+          ],
+          "return_type": "T"
+        },
+        {
+          "template_params": [
+            {
+              "kind": "type",
+              "name": "T",
+              "raw": "typename T"
+            }
+          ],
+          "arg_template_vars": [
+            "",
+            "T"
+          ],
+          "params": [
+            "__ubuf__ T *address",
+            "T val"
+          ],
+          "return_type": "template <typename T>  inline T"
+        },
+        {
+          "template_params": [
+            {
+              "kind": "type",
+              "name": "T",
+              "raw": "typename T"
+            }
+          ],
+          "arg_template_vars": [
+            "",
+            "T"
+          ],
+          "params": [
+            "__gm__ T *address",
+            "T val"
+          ],
+          "return_type": "template <typename T>  inline T"
+        }
+      ]
+    },
+    "atomicOr": {
+      "common": {
+        "cpp_name": "AtomicOr",
+        "call": "AscendC::Simt::AtomicOr",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "arg_dtypes": [
+          "unknown",
+          "unknown"
+        ],
+        "dst_dtype": "",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "template_params": [],
+          "arg_template_vars": [
+            "",
+            ""
+          ],
+          "params": [
+            "__ubuf__ T *address",
+            "T val"
+          ],
+          "return_type": "T"
+        },
+        {
+          "template_params": [],
+          "arg_template_vars": [
+            "",
+            ""
+          ],
+          "params": [
+            "__gm__ T *address",
+            "T val"
+          ],
+          "return_type": "T"
+        },
+        {
+          "template_params": [
+            {
+              "kind": "type",
+              "name": "T",
+              "raw": "typename T"
+            }
+          ],
+          "arg_template_vars": [
+            "",
+            "T"
+          ],
+          "params": [
+            "__ubuf__ T *address",
+            "T val"
+          ],
+          "return_type": "template <typename T>  inline T"
+        },
+        {
+          "template_params": [
+            {
+              "kind": "type",
+              "name": "T",
+              "raw": "typename T"
+            }
+          ],
+          "arg_template_vars": [
+            "",
+            "T"
+          ],
+          "params": [
+            "__gm__ T *address",
+            "T val"
+          ],
+          "return_type": "template <typename T>  inline T"
+        }
+      ]
+    },
+    "atomicXor": {
+      "common": {
+        "cpp_name": "AtomicXor",
+        "call": "AscendC::Simt::AtomicXor",
+        "arch": "",
+        "owner": "",
+        "member_kind": "",
+        "arg_dtypes": [
+          "unknown",
+          "unknown"
+        ],
+        "dst_dtype": "",
+        "rounding": "",
+        "saturate": false,
+        "vector_width": 1
+      },
+      "candidates": [
+        {
+          "template_params": [],
+          "arg_template_vars": [
+            "",
+            ""
+          ],
+          "params": [
+            "__ubuf__ T *address",
+            "T val"
+          ],
+          "return_type": "T"
+        },
+        {
+          "template_params": [],
+          "arg_template_vars": [
+            "",
+            ""
+          ],
+          "params": [
+            "__gm__ T *address",
+            "T val"
+          ],
+          "return_type": "T"
+        },
+        {
+          "template_params": [
+            {
+              "kind": "type",
+              "name": "T",
+              "raw": "typename T"
+            }
+          ],
+          "arg_template_vars": [
+            "",
+            "T"
+          ],
+          "params": [
+            "__ubuf__ T *address",
+            "T val"
+          ],
+          "return_type": "template <typename T>  inline T"
+        },
+        {
+          "template_params": [
+            {
+              "kind": "type",
+              "name": "T",
+              "raw": "typename T"
+            }
+          ],
+          "arg_template_vars": [
+            "",
+            "T"
+          ],
+          "params": [
+            "__gm__ T *address",
+            "T val"
+          ],
+          "return_type": "template <typename T>  inline T"
+        }
+      ]
+    }
+  },
+  "entry_order": [
+    "atomicAdd",
+    "atomicAdd",
+    "atomicSub",
+    "atomicSub",
+    "atomicExch",
+    "atomicExch",
+    "atomicMax",
+    "atomicMax",
+    "atomicMin",
+    "atomicMin",
+    "atomicInc",
+    "atomicInc",
+    "atomicDec",
+    "atomicDec",
+    "atomicCas",
+    "atomicCas",
+    "atomicAnd",
+    "atomicAnd",
+    "atomicOr",
+    "atomicOr",
+    "atomicXor",
+    "atomicXor",
+    "atomicAdd",
+    "atomicAdd",
+    "atomicSub",
+    "atomicSub",
+    "atomicExch",
+    "atomicExch",
+    "atomicMax",
+    "atomicMax",
+    "atomicMin",
+    "atomicMin",
+    "atomicInc",
+    "atomicInc",
+    "atomicDec",
+    "atomicDec",
+    "atomicCas",
+    "atomicCas",
+    "atomicAnd",
+    "atomicAnd",
+    "atomicOr",
+    "atomicOr",
+    "atomicXor",
+    "atomicXor"
+  ]
+}
