@@ -132,6 +132,8 @@ custom_lib_prefix: Optional[str] = None
 device_id: Optional[int] = None
 streams: Dict[int, Optional[ctypes.c_void_p]] = {}
 kernels: Dict[int, bytes] = {}
+# A fresh identity on every registration, even if the runtime reuses an address.
+registrations: Dict[int, object] = {}
 allocs: Dict[int, int] = {}
 lib: Optional[RuntimeInterface] = None
 npu_utils: Optional[NPUUtils] = None

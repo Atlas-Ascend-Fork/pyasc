@@ -254,7 +254,11 @@ if TYPE_CHECKING:
     fp4x2_e2m1: DType
     float4_e2m1x2_t: DType
 
+from .pipeline import pipeline_store, tile_input
+
 __all__ = [
+    "tile_input",
+    "pipeline_store",
     # Logical modules
     "typing",
     "core",

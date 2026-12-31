@@ -1531,7 +1531,55 @@ def trace_te_module(raw_fn, arg_dtypes, func_name: Optional[str] = None, constex
     return trace
 
 
-def lower_te_to_emitasc(module, materialize_layout: bool = False, target: str = "") -> None:
+def _schedule_buffers(module, pm, options, target):
+    """Schedule typed TE actions, before conversion to opaque calls loses their effects."""
+    mode = getattr(options, "te_schedule", "manual")
+    noalias = getattr(options, "te_noalias", False)
+    ring = getattr(options, "te_ring_pages", 0)
+    if type(ring) is not int or ring not in (0, 3, 4):
+        raise ValueError("te_ring_pages must be 0, 3 or 4")
+    if mode == "manual" and ring:
+        raise ValueError("a pipeline requires an explicit TE schedule")
+    if mode == "manual":
+        if noalias:
+            raise ValueError("te_noalias requires a buffer schedule")
+        return
+    if target != "3510" or type(noalias) is not bool:
+        raise ValueError("buffer scheduling needs dav-3510 and boolean te_noalias")
+    if getattr(options, "auto_sync", False):
+        raise ValueError("set auto_sync=False when TE owns synchronization")
+    features = ("sink", "reuse", "prefetch", "handoff", "pair")
+    if ring:
+        if not noalias or mode == "serial":
+            raise ValueError("a pipeline requires te_noalias and directed events")
+        features = ("sink", "reuse", "pair", "share_first", "share_second")
+    choices = mode.split("+") if isinstance(mode, str) else []
+    if mode == "auto":
+        choices = ["events", "sink", "reuse"] if ring else ["events", "sink", "reuse", "prefetch", "handoff"]
+    if mode != "serial" and (not choices or choices[0] != "events" or not set(choices[1:]).issubset(features)):
+        raise ValueError("expected manual, serial, auto, or events[+sink][+reuse][+prefetch][+handoff][+pair]")
+    if mode != "serial" and not ring:
+        from .sync import _EVENT_HELPERS
+        builder = ir.Builder(module.op)
+        func = next(op for op in module.get_body().get_operations() if op.name == "func.func")
+        builder.set_insertion_point(func)
+        builder.create_emitasc_VerbatimOp(_EVENT_HELPERS)
+    # Hoist pure atoms and descriptors in every arm. Only the TE pass
+    # is allowed to lift an effectful copy, after checking the whole loop.
+    passes.common.add_licm(pm)
+    passes.common.add_cse(pm)
+    flags = [f"{name}=true" for name in (*features, "serial") if name in choices]
+    if ring:
+        flags = [flag.replace("_", "-") for flag in flags]
+        flags.append(f"ring-pages={ring}")
+    else:
+        flags.append("ring-pages=0")
+    if noalias:
+        flags.append("noalias=true")
+    pm.add_pipeline("te-schedule-buffers{target=3510 " + " ".join(flags) + "}")
+
+
+def lower_te_to_emitasc(module, materialize_layout: bool = False, target: str = "", options=None) -> None:
     """Run the ``te-to-emitasc`` pass in-process on a libpyasc ``ModuleOp``."""
     from asc.experimental.te.runtime import annotate_te_execution_domains
     from ._mlir_ctx import ensure_te_passes_registered
@@ -1554,6 +1602,7 @@ def lower_te_to_emitasc(module, materialize_layout: bool = False, target: str = 
     pm.add_pipeline("te-materialize-layout")
     passes.common.add_canonicalizer(pm)
     passes.common.add_cse(pm)
+    _schedule_buffers(module, pm, options, target)
     pm.add_pipeline(f"te-lower-mixed{{target={target}}},"
                     f"te-to-emitasc{{materialize-layout={opt} target={target}}}")
     pm.run(module)
@@ -1567,6 +1616,6 @@ def compile_te_module(module, func_name: str, options=None) -> str:
     npu_arch = getattr(resolved, "npu_arch", None)
     if npu_arch is None:
         npu_arch = resolve_npu_arch(resolved)
-    lower_te_to_emitasc(module, materialize_layout=False, target=npu_arch_id(npu_arch))
+    lower_te_to_emitasc(module, materialize_layout=False, target=npu_arch_id(npu_arch), options=resolved)
     compiler = TeCompiler(resolved)
     return compiler.lower_translate(module, func_name)

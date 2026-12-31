@@ -268,6 +268,7 @@ core_packages = [
     "asc.lib.runtime",
     "asc.runtime",
     "asc.experimental",
+    "asc.experimental.stream",
 ]
 
 core_package_data = {

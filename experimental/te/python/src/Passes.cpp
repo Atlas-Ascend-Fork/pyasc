@@ -32,6 +32,7 @@ void initPassesModule(py::module&& m)
     DEFINE_ADD_PASS("add_te_materialize_layout", createTeMaterializeLayoutPass);
     DEFINE_ADD_PASS("add_te_lower_mixed", createTeLowerMixedPass);
     DEFINE_ADD_PASS("add_te_remove_redundant_sync", createTeRemoveRedundantSyncPass);
+    DEFINE_ADD_PASS("add_te_schedule_buffers", createTeScheduleBuffersPass);
     DEFINE_ADD_PASS("add_te_to_emitasc", createTeToEmitAscPass);
 }
 

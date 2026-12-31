@@ -52,6 +52,25 @@ def TeRemoveRedundantSync : Pass<"te-remove-redundant-sync", "ModuleOp"> {
   let constructor = "mlir::te::createTeRemoveRedundantSyncPass()";
 }
 
+def TeScheduleBuffers : Pass<"te-schedule-buffers", "ModuleOp"> {
+  let summary = "Infer local buffer lifetimes and issue cross-pipeline events from TE effects";
+  let constructor = "mlir::te::createTeScheduleBuffersPass()";
+  let dependentDialects = ["arith::ArithDialect", "emitasc::EmitAscDialect", "emitc::EmitCDialect"];
+  let options = [
+    Option<"target", "target", "std::string", "\"\"", "Require an explicit 3510 target">,
+    Option<"serial", "serial", "bool", "false", "Fence every action for the serial control">,
+    Option<"sink", "sink", "bool", "false", "Wait at the first conflicting access">,
+    Option<"reuse", "reuse", "bool", "false", "Reuse unmodified local fills and lift invariant loads">,
+    Option<"pair", "pair", "bool", "false", "Try pairing two independent UB jobs in a counted loop">,
+    Option<"prefetch", "prefetch", "bool", "false", "Interleave independent transfers with computation">,
+    Option<"handoff", "handoff", "bool", "false", "Narrow MIX ownership to first and last overlapping accesses">,
+    Option<"ringPages", "ring-pages", "int", "0", "Capacity of the split publication ring">,
+    Option<"shareFirst", "share-first", "bool", "false", "Share the first contraction RHS between adjacent jobs">,
+    Option<"shareSecond", "share-second", "bool", "false", "Share the second contraction RHS between adjacent jobs">,
+    Option<"noalias", "noalias", "bool", "false", "Caller guarantees distinct GM arguments do not overlap">
+  ];
+}
+
 def TeToEmitAsc : Pass<"te-to-emitasc", "ModuleOp"> {
   let summary = "Lower structured te.* to emitasc.call_opaque";
   let description = [{
@@ -91,7 +110,7 @@ def TeToEmitAsc : Pass<"te-to-emitasc", "ModuleOp"> {
 def TeLowerMixed : Pass<"te-lower-mixed", "ModuleOp"> {
   let summary = "Validate and lower bounded Cube/Vector participant regions";
   let constructor = "mlir::te::createTeLowerMixedPass()";
-  let dependentDialects = ["ascendc::AscendCDialect", "emitasc::EmitAscDialect"];
+  let dependentDialects = ["ascendc::AscendCDialect", "emitasc::EmitAscDialect", "scf::SCFDialect", "arith::ArithDialect", "emitc::EmitCDialect"];
   let options = [Option<"target", "target", "std::string", "\"\"",
                         "Explicit NPU architecture; bounded MIX requires 3510">];
 }

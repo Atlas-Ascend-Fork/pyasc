@@ -74,15 +74,15 @@ function run_command() {
     fi
 }
 
+if [[ "${TEST}" == "python_ut" ]]; then
+    run_command python3 -m pytest -q "${CURRENT_DIR}/python"
+    exit 0
+fi
+
 if [[ "${REUSE_BUILD_DIR}" != "true" ]]; then
     run_command rm -rf "${BUILD_DIR}"
 fi
 run_command mkdir -p "${BUILD_DIR}"
-
-if [[ "${TEST}" == "python_ut" ]]; then
-    echo "Info: No te Python tests are registered"
-    exit 0
-fi
 
 LIT_BUILD_DIR="${BUILD_DIR}"
 if [[ -n "${LIT_INSTALL_PATH:-}" ]]; then

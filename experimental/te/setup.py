@@ -39,7 +39,7 @@ def setup():
         description="Optional Tensor API extension for pyasc",
         packages=setuptools.find_namespace_packages(where="python", include=["asc.experimental.te*"]),
         package_dir={"": "python"},
-        package_data={"asc.experimental.te": ["README.md", "py.typed"]},
+        package_data={"asc.experimental.te": ["README.md", "py.typed", "runtime/prepared_guard.cpp"]},
         install_requires=[os.environ.get("PYASC_SETUP_NAME", "pyasc")],
         python_requires=">=3.9",
         license="CANN Open Software License Agreement Version 2.0",

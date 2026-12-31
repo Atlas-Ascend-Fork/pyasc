@@ -501,6 +501,7 @@ void bindValue(py::module& m)
                 });
             })
         .def("get_type", &Value::getType)
+        .def_property_readonly("type", &Value::getType)
         .def("get_loc", &Value::getLoc)
         .def("set_loc", &Value::setLoc)
         .def("dump", &Value::dump)
