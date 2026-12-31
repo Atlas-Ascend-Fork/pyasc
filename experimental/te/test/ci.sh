@@ -101,8 +101,28 @@ fi
 run_command cmake -S "${REPO_ROOT}" -B "${LIT_BUILD_DIR}" "${CMAKE_GENERATOR_ARGS[@]}" ${CUSTOM_OPTION} \
     "-DLLVM_PREFIX_PATH=${LLVM_INSTALL_PATH}" \
     "-DLLVM_EXTERNAL_LIT=${LIT_EXECUTABLE}" \
+    "-DCMAKE_LIBRARY_OUTPUT_DIRECTORY=${LIT_BUILD_DIR}/packages/asc/_C" \
+    -DASCIR_LLT_TEST=ON \
     -DCANN_ASC_USE_EXPERIMENTAL=ON \
     "-DCANN_ASC_EXPERIMENTAL_EXTENSIONS=${EXTENSION_NAME}"
+
+if [[ "${TEST}" == "all" ]] || [[ "${TEST}" == "python_ut" ]]; then
+    # Stage the Python package beside this build's bindings. The source
+    # asc._C package imports libpyasc immediately, before pytest fixtures run.
+    package_root="${LIT_BUILD_DIR}/packages"
+    run_command mkdir -p "${package_root}"
+    run_command cp -R "${REPO_ROOT}/python/asc" "${package_root}/"
+    run_command cp -R "${EXTENSION_DIR}/python/asc/experimental/${EXTENSION_NAME}" "${package_root}/asc/experimental/"
+    run_command "${BUILD_TOOL}" -C "${LIT_BUILD_DIR}" "${JOB_NUM}" libpyasc te-opt te-translate ascir-translate
+    run_command env PYTHONPATH="${package_root}${PYTHONPATH:+:${PYTHONPATH}}" \
+        PYASC_TE_OPT="${LIT_BUILD_DIR}/bin/te-opt" \
+        PYASC_TE_TRANSLATE="${LIT_BUILD_DIR}/bin/te-translate" \
+        "${PYTHON:-python3}" -m pytest -q "${EXTENSION_DIR}/python/test/unit"
+    if [[ "${TEST}" == "python_ut" ]]; then
+        exit 0
+    fi
+fi
+
 if [[ "${BUILD_TOOL}" == "ninja" ]]; then
     run_command ninja -C "${LIT_BUILD_DIR}" "${JOB_NUM}" check-te
 else

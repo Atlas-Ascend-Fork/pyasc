@@ -85,6 +85,59 @@ run_python_ut
                     test_path /= target
                 self.assertEqual(result.stdout.splitlines().count(str(test_path)), calls)
 
+    def test_build_jobs_respect_container_memory_limit(self):
+        command = '''source "$1"
+build_jobs_for_resources "$2" "$3" "$4"
+'''
+        host_memory_kb = 384 * 1024 * 1024
+        cases = (
+            (96, host_memory_kb, str(16 * 1024**3), "4"),
+            (96, host_memory_kb, str(64 * 1024**3), "16"),
+            (96, host_memory_kb, "max", "96"),
+            (96, host_memory_kb, "", "96"),
+            (8, host_memory_kb, str(64 * 1024**3), "8"),
+            (96, host_memory_kb, str(2 * 1024**3), "1"),
+        )
+        for cpus, memory_kb, cgroup_bytes, expected in cases:
+            with self.subTest(cpus=cpus, cgroup_bytes=cgroup_bytes):
+                result = subprocess.run(
+                    ["bash", "-c", command, "resources",
+                     str(self.functions),
+                     str(cpus),
+                     str(memory_kb), cgroup_bytes],
+                    cwd=self.directory,
+                    env=self.environment,
+                    text=True,
+                    capture_output=True,
+                    timeout=30,
+                )
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertEqual(result.stdout.strip(), expected)
+
+    def test_numeric_e2e_requires_compatible_simulator(self):
+        command = '''source "$1"
+unset PYASC_SIM_E2E
+export LD_LIBRARY_PATH="$2"
+maybe_enable_numeric_e2e
+printf 'SIM=%s\\n' "${PYASC_SIM_E2E:-}"
+'''
+        for platform, expected in (("Ascend910B1", ""), ("Ascend950PR_9599", "1"), ("dav_3510", "1")):
+            with self.subTest(platform=platform):
+                sim_dir = self.directory / platform / "lib"
+                sim_dir.mkdir(parents=True, exist_ok=True)
+                (sim_dir / "libruntime_camodel.so").touch()
+                result = subprocess.run(
+                    ["bash", "-c", command, "simulator",
+                     str(self.functions), str(sim_dir)],
+                    cwd=self.directory,
+                    env=self.environment,
+                    text=True,
+                    capture_output=True,
+                    timeout=30,
+                )
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertEqual(result.stdout.rsplit("SIM=", 1)[1].strip(), expected)
+
     def test_cmake_files_are_excluded_from_whitelist(self):
         for filename in ("CMakeLists.txt", "cmake/CMakeLists.txt", "lib/Target/AscendC/Adv/CMakeLists.txt"):
             with self.subTest(filename=filename):

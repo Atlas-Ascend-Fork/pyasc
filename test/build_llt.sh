@@ -14,23 +14,50 @@ OUTPUT_DIR=${CURRENT_DIR}/output
 TEST_PATH=${CURRENT_DIR}/python
 UT_PATH=${CURRENT_DIR}/../python/test/unit
 CPU_NUM="$(nproc)"
-# Use all available cores when building; the previous hard cap of 16 left the
-# large CI runners mostly idle. Keep the job count within a rough memory budget
-# because a few coverage translation units (Target/AscendC/Translation.cpp in
-# particular) need several GiB each. UT_BUILD_JOBS overrides the heuristic.
+# Calculate a memory-bounded job count. Containers can see the host's CPU and
+# memory through nproc and /proc/meminfo, so prefer a smaller cgroup limit when
+# one is present. Keep this calculation separate to make the resource handling
+# testable without running a build.
+function build_jobs_for_resources() {
+    local cpu_jobs="$1"
+    local host_memory_kb="$2"
+    local cgroup_memory_bytes="${3:-}"
+    local memory_kb="${host_memory_kb}"
+    local memory_jobs
+
+    if [[ "${cgroup_memory_bytes}" =~ ^[0-9]+$ ]] && ((cgroup_memory_bytes > 0)); then
+        local cgroup_memory_kb=$((cgroup_memory_bytes / 1024))
+        if ((memory_kb <= 0 || cgroup_memory_kb < memory_kb)); then
+            memory_kb="${cgroup_memory_kb}"
+        fi
+    fi
+
+    local jobs="${cpu_jobs}"
+    if ((memory_kb > 0)); then
+        # Allow roughly 4 GiB per compiler, but always make forward progress.
+        memory_jobs=$((memory_kb / 4194304))
+        ((memory_jobs < 1)) && memory_jobs=1
+        ((jobs > memory_jobs)) && jobs="${memory_jobs}"
+    fi
+    printf '%s\n' "${jobs}"
+}
+
+# Use all available cores when building, subject to the container's memory
+# budget. UT_BUILD_JOBS overrides the heuristic.
 if [[ -n "${UT_BUILD_JOBS:-}" ]]; then
     BUILD_JOBS="${UT_BUILD_JOBS}"
 else
-    BUILD_JOBS="${CPU_NUM}"
+    MEM_KB=0
     if [[ -r /proc/meminfo ]]; then
-        MEM_GB=$(awk '/^MemTotal:/ {print int($2 / 1024 / 1024)}' /proc/meminfo)
-        MEM_JOBS=$((MEM_GB / 4))
-        # Never go below the historical safe value of 16; only scale up when the
-        # runner has memory to spare. A lower count made the UT noticeably
-        # slower on memory-limited CI containers.
-        [[ "${MEM_JOBS}" -lt 16 ]] && MEM_JOBS=16
-        [[ "${BUILD_JOBS}" -gt "${MEM_JOBS}" ]] && BUILD_JOBS="${MEM_JOBS}"
+        MEM_KB=$(awk '/^MemTotal:/ {print $2}' /proc/meminfo)
     fi
+    CGROUP_MEMORY_BYTES=""
+    if [[ -r /sys/fs/cgroup/memory.max ]]; then
+        read -r CGROUP_MEMORY_BYTES < /sys/fs/cgroup/memory.max
+    elif [[ -r /sys/fs/cgroup/memory/memory.limit_in_bytes ]]; then
+        read -r CGROUP_MEMORY_BYTES < /sys/fs/cgroup/memory/memory.limit_in_bytes
+    fi
+    BUILD_JOBS=$(build_jobs_for_resources "${CPU_NUM}" "${MEM_KB}" "${CGROUP_MEMORY_BYTES}")
 fi
 JOB_NUM="-j${BUILD_JOBS}"
 # Prefer Ninja: it schedules the shared library targets much better than Make
@@ -459,10 +486,9 @@ function cmake_config()
 #
 # 覆盖率支持：
 # - COV=true：使用 coverage 模块生成覆盖率数据到 ${CURRENT_DIR}/cov_py/
-# Auto-enable the numeric dav_3510 simulator / NPU end-to-end tests when the runtime is actually
-# present, so numeric correctness (not just "it compiles") runs in routine CI on capable machines.
-# Stays off — the @requires_sim / PYASC_SIM_E2E tests skip — when neither the camodel sim libs nor
-# an NPU device are detected. Honors an explicit PYASC_SIM_E2E if the caller already set one.
+# Auto-enable numeric dav_3510 end-to-end tests only for the documented compatible
+# simulator. Another camodel or an NPU device does not make Model-backend tests
+# capable of running dav-3510 kernels. Honors an explicit PYASC_SIM_E2E override.
 function maybe_enable_numeric_e2e()
 {
     if [[ -n "${PYASC_SIM_E2E}" ]]; then
@@ -473,15 +499,21 @@ function maybe_enable_numeric_e2e()
     local d
     local OLD_IFS="$IFS"; IFS=':'
     for d in ${LD_LIBRARY_PATH}; do
-        if [[ -n "$d" && -e "$d/libruntime_camodel.so" ]]; then found="camodel sim ($d)"; break; fi
+        case "$d" in
+            *Ascend950PR_9599*|*dav_3510*)
+                if [[ -n "$d" && -e "$d/libruntime_camodel.so" ]]; then
+                    found="dav_3510 camodel sim ($d)"
+                    break
+                fi
+                ;;
+        esac
     done
     IFS="$OLD_IFS"
-    if [[ -z "$found" && -e /dev/davinci0 ]]; then found="NPU device"; fi
     if [[ -n "$found" ]]; then
         export PYASC_SIM_E2E=1
         log "Info: numeric e2e enabled (PYASC_SIM_E2E=1) — detected ${found}."
     else
-        log "Info: numeric e2e skipped — no dav_3510 camodel sim libs or NPU detected (set PYASC_SIM_E2E=1 to force)."
+        log "Info: numeric e2e skipped — no compatible dav_3510 camodel sim libs (set PYASC_SIM_E2E=1 to force)."
     fi
 }
 

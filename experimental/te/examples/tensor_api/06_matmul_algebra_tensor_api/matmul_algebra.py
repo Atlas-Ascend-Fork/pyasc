@@ -7,13 +7,13 @@
 # INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
 # See LICENSE in the root of the software repository for the full text of the License.
 #
-# Phase F "matmul algebra variant": identical to examples/tensor_api/06_matmul_tensor_api but the five
-# NZ/ZN/L0C fractal layouts are expressed with the *core layout algebra*
+# Phase F "matmul algebra variant": identical to examples/tensor_api/06_matmul_tensor_api but the four
+# NZ/ZN fractal layouts are expressed with the *core layout algebra*
 # (asc.experimental.te.blocked_product over a block/grid base layout, the oracle recipe in
-# python/test/unit/te_mlir/_algebra_oracle.py) instead of the make_nz/zn/l0c builders. The
+# python/test/unit/te_mlir/_algebra_oracle.py) instead of the make_nz/zn builders. The
 # trait (dtype / c0) is inherited through the algebra; everything else (make_tensor / slice /
 # copy / mmad / K loop / flags) is unchanged. te-materialize-layout folds the algebra ops to
-# materialized, re-tagged NZ/ZN/L0C layouts before te-to-emitasc, so the emitted AscendC is the
+# materialized, re-tagged NZ/ZN layouts before te-to-emitasc, so the emitted AscendC is the
 # same make_frame_layout<...> as the builder kernel.
 
 import argparse
@@ -55,18 +55,14 @@ C0 = 16
 # ZN == blocked_product((c0,16):(1,c0) column-major block,
 #                       (mc0,n1):(n1,1) row-major grid), mc0=ceil_div(m,c0), n1=ceil_div(n,16).
 # The block carries the dtype/c0 trait; blocked_product inherits it, te-materialize-layout
-# re-tags the fractal pattern (NZ/ZN/L0C), and te-to-emitasc emits make_frame_layout<...>.
+# re-tags the fractal pattern (NZ/ZN), and te-to-emitasc emits make_frame_layout<...>.
 _BLOCK_NZ_HALF = asc.experimental.te.make_pattern_layout("ND", asc.experimental.te.LayoutTrait("half", c0=C0),
                                                          (FRACTAL, C0), (C0, 1))
-_BLOCK_NZ_F32 = asc.experimental.te.make_pattern_layout("ND", asc.experimental.te.LayoutTrait("f32", c0=C0),
-                                                        (FRACTAL, C0), (C0, 1))
 _BLOCK_ZN_HALF = asc.experimental.te.make_pattern_layout("ND", asc.experimental.te.LayoutTrait("half", c0=C0),
                                                          (C0, FRACTAL), (1, C0))
 _GRID_NZ_BM_K = asc.experimental.te.make_layout((BASE_M // FRACTAL, K // C0),
                                                 stride=(1, BASE_M // FRACTAL))  # l1_a/l0_a
 _GRID_NZ_K_BN = asc.experimental.te.make_layout((K // FRACTAL, BASE_N // C0), stride=(1, K // FRACTAL))  # l1_b
-_GRID_NZ_BM_BN = asc.experimental.te.make_layout((BASE_M // FRACTAL, BASE_N // C0),
-                                                 stride=(1, BASE_M // FRACTAL))  # l0_c
 _GRID_ZN_BK_BN = asc.experimental.te.make_layout((BASE_K // C0, BASE_N // FRACTAL),
                                                  stride=(BASE_N // FRACTAL, 1))  # l0_b
 
@@ -93,9 +89,8 @@ def matmul_algebra_kernel(a: asc.GlobalAddress, b: asc.GlobalAddress, c: asc.Glo
         gm_c, asc.experimental.te.make_coord(m_iter_idx * SINGLE_CORE_M, n_iter_idx * BASE_N),
         asc.experimental.te.make_shape(BASE_M, BASE_N))
 
-    # NZ/ZN/L0C fractal layouts built with the core layout algebra (oracle recipe) instead of
-    # make_nz/zn/l0c. L0C == NZ recipe with a float trait (c0=16); classifyFractalPattern
-    # re-tags the materialized fractal so it emits make_frame_layout<nz_layout_ptn, layout_trait<float,...>>.
+    # Use blocked products for the half inputs. The f32 accumulator needs
+    # the L0C pattern from the outset: its pinned C0 is 16, not the ND default 8.
     l1_a = asc.experimental.te.make_tensor(
         asc.experimental.te.make_local_mem_ptr(asc.experimental.te.AddressSpace.l1, dtype="half", offset=0),
         asc.experimental.te.blocked_product(_BLOCK_NZ_HALF, _GRID_NZ_BM_K),
@@ -115,7 +110,7 @@ def matmul_algebra_kernel(a: asc.GlobalAddress, b: asc.GlobalAddress, c: asc.Glo
     )
     l0_c = asc.experimental.te.make_tensor(
         asc.experimental.te.make_local_mem_ptr(asc.experimental.te.AddressSpace.l0c, dtype="float", offset=0),
-        asc.experimental.te.blocked_product(_BLOCK_NZ_F32, _GRID_NZ_BM_BN),
+        asc.experimental.te.make_l0c_layout(BASE_M, BASE_N, dtype="f32"),
     )
 
     copy_gm2l1 = asc.experimental.te.make_copy(asc.experimental.te.CopyGM2L1())
